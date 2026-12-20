@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -208,11 +209,20 @@ class Storyboard(Base):
     ground: Mapped[str] = mapped_column(String(16), default="ivory")
     # Owner-edited safe-zone margins per format: {"9:16": {"preset": "tiktok", "top": …}}.
     safe_zones: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    # Raised by every saved change to the board or its scenes; exports record it.
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    # Optional voiceover (an audio media file) placed on the board's timeline.
+    voiceover_id: Mapped[int | None] = mapped_column(
+        ForeignKey("studio_media.id", ondelete="SET NULL")
+    )
+    voiceover_offset_ms: Mapped[int] = mapped_column(Integer, default=0)
+    voiceover_volume: Mapped[float] = mapped_column(Float, default=1.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
 
+    voiceover: Mapped[StudioMedia | None] = relationship(lazy="joined")
     scenes: Mapped[list[Scene]] = relationship(
         back_populates="storyboard",
         cascade="all, delete-orphan",
@@ -237,12 +247,75 @@ class Scene(Base):
     bindings: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
     duration_ms: Mapped[int] = mapped_column(Integer, default=4000)
     entrance: Mapped[str] = mapped_column(String(16), default="rise")
+    # How this scene arrives from the one before it (ignored on the first scene).
+    transition: Mapped[str] = mapped_column(String(16), default="cut")
+    # Your clip or photo: the whole scene (template "footage") or a backdrop under a template.
+    media_id: Mapped[int | None] = mapped_column(ForeignKey("studio_media.id", ondelete="SET NULL"))
+    trim_in_ms: Mapped[int] = mapped_column(Integer, default=0)
+    trim_out_ms: Mapped[int | None] = mapped_column(Integer)  # None: to the clip's end
+    mute: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
 
     storyboard: Mapped[Storyboard] = relationship(back_populates="scenes")
+    media: Mapped[StudioMedia | None] = relationship(lazy="joined")
+
+
+class StudioMedia(Base):
+    """Your own clip, photo or voiceover for the Studio. The original is kept, never served;
+    what is served is a stripped copy (proxy video, photo, audio, poster) with no metadata."""
+
+    __tablename__ = "studio_media"
+    __table_args__ = (
+        CheckConstraint("kind IN ('video', 'photo', 'audio')", name="studio_media_kind"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(8))
+    original_filename: Mapped[str] = mapped_column(String(255))
+    original_ext: Mapped[str] = mapped_column(String(16))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    width: Mapped[int | None] = mapped_column(Integer)
+    height: Mapped[int | None] = mapped_column(Integer)
+    has_audio: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The upload carried location data (GPS EXIF, QuickTime location atoms); never copied.
+    had_location: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class StudioExport(Base):
+    """A video render of a storyboard (or one scene): frames from the browser, encoded locally
+    by ffmpeg into data/studio/exports/<id>/ with the sources manifest."""
+
+    __tablename__ = "studio_exports"
+    __table_args__ = (
+        CheckConstraint("scope IN ('board', 'scene')", name="studio_export_scope"),
+        CheckConstraint(
+            "status IN ('receiving', 'encoding', 'done', 'failed')", name="studio_export_status"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    storyboard_id: Mapped[int] = mapped_column(
+        ForeignKey("storyboards.id", ondelete="CASCADE"), index=True
+    )
+    storyboard_version: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(8), default="mp4")
+    scope: Mapped[str] = mapped_column(String(8))
+    scene_id: Mapped[int | None] = mapped_column(Integer)
+    format: Mapped[str] = mapped_column(String(8))
+    # The plan the browser renders against: scenes, frame counts, layers, transitions, media.
+    settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    manifest: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(12), default="receiving")
+    progress: Mapped[float] = mapped_column(Float, default=0.0)
+    error: Mapped[str | None] = mapped_column(Text)
+    files: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CollectionSnapshot(Base):

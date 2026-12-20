@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # Uploads: per-file size limit and the long side of the normalised working image.
     max_upload_bytes: int = 50_000_000
     working_long_side: int = 1024
+    # Studio media (your clips, photos, voiceover): per-file limit.
+    max_media_bytes: int = 2_000_000_000
+    # ffmpeg for Studio video. Unset: the copy bundled with the imageio-ffmpeg package, else
+    # one on PATH. Everything it does runs on this machine.
+    ffmpeg: Path | None = None
 
     @field_validator("host")
     @classmethod

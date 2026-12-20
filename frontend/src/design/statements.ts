@@ -6,9 +6,10 @@ export type StatementKind = components["schemas"]["StatementKind"];
 /**
  * "example" marks layout-only sample content (the style sheet). It is never a
  * measurement, and the interface says so wherever it appears. "choice" marks an outfit
- * the owner picked over the rules' recommendation (a manual override).
+ * the owner picked over the rules' recommendation (a manual override). "footage" marks
+ * the owner's own clip or photo in the Studio.
  */
-export type MarkerKind = StatementKind | "example" | "choice";
+export type MarkerKind = StatementKind | "example" | "choice" | "footage";
 
 export const markerSpec: Record<
   MarkerKind,
@@ -36,6 +37,12 @@ export const markerSpec: Record<
     glyph: "◇",
     label: "Your choice",
     description: "Picked by the owner, not by the styling rules.",
+    className: "text-espresso",
+  },
+  footage: {
+    glyph: "▷",
+    label: "Your footage",
+    description: "Your own clip or photo. It shows; it measures nothing.",
     className: "text-espresso",
   },
   example: {

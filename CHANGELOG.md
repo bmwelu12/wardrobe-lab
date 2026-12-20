@@ -2,6 +2,18 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.10.0 — M10: storyboard and video
+
+Studio video; no analyzer, similarity, experiment or styling output changed.
+
+- Storyboards: transitions (`cut`, `dissolve`, `wipe`), durations in 0.1 s steps, a server-computed timeline at 30 fps (overlaps of up to 12 frames) with a note outside 30–60 s, a board version raised by every change, duplicate, and the default Experiment 001 board (eight scenes: your footage, title, your footage, specimen, colour, pattern, outfit, closing) from current data.
+- Your footage: clips, photos and audio uploaded to `data/studio/media/<sha256>/`; served copies only (H.264 proxy, AAC audio, poster, upright photo) with all metadata and location removed; `had_location` recorded. Template-over-clip scenes with trims and mute; a *Your footage* template with a placeholder that blocks export; a ▷ *Your footage* marker. Voiceover with offset and volume, recorded in the browser or uploaded.
+- Export: MP4 of the whole board or one scene, each scene as its own MP4, transparent overlay PNG sequences, and a bundle zip with `sources.json`, `sources.txt` and `captions.txt`. Frames are drawn in the browser from the same templates and encoded by ffmpeg (ARCHITECTURE.md, "Video pipeline").
+- ffmpeg is bundled through `imageio-ffmpeg` (new dependency); `WARDROBE_LAB_FFMPEG` overrides it.
+- Migration `0007`: `studio_media`, `studio_exports`; new columns on `storyboards` and `scenes`.
+- API: `POST /api/studio/storyboards/default`, `POST /api/studio/storyboards/{id}/duplicate`, `/api/studio/media…`, `/api/studio/renders…`.
+- Editor: drag and Alt+↑/↓ reorder (focus kept), transition and clip fields, length meter, whole-board preview with play and scrub, media panel.
+
 ## 0.9.0 — M9: outfit recommendations
 
 New styling method (statement kind: opinion); no analyzer, similarity or experiment output changed.

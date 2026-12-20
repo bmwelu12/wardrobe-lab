@@ -283,10 +283,10 @@ rules:
 | `items` | id (AUTOINCREMENT, = catalogue number, never reused), created_at, sha256, original_filename, source_format, byte_size, source/working size, scale_factor, exif_orientation, had_icc_profile, had_alpha, low_resolution, normalise_version |
 | `item_records` (recorded) | item_id, name, type, category, print_family, brand, acquired_on, price, times_worn, notes, updated_at |
 | `masks` (measured) | id, item_id, version, method, method_version, params, corrections, base_version, status, failure_reason, quality, input_sha256, duration_ms, created_by (`auto`/`owner`), is_current, created_at |
-| `storyboards` | id, experiment_id, title, format, ground, version, created_at, updated_at |
-| `scenes` | id, storyboard_id, position, template, duration_ms, entrance, transition, text_json (owner's words), bindings_json (pinned references), media_id, trim_in_ms, trim_out_ms |
-| `studio_media` | id, sha256, kind (`video`/`photo`/`audio`), original_filename, duration_ms, width, height, had_location, created_at |
-| `studio_exports` | id, storyboard_id, storyboard_version, kind (`png`/`svg`/`overlay`/`mp4`/`bundle`), format, settings_json, manifest_json, path, created_at |
+| `storyboards` | id, experiment_id, title, format, ground, version (raised by every change; renders name it), voiceover_id, voiceover_offset_ms, voiceover_volume, created_at, updated_at |
+| `scenes` | id, storyboard_id, position, template, duration_ms (0.1 s steps), entrance, transition (`cut`/`dissolve`/`wipe`), text_json (owner's words), bindings_json (pinned references), media_id, trim_in_ms, trim_out_ms, mute |
+| `studio_media` (your footage) | id, sha256 (unique), kind (`video`/`photo`/`audio`), original_filename, original_ext, duration_ms, width, height, has_audio, had_location, created_at |
+| `studio_exports` | id, storyboard_id, storyboard_version, kind (`mp4`), scope (`board`/`scene`), scene_id, format, settings (the frame plan), manifest, status (`receiving`/`encoding`/`done`/`failed`), progress, error, files, created_at, finished_at |
 | `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
 | `collection_snapshots` (measured) | id, kind (`similarity` / `experiment`), method (`similarity`, `e001`), method_version, fingerprint (unique), params, inputs (per specimen: item, colour, print, texture result ids), values (similarity: matrices, scaler, order, map, threshold; experiment: findings, profile, exclusions), duration_ms, created_at |
 | `styling_rule_sets` | id, version (unique), yaml, sha256, is_active, created_at |
@@ -319,11 +319,11 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `GET/PUT /styling/rules`, `GET /styling/rules/default`, `POST /styling/rules/preview` | The active rules (each save is a new version), the shipped default, recommendations for unsaved rules |
 | `GET /outfits`, `POST /outfits/evaluate`, `POST /outfits/feedback` | Recommendations with traces (stored run, reused while unchanged); the rules applied to pieces you chose; worn / rejected (recorded) |
 | `GET /methods` | Every method (normalise, segmentation, analyzers): version, parameters, limitations, runs, last run |
-| `GET/POST /storyboards`, `GET/PATCH/DELETE /storyboards/{id}`, `POST /storyboards/{id}/duplicate` | Storyboards and their scenes |
-| `POST /storyboards/default?experiment=e001` | Build the default Experiment 001 storyboard from current data |
-| `POST /studio/resolve` | Resolve bindings and tokens → values + provenance, or *missing* / *stale* |
-| `POST /studio/media` (multipart), `GET /studio/media/{id}/{proxy\|poster\|audio}` | Your clips, photos, voiceover |
-| `POST /studio/exports`, `GET /studio/exports/{id}`, `GET /studio/exports/{id}/download` | Render jobs and bundles |
+| `GET/POST /studio/storyboards`, `GET/PATCH/DELETE /studio/storyboards/{id}`, `POST /studio/storyboards/{id}/duplicate` | Storyboards with their scenes, version, voiceover and timeline |
+| `POST /studio/storyboards/default?experiment=e001` | Build the default Experiment 001 storyboard (eight scenes) from current data |
+| `POST /studio/storyboards/{id}/scenes`, `PATCH/DELETE /studio/scenes/{id}`, `PUT /studio/storyboards/{id}/order`, `POST /studio/scenes/{id}/update-bindings` | Scenes: template, text, duration, transition, clip and trim, mute; re-pin to current measurements |
+| `GET/POST /studio/media` (multipart), `GET/DELETE /studio/media/{id}`, `GET /studio/media/{id}/{proxy\|audio\|photo\|poster}` | Your clips, photos and voiceover. Only the stripped copies are served, never the original |
+| `POST /studio/renders`, `PUT /studio/renders/{id}/frames`, `POST /studio/renders/{id}/encode`, `GET /studio/renders/{id}`, `GET /studio/renders/{id}/files/{name}` | MP4 render: plan (409 if the board changed, 422 with reasons if blocked), receive frames, encode, progress, files |
 
 ## Content Studio
 
@@ -355,15 +355,17 @@ Nothing in Studio recomputes a measurement.
 - Export runs in the browser: the SVG is rendered with `react-dom/server`, the photographs and the bundled fonts are inlined as data URLs, and it is rasterised on a canvas at the exact format size. Overlays omit the ground layer. The bundle (fflate zip) holds `png/`, `overlay/`, `svg/`, `captions.txt`, `sources.json` and `sources.txt`. Stills are downloaded rather than stored under `data/studio/exports/`; MP4 exports (M10) will use that folder.
 - Text you type is checked: an unknown `{token}` blocks export, and a digit typed outside a token is flagged. Scenes with a missing or broken source cannot be exported, alone or in a bundle; stale scenes can, with a note in the manifest.
 
-**Video pipeline (proposal; open decision).** The browser renders graphics frames from the same SVG templates. The local backend uses **ffmpeg** (a system dependency checked by `make setup`) for:
-- ingesting your clips: an H.264 proxy at 1080 px wide, metadata including location stripped (`-map_metadata -1`, no `udta`/`©xyz` atoms), and audio extracted;
-- compositing graphics over clips;
-- mixing voiceover;
-- encoding the final MP4.
+**Video pipeline (as built in M10; decision taken).** The browser renders frames from the same SVG templates as the preview and the stills; ffmpeg on the local backend does the rest. The frame-transfer question was settled for PNG runs, not a WebCodecs stream: templates settle after their entrance, so most frames repeat.
+- *Timeline* (server): 30 fps; frames = round(duration × 30); a dissolve or wipe overlaps the previous scene by min(12, half of either scene) frames; total = Σ frames − Σ overlaps. Outside 30–60 s the length meter says so.
+- *Plan*: `POST /studio/renders` names the board version it was made from (409 if it changed), refuses scenes with missing or broken sources (422 with one reason per scene), and returns per-scene frame counts, start frames and whether the scene sits over a clip.
+- *Frames*: the browser sends each distinct frame once with its run length (deduplicated by SVG markup); the backend checks its size and writes a numbered PNG sequence, hard-linking repeats. Scenes over a clip are sent as RGBA overlays without ground or scrim.
+- *Encode* (ffmpeg): a lossless segment per scene (x264 qp 0); over clips the overlay is laid on the trimmed proxy, scaled to cover and cropped, the clip's last frame held if it runs short; audio is mixed to WAV (clip sound at each scene's start unless muted, 50 ms fades; voiceover at its offset and volume; silence if nothing); segments are joined with concat for cuts and xfade for dissolves and wipes (timebase reset after each join), a 2 px hairline rides each wipe, and the result is encoded once: H.264 CRF 18, yuv420p, AAC 192 kbit/s 48 kHz stereo, `+faststart`, no metadata. Per-scene MP4s, optional overlay PNG sequences, `sources.json`/`.txt` and `captions.txt` go in a bundle zip.
+- *ffmpeg* comes from the `imageio-ffmpeg` wheel (H.264 and AAC included), so there is no system dependency; `WARDROBE_LAB_FFMPEG` overrides it. Media are probed by parsing `ffmpeg -i`, since the wheel carries no ffprobe.
+- *Ingest*: an H.264 proxy (30 fps CFR, short side ≤ 1080 px), `audio.m4a`, a poster, and for photos an upright `photo.jpg` without EXIF. Every copy is written with `-map_metadata -1` (global and per stream), `-map_chapters -1` and bitexact flags; `had_location` records whether the original carried coordinates (QuickTime `©xyz`, Apple location keys or GPS EXIF). The same file uploaded twice is one record.
 
-Frames go from browser to backend over loopback as a lossless WebCodecs-encoded intermediate stream, rather than thousands of PNGs. The alternative is all-in-browser WebCodecs plus an MP4 muxer: no system dependency, but iPhone HEVC/MOV decoding and AAC encoding vary by browser. The MP4 is deterministic in its frames, but encoder output bytes can differ between machines; the manifest records the inputs, not a file hash.
+The MP4's frames are deterministic, but encoder bytes can differ between machines; the manifest records the inputs, not a file hash.
 
-**Storage.** Your clips, photos and voiceover go in `data/studio/media/<sha256>/`: `original.*`, `proxy.mp4`, `poster.jpg`, `audio.m4a`. Renders go in `data/studio/exports/<export_id>/`, and bundles are zips of an export folder. Everything is git-ignored, nothing is served except proxies, posters and exports, and no file leaves the machine.
+**Storage.** Your clips, photos and voiceover go in `data/studio/media/<sha256>/`: `original.*`, `proxy.mp4`, `poster.jpg`, `audio.m4a`, `photo.jpg`. Renders go in `data/studio/exports/<export_id>/`, and bundles are zips of an export folder. Everything is git-ignored, nothing is served except proxies, posters and exports, and no file leaves the machine.
 
 ## Testing
 

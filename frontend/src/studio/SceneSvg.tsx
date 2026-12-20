@@ -8,6 +8,7 @@ import { colourExtraction } from "./templates/colour";
 import { closingCard } from "./templates/closing";
 import { garmentComparison } from "./templates/compare";
 import { collectionInsight } from "./templates/insight";
+import { yourFootage } from "./templates/footage";
 import { outfitApplication } from "./templates/outfit";
 import { patternAnalysis } from "./templates/pattern";
 import { FrameNode, layoutFrame } from "./templates/frame";
@@ -22,8 +23,13 @@ const TEMPLATES: Record<string, (ctx: Ctx) => Composed> = {
   compare: garmentComparison,
   insight: collectionInsight,
   outfit: outfitApplication,
+  footage: yourFootage,
   closing: closingCard,
 };
+
+/** How dark the espresso scrim over your footage is: light under the frame alone, deeper
+ * under a template so its text stays legible. */
+export const SCRIM = { footage: 0.22, template: 0.6 } as const;
 
 export interface SceneOptions {
   scene: Scene;
@@ -54,13 +60,15 @@ export function sceneDuration(scene: Scene): number {
 export function renderScene(o: SceneOptions): Rendered {
   const { width, height } = FORMATS[o.format];
   const safe = safeRect(o.format, o.zone);
-  const ink = inks(o.ground);
+  const media = o.scene.data.media;
+  // Over your clip or photo, scenes use the espresso inks (R8.16).
+  const ink = inks(media ? "espresso" : o.ground);
   const frame = layoutFrame(safe, o.scene, o.date, ink.ink, ink.soft);
   const dur = sceneDuration(o.scene);
   const ctx: Ctx = {
     scene: o.scene,
     format: o.format,
-    ground: o.ground,
+    ground: media ? "espresso" : o.ground,
     width,
     height,
     safe,
@@ -88,8 +96,32 @@ export function renderScene(o: SceneOptions): Rendered {
       viewBox={`0 0 ${width} ${height}`}
       data-format={o.format}
     >
-      {!o.overlay && (
+      {!o.overlay && !media && (
         <rect data-part="ground" x={0} y={0} width={width} height={height} fill={ink.ground} />
+      )}
+      {!o.overlay && media?.kind === "photo" && media.urls.photo && (
+        <image
+          data-part="photo"
+          href={ctx.href(media.urls.photo)}
+          x={0}
+          y={0}
+          width={width}
+          height={height}
+          preserveAspectRatio="xMidYMid slice"
+        />
+      )}
+      {!o.overlay && media && (
+        // A clip is drawn under this frame (by the preview or by ffmpeg), so the scrim is
+        // the only thing between it and the text.
+        <rect
+          data-part="scrim"
+          x={0}
+          y={0}
+          width={width}
+          height={height}
+          fill={ink.ground}
+          fillOpacity={o.scene.template === "footage" ? SCRIM.footage : SCRIM.template}
+        />
       )}
       <FrameNode ctx={ctx} frame={frame} />
       {body.node}

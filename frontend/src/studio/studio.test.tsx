@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { makeBoard, makeInsightScene, makeOutfitScene, makeScene } from "../test/mockApi";
+import {
+  makeBoard,
+  makeFootageScene,
+  makeInsightScene,
+  makeMedia,
+  makeOutfitScene,
+  makeScene,
+} from "../test/mockApi";
 import { defaultZone, FORMATS, inside, safeRect, type Format } from "./formats";
 import { buildManifest, checkScene, sourcesText } from "./manifest";
 import { renderScene } from "./SceneSvg";
@@ -470,5 +477,58 @@ describe("outfit application", () => {
     expect(shown.score).toBe("0.82");
     expect(shown.pieces).toBe("No. 001, No. 002, No. 004");
     expect(sourcesText(m)).toContain("Outfits are styling opinions, never measurements.");
+  });
+});
+
+describe("your footage", () => {
+  const zone = defaultZone("9:16");
+  const draw = (scene: ReturnType<typeof makeScene>, overlay = false) =>
+    render(renderScene({ scene, format: "9:16", ground: "ivory", zone, date, overlay }).node)
+      .container;
+
+  it("is a placeholder until a clip or photo is chosen, and blocks export", () => {
+    const s = makeFootageScene(1, null);
+    const svg = draw(s);
+    expect(svg.querySelector("[data-placeholder]")).not.toBeNull();
+    expect(svg.textContent).toContain("YOUR FOOTAGE HERE");
+    expect(checkScene(s).ok).toBe(false);
+    expect(checkScene(s).reasons[0]).toMatch(/^Your footage here/);
+  });
+
+  it("lays the frame over your clip: no ground, a light espresso scrim, your caption", () => {
+    const s = { ...makeFootageScene(1, makeMedia(7)), text: { caption: "Thirty-one pieces." } };
+    const svg = draw(s);
+    expect(svg.querySelector('[data-part="ground"]')).toBeNull();
+    const scrim = svg.querySelector('[data-part="scrim"]')!;
+    expect(scrim.getAttribute("fill")).toBe("#3A2A21");
+    expect(Number(scrim.getAttribute("fill-opacity"))).toBeLessThan(0.3);
+    expect(svg.textContent).toContain("Thirty-one pieces.");
+    expect(sceneKinds(s)).toEqual(["footage"]);
+    expect(provenanceKind(s)).toBe("Your footage");
+    // The provenance line names your clip, never its file name.
+    expect(svg.textContent).toContain("Your clip");
+    expect(svg.textContent).not.toContain("IMG_0042");
+  });
+
+  it("draws your photo under a template, with the espresso inks", () => {
+    const photo = makeMedia(8, "photo");
+    const s = makeScene(1, "title", {
+      media_id: 8,
+      data: { ...makeScene(1, "title").data, media: makeFootageScene(9, photo).data.media },
+    });
+    const svg = draw(s);
+    const img = svg.querySelector('[data-part="photo"]')!;
+    expect(img.getAttribute("href")).toBe("/api/studio/media/8/photo");
+    expect(img.getAttribute("preserveAspectRatio")).toBe("xMidYMid slice");
+    expect(Number(svg.querySelector('[data-part="scrim"]')!.getAttribute("fill-opacity"))).toBe(
+      0.6,
+    );
+    // Ivory text on the espresso scrim.
+    expect(svg.querySelector('[data-label="masthead"]')!.getAttribute("fill")).toBe("#F5F0E6");
+    expect(sceneImages(s)).toContain("/api/studio/media/8/photo");
+    // A transparent overlay leaves out the photo and the scrim too.
+    const over = draw(s, true);
+    expect(over.querySelector('[data-part="photo"]')).toBeNull();
+    expect(over.querySelector('[data-part="scrim"]')).toBeNull();
   });
 });

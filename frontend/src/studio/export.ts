@@ -41,6 +41,7 @@ export function sceneImages(scene: Scene): string[] {
   if (scene.template === "pattern" && scene.data.print) urls.push(scene.data.print.edges);
   for (const it of scene.data.compare?.items ?? []) urls.push(it.cutout);
   for (const p of scene.data.outfit?.pieces ?? []) if (p.cutout) urls.push(p.cutout);
+  if (scene.data.media?.urls.photo) urls.push(scene.data.media.urls.photo);
   return urls;
 }
 
@@ -53,8 +54,16 @@ export interface ExportOptions {
   t?: number;
 }
 
-/** A standalone SVG document of one frame: fonts and photographs embedded, no external references. */
-export async function sceneSvg(scene: Scene, o: ExportOptions): Promise<string> {
+export type FrameDrawer = (t: number, overlay: boolean) => string;
+
+/**
+ * Loads a scene's photographs and the fonts once, and returns a function that draws any
+ * frame of it as a standalone SVG document (no external references).
+ */
+export async function frameDrawer(
+  scene: Scene,
+  o: Omit<ExportOptions, "t" | "overlay">,
+): Promise<FrameDrawer> {
   const check = checkScene(scene);
   if (!check.ok)
     throw new Error(`Scene ${scene.position + 1} cannot be exported: ${check.reasons.join("; ")}`);
@@ -63,11 +72,19 @@ export async function sceneSvg(scene: Scene, o: ExportOptions): Promise<string> 
     await Promise.all(urls.map(async (u) => [u, await fetchDataUrl(u)] as const)),
   );
   const css = await embeddedFontCss();
-  const { node } = renderScene({ scene, ...o, href: (u) => data.get(u) ?? u });
-  const markup = renderToStaticMarkup(node);
-  // Put the font rules first inside the root element.
-  const svg = markup.replace(/^<svg([^>]*)>/, `<svg$1><defs><style>${css}</style></defs>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${svg}`;
+  return (t, overlay) => {
+    const { node } = renderScene({ scene, ...o, t, overlay, href: (u) => data.get(u) ?? u });
+    const markup = renderToStaticMarkup(node);
+    // Put the font rules first inside the root element.
+    const svg = markup.replace(/^<svg([^>]*)>/, `<svg$1><defs><style>${css}</style></defs>`);
+    return `<?xml version="1.0" encoding="UTF-8"?>\n${svg}`;
+  };
+}
+
+/** A standalone SVG document of one frame: fonts and photographs embedded, no external references. */
+export async function sceneSvg(scene: Scene, o: ExportOptions): Promise<string> {
+  const draw = await frameDrawer(scene, o);
+  return draw(o.t ?? scene.duration_ms / 1000, !!o.overlay);
 }
 
 /** Rasterises an SVG document at the format's exact pixel size. */

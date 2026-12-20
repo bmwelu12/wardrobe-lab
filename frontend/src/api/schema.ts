@@ -455,6 +455,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/studio/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Media */
+        get: operations["list_media_api_studio_media_get"];
+        put?: never;
+        /**
+         * Upload Media
+         * @description A clip, photo or audio file. Location and every other metadata are stripped from the
+         *     copies the Studio uses; the original stays in data/studio/media/ and is never served.
+         */
+        post: operations["upload_media_api_studio_media_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/media/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Media */
+        get: operations["read_media_api_studio_media__media_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Media */
+        delete: operations["delete_media_api_studio_media__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/media/{media_id}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serve Media */
+        get: operations["serve_media_api_studio_media__media_id___kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/renders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Render
+         * @description Checks the board can be rendered (no placeholders, no scene without its data) and
+         *     returns the frames the browser should send.
+         */
+        post: operations["create_render_api_studio_renders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/renders/{export_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Render */
+        get: operations["read_render_api_studio_renders__export_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/renders/{export_id}/encode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Encode Render */
+        post: operations["encode_render_api_studio_renders__export_id__encode_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/renders/{export_id}/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Render File */
+        get: operations["render_file_api_studio_renders__export_id__files__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/renders/{export_id}/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Frames
+         * @description One distinct frame (PNG at the format's size), shown for `count` frames from `start`.
+         */
+        put: operations["put_frames_api_studio_renders__export_id__frames_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/studio/scenes/{scene_id}": {
         parameters: {
             query?: never;
@@ -508,6 +657,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/studio/storyboards/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Default Board
+         * @description The Experiment 001 storyboard (R8.19), built from what is measured now.
+         */
+        post: operations["create_default_board_api_studio_storyboards_default_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/studio/storyboards/{board_id}": {
         parameters: {
             query?: never;
@@ -525,6 +694,23 @@ export interface paths {
         head?: never;
         /** Update Board */
         patch: operations["update_board_api_studio_storyboards__board_id__patch"];
+        trace?: never;
+    };
+    "/api/studio/storyboards/{board_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Board */
+        post: operations["duplicate_board_api_studio_storyboards__board_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/studio/storyboards/{board_id}/order": {
@@ -664,6 +850,14 @@ export interface components {
              * @description One or more photographs
              */
             files: string[];
+        };
+        /** Body_upload_media_api_studio_media_post */
+        Body_upload_media_api_studio_media_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** ChartRow */
         ChartRow: {
@@ -1261,6 +1455,11 @@ export interface components {
             /** Snapshot Id */
             snapshot_id: number;
         };
+        /** FramesIn */
+        FramesIn: {
+            /** Received */
+            received: number;
+        };
         /** Glcm */
         Glcm: {
             /** By Distance */
@@ -1605,6 +1804,47 @@ export interface components {
             touches_edge: boolean;
             /** Warnings */
             warnings: string[];
+        };
+        /** MediaOut */
+        MediaOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Had Location */
+            had_location: boolean;
+            /** Has Audio */
+            has_audio: boolean;
+            /** Height */
+            height: number | null;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "video" | "photo" | "audio";
+            /** Original Filename */
+            original_filename: string;
+            urls: components["schemas"]["MediaUrls"];
+            /** Used By */
+            used_by: number;
+            /** Width */
+            width: number | null;
+        };
+        /** MediaUrls */
+        MediaUrls: {
+            /** Audio */
+            audio?: string | null;
+            /** Photo */
+            photo?: string | null;
+            /** Poster */
+            poster: string;
+            /** Proxy */
+            proxy?: string | null;
         };
         /** MethodOut */
         MethodOut: {
@@ -2052,6 +2292,119 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** RenderCreate */
+        RenderCreate: {
+            /** Captions */
+            captions: string;
+            /**
+             * Labels
+             * @default {}
+             */
+            labels: {
+                [key: string]: string;
+            };
+            /** Manifest */
+            manifest: {
+                [key: string]: unknown;
+            };
+            /**
+             * Overlay Frames
+             * @default false
+             */
+            overlay_frames: boolean;
+            /**
+             * Per Scene
+             * @default false
+             */
+            per_scene: boolean;
+            /** Scene Id */
+            scene_id?: number | null;
+            /**
+             * Scope
+             * @default board
+             * @enum {string}
+             */
+            scope: "board" | "scene";
+            /** Sources Text */
+            sources_text: string;
+            /** Storyboard Id */
+            storyboard_id: number;
+            /** Storyboard Version */
+            storyboard_version: number;
+        };
+        /** RenderOut */
+        RenderOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Files */
+            files: string[];
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "9:16" | "4:5" | "1:1";
+            /** Fps */
+            fps: number;
+            /** Height */
+            height: number;
+            /** Id */
+            id: number;
+            /** Overlay Frames */
+            overlay_frames: boolean;
+            /** Progress */
+            progress: number;
+            /** Scenes */
+            scenes: components["schemas"]["RenderScene"][];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "board" | "scene";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "receiving" | "encoding" | "done" | "failed";
+            /** Storyboard Id */
+            storyboard_id: number;
+            /** Storyboard Version */
+            storyboard_version: number;
+            /** Total Frames */
+            total_frames: number;
+            /** Width */
+            width: number;
+        };
+        /** RenderScene */
+        RenderScene: {
+            /** Frames */
+            frames: number;
+            /** Label */
+            label: string;
+            /** Over Clip */
+            over_clip: boolean;
+            /** Position */
+            position: number;
+            /** Scene Id */
+            scene_id: number;
+            /** Start Frame */
+            start_frame: number;
+            /** Template */
+            template: string;
+            /**
+             * Transition
+             * @enum {string}
+             */
+            transition: "cut" | "dissolve" | "wipe";
+            /** Transition Frames */
+            transition_frames: number;
+        };
         /** ResultProvenance */
         ResultProvenance: {
             /** Analyzer */
@@ -2242,6 +2595,8 @@ export interface components {
             item_id?: number | null;
             /** Item Ids */
             item_ids?: number[] | null;
+            /** Media Id */
+            media_id?: number | null;
             /** Recommendation */
             recommendation?: number | null;
             /** Template */
@@ -2256,6 +2611,7 @@ export interface components {
             insight?: components["schemas"]["SceneInsight"] | null;
             item?: components["schemas"]["SceneItem"] | null;
             mask?: components["schemas"]["SceneMask"] | null;
+            media?: components["schemas"]["SceneMedia"] | null;
             outfit?: components["schemas"]["SceneOutfit"] | null;
             print?: components["schemas"]["ScenePrint"] | null;
             texture?: components["schemas"]["SceneTexture"] | null;
@@ -2328,6 +2684,25 @@ export interface components {
             /** Working */
             working: string;
         };
+        /** SceneMedia */
+        SceneMedia: {
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Has Audio */
+            has_audio: boolean;
+            /** Height */
+            height: number | null;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "video" | "photo" | "audio";
+            urls: components["schemas"]["MediaUrls"];
+            /** Width */
+            width: number | null;
+        };
         /** SceneOrder */
         SceneOrder: {
             /** Scene Ids */
@@ -2348,6 +2723,10 @@ export interface components {
             id: number;
             /** Issues */
             issues: components["schemas"]["SceneIssue"][];
+            /** Media Id */
+            media_id: number | null;
+            /** Mute */
+            mute: boolean;
             /** Position */
             position: number;
             /** Sources */
@@ -2367,6 +2746,15 @@ export interface components {
             tokens: {
                 [key: string]: components["schemas"]["TokenValue"];
             };
+            /**
+             * Transition
+             * @enum {string}
+             */
+            transition: "cut" | "dissolve" | "wipe";
+            /** Trim In Ms */
+            trim_in_ms: number;
+            /** Trim Out Ms */
+            trim_out_ms: number | null;
         };
         /**
          * SceneOutfit
@@ -2515,10 +2903,20 @@ export interface components {
             duration_ms?: number | null;
             /** Entrance */
             entrance?: ("none" | "fade" | "rise" | "draw" | "type") | null;
+            /** Media Id */
+            media_id?: number | null;
+            /** Mute */
+            mute?: boolean | null;
             /** Text */
             text?: {
                 [key: string]: string;
             } | null;
+            /** Transition */
+            transition?: ("cut" | "dissolve" | "wipe") | null;
+            /** Trim In Ms */
+            trim_in_ms?: number | null;
+            /** Trim Out Ms */
+            trim_out_ms?: number | null;
         };
         /** SimilarityExcluded */
         SimilarityExcluded: {
@@ -2742,6 +3140,7 @@ export interface components {
             };
             /** Scenes */
             scenes: components["schemas"]["SceneOut"][];
+            timeline: components["schemas"]["Timeline"];
             /** Title */
             title: string;
             /**
@@ -2749,6 +3148,9 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Version */
+            version: number;
+            voiceover: components["schemas"]["Voiceover"] | null;
         };
         /** StoryboardUpdate */
         StoryboardUpdate: {
@@ -2762,6 +3164,12 @@ export interface components {
             } | null;
             /** Title */
             title?: string | null;
+            /** Voiceover Id */
+            voiceover_id?: number | null;
+            /** Voiceover Offset Ms */
+            voiceover_offset_ms?: number | null;
+            /** Voiceover Volume */
+            voiceover_volume?: number | null;
         };
         /** StrokeIn */
         StrokeIn: {
@@ -2811,6 +3219,8 @@ export interface components {
             needs_finding: boolean;
             /** Needs Item */
             needs_item: boolean;
+            /** Needs Media */
+            needs_media: boolean;
             /** Needs Outfit */
             needs_outfit: boolean;
             /** Needs Print */
@@ -2870,6 +3280,32 @@ export interface components {
             glcm: components["schemas"]["Glcm"];
             /** N Pixels */
             n_pixels: number;
+        };
+        /** Timeline */
+        Timeline: {
+            /** Fps */
+            fps: number;
+            /** Length Note */
+            length_note: string | null;
+            /** Range S */
+            range_s: number[];
+            /** Scenes */
+            scenes: components["schemas"]["TimelineScene"][];
+            /** Total Frames */
+            total_frames: number;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** TimelineScene */
+        TimelineScene: {
+            /** Frames */
+            frames: number;
+            /** Scene Id */
+            scene_id: number;
+            /** Start Frame */
+            start_frame: number;
+            /** Transition Frames */
+            transition_frames: number;
         };
         /** TokenValue */
         TokenValue: {
@@ -2975,6 +3411,14 @@ export interface components {
             print_families: components["schemas"]["PrintFamily"][];
             /** Types */
             types: components["schemas"]["ItemType"][];
+        };
+        /** Voiceover */
+        Voiceover: {
+            media: components["schemas"]["SceneMedia"];
+            /** Offset Ms */
+            offset_ms: number;
+            /** Volume */
+            volume: number;
         };
     };
     responses: never;
@@ -3856,6 +4300,321 @@ export interface operations {
             };
         };
     };
+    list_media_api_studio_media_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOut"][];
+                };
+            };
+        };
+    };
+    upload_media_api_studio_media_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_media_api_studio_media_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_media_api_studio_media__media_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_media_api_studio_media__media_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    serve_media_api_studio_media__media_id___kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: number;
+                kind: "proxy" | "audio" | "photo" | "poster";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such copy */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_render_api_studio_renders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenderCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_render_api_studio_renders__export_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    encode_render_api_studio_renders__export_id__encode_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_file_api_studio_renders__export_id__files__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_frames_api_studio_renders__export_id__frames_put: {
+        parameters: {
+            query: {
+                scene_id: number;
+                start: number;
+                count?: number;
+                layer?: string;
+            };
+            header?: never;
+            path: {
+                export_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "image/png": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FramesIn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_scene_api_studio_scenes__scene_id__delete: {
         parameters: {
             query?: never;
@@ -4004,6 +4763,37 @@ export interface operations {
             };
         };
     };
+    create_default_board_api_studio_storyboards_default_post: {
+        parameters: {
+            query?: {
+                experiment?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_board_api_studio_storyboards__board_id__get: {
         parameters: {
             query?: never;
@@ -4081,6 +4871,37 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_board_api_studio_storyboards__board_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
