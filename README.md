@@ -4,7 +4,7 @@
 
 The Wardrobe Lab is a fashion technology platform that applies computer vision, data analysis and plain, readable styling rules to a real wardrobe. It also runs an original TikTok series: each episode is one **experiment** on the author's own clothes, with methods anyone can repeat.
 
-> **Status:** planning. These documents describe what will be built. No application code exists yet. The implementation plan in [`ROADMAP.md`](ROADMAP.md) is waiting for review.
+> **Status:** M1 (skeleton and design system) built; the style sheet at `/style` is ready for design review. No analysis runs yet. Plan and progress: [`ROADMAP.md`](ROADMAP.md).
 
 ## Experiment 001: Can you quantify an obsession?
 
@@ -51,14 +51,14 @@ Photographs stay on the machine that runs the Lab:
 | Storage | SQLite (through SQLAlchemy), local file store |
 | Tests | pytest, Vitest |
 
-## Quick start (planned)
+## Quick start
 
 ```bash
 cd wardrobe-lab
 make setup     # Python venv + pip install, npm install
 make dev       # API on 127.0.0.1:8000, app on http://localhost:5173
 make test      # pytest + vitest
-make reproduce # re-run every analysis from the originals and compare with stored results
+make reproduce # re-run every analysis and compare with stored results (from M4)
 ```
 
 ## Documents

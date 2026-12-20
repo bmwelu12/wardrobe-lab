@@ -28,7 +28,7 @@ The Wardrobe Lab should look like a luxury fashion editorial printed inside a sc
 | `black` | `#0F0D0C` | Headlines, primary rules, figure axes |
 | `oxblood` | `#6B1E24` | Accent: links, active state, highlighted data, *opinion* marker |
 | `oxblood-deep` | `#4A1418` | Hover / pressed |
-| `taupe` | `#8C7B6B` | Annotations, gridlines, captions on ivory (≥ 4.5:1 checked for 14 px+) |
+| `taupe` | `#6E6054` | Annotations, gridline labels, captions (≥ 4.5:1 on ivory and ivory-deep, checked by a test) |
 | `bone` | `#D8CCB8` | Hairlines on ivory |
 
 Data colours in charts come from the measured garments themselves (their HEX codes). Chart chrome (axes, labels, gridlines) uses only black, espresso, taupe and bone. Oxblood marks the one thing a figure wants you to see. A dark mode inverts to espresso/black ground with ivory text for exports that sit over video.
@@ -99,4 +99,4 @@ Minimal: 150–200 ms opacity and position transitions; charts draw in once on f
 
 ## Accessibility
 
-Text contrast ≥ 4.5:1 (taupe only at ≥ 14 px on ivory), visible focus ring (2 px oxblood outline, square), full keyboard use, alt text for every specimen (owner-provided name + measured palette summary).
+Text contrast ≥ 4.5:1 for every text pairing in `frontend/src/design/tokens.ts` (enforced by `tokens.test.ts`), visible focus ring (2 px oxblood outline, square), full keyboard use, alt text for every specimen (owner-provided name + measured palette summary).

@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 below is the proposed implementation plan, **waiting for review**. No application code will be written until it is approved.
+> **Status:** Phase 1 approved on 2026-12-20. M1 built, awaiting design review of the style sheet page.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -10,7 +10,7 @@ AGENTS, README, REQUIREMENTS, DESIGN, ARCHITECTURE, ROADMAP, EXPERIMENTS. ✔
 
 Each milestone ends with passing tests and something visible. They are in build order; each depends on the one before.
 
-### M1 — Skeleton and design system
+### M1 — Skeleton and design system ✔ (awaiting design review)
 - Monorepo layout (`backend/`, `frontend/`, `Makefile`), `pyproject.toml` (FastAPI, SQLAlchemy, Alembic, OpenCV-headless, Pillow, NumPy, scikit-learn, PyYAML, pytest, ruff, mypy), Vite + React + TS + Tailwind + D3 + Vitest.
 - `.gitignore` for `data/`; API bound to `127.0.0.1`; health route; OpenAPI → TS client generation.
 - Design tokens in Tailwind, bundled fonts, primitives: Masthead, Nav, Rule, Figure, Table, Annotation, Finding, StatementMarker, Button, Input.
