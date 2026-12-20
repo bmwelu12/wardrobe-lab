@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { makeBoard, makeScene } from "../test/mockApi";
+import { makeBoard, makeInsightScene, makeScene } from "../test/mockApi";
 import { defaultZone, FORMATS, inside, safeRect, type Format } from "./formats";
 import { buildManifest, checkScene, sourcesText } from "./manifest";
 import { renderScene } from "./SceneSvg";
 import { stripSegments } from "./templates/swatches";
+import { provenanceKind, sceneKinds } from "./templates/frame";
 import { sceneImages } from "./export";
 import { fillTokens, lintText } from "./tokens";
 
@@ -116,9 +117,27 @@ describe("scene rendering", () => {
   it.each(formats)(
     "renders %s at its exact size with every element inside the safe area",
     (format) => {
-      for (const template of ["title", "specimen", "colour", "pattern", "compare", "closing"]) {
+      for (const template of [
+        "title",
+        "specimen",
+        "colour",
+        "pattern",
+        "compare",
+        "insight",
+        "insight-bars",
+        "insight-recorded",
+        "closing",
+      ]) {
+        const scene =
+          template === "insight"
+            ? makeInsightScene(1)
+            : template === "insight-bars"
+              ? makeInsightScene(1, "intensity")
+              : template === "insight-recorded"
+                ? makeInsightScene(1, "family_mix")
+                : makeScene(1, template);
         const r = renderScene({
-          scene: makeScene(1, template),
+          scene,
           format,
           ground: "ivory",
           zone: defaultZone(format),
@@ -320,5 +339,81 @@ describe("garment comparison", () => {
       "/api/items/1/masks/1/files/cutout",
       "/api/items/4/masks/1/files/cutout",
     ]);
+  });
+});
+
+describe("collection insight", () => {
+  const opts = (scene = makeInsightScene(1), format: Format = "9:16") => ({
+    scene,
+    format,
+    ground: "ivory" as const,
+    zone: defaultZone(format),
+    date,
+  });
+  const lines = (c: HTMLElement) =>
+    Array.from(c.querySelectorAll("text"))
+      .map((t) => {
+        const spans = t.querySelectorAll("tspan");
+        return spans.length ? Array.from(spans, (x) => x.textContent).join(" ") : t.textContent;
+      })
+      .join("\n");
+
+  it("draws the finding's value, its percentile against chance and its chart", () => {
+    const r = render(renderScene(opts()).node);
+    const text = lines(r.container);
+    expect(text).toContain("FINDING 03 · EXPERIMENT 001");
+    // The masthead names the experiment, never the finding's number.
+    expect(r.container.textContent).toContain("EXPERIMENT 001");
+    expect(r.container.textContent).not.toContain("EXPERIMENT 03");
+    expect(text).toContain("Palette concentration");
+    expect(text).toContain("2.4");
+    expect(text).toContain("effective colours · percentile 82 against chance");
+    expect(text).toContain("H = Σ sᵢ²; effective number of colours = 1/H · n = 6");
+    // One swatch per collection colour, as wide as its share.
+    const strip = r.container.querySelector('[data-part="chart-strip"]')!;
+    const widths = Array.from(
+      strip.querySelectorAll("rect[fill^='#C4'], rect[fill^='#1C'], rect[fill^='#F0']"),
+      (x) => Number(x.getAttribute("width")),
+    );
+    expect(widths[0]! / widths[1]!).toBeCloseTo(0.55 / 0.3, 5);
+    expect(r.container.textContent).toContain("Measured");
+  });
+
+  it("labels a recorded finding as recorded in the provenance line", () => {
+    const r = render(renderScene(opts(makeInsightScene(1, "family_mix"))).node);
+    const text = r.container.textContent!;
+    expect(text).toContain("Recorded");
+    expect(text).not.toContain("Measured");
+    expect(text).toContain("Exp 001");
+    expect(r.container.querySelectorAll('[data-part="chart-bars"] rect')).toHaveLength(2);
+  });
+
+  it("blocks export of a finding that is not available yet", () => {
+    const s = makeInsightScene(1, "escalation");
+    expect(checkScene(s).ok).toBe(false);
+    const r = render(renderScene(opts(s)).node);
+    expect(r.container.textContent).toContain("NOT AVAILABLE YET");
+  });
+
+  it("lists the drawn values and the chart in the manifest", () => {
+    const board = makeBoard([makeInsightScene(1, "intensity")]);
+    const m = buildManifest(board, board.scenes, "9:16", "x");
+    const shown = m.scenes[0]!.values_shown;
+    expect(m.scenes[0]!.file).toBe("s01_insight_intensity");
+    expect(shown["print intensity index"]).toBe("No. 004 boldest piece");
+    expect(shown.n).toBe("6");
+    expect(shown.chart).toBe("No. 004 = 0.9; No. 001 = 0.1; No. 002 = -1");
+    expect(sourcesText(m)).toContain("snapshot 9");
+  });
+});
+
+describe("statement kinds of a scene", () => {
+  it("follows the finding for insights and the sources otherwise", () => {
+    expect(sceneKinds(makeInsightScene(1))).toEqual(["measured"]);
+    expect(sceneKinds(makeInsightScene(1, "family_mix"))).toEqual(["recorded"]);
+    expect(provenanceKind(makeInsightScene(1, "escalation"))).toBe("Measured × recorded");
+    // A comparison rests on a similarity snapshot: measured, not recorded.
+    expect(sceneKinds(makeScene(1, "compare"))).toEqual(["measured"]);
+    expect(sceneKinds(makeScene(1, "closing"))).toEqual(["recorded"]);
   });
 });

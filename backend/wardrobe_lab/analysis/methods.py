@@ -14,7 +14,7 @@ from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.analysis.normalise import NORMALISE_VERSION
 from wardrobe_lab.services import similarity as sim
 
-Stage = Literal["preparation", "isolation", "measurement", "collection"]
+Stage = Literal["preparation", "isolation", "measurement", "collection", "experiment"]
 
 
 @dataclass(frozen=True)
@@ -107,6 +107,42 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "closer or resampled reads as a different texture.",
                 "High-frequency energy is inflated on plain items (noise), which pulls plain "
                 "items together on texture.",
+            ),
+        )
+    )
+    from wardrobe_lab.experiments.e001_obsession import compute as e001
+
+    out.append(
+        MethodInfo(
+            name="experiment.e001",
+            version=e001.VERSION,
+            stage="experiment",
+            summary=(
+                "Experiment 001, Can you quantify an obsession? Ten findings on the print "
+                "pieces (partner pieces excluded): print share, collection palette, palette "
+                "concentration, ground-colour spread, redundancy, distinctiveness, Print "
+                "Intensity Index, print-family mix, escalation and wear rate; and the "
+                "Obsession Profile, five percentiles against seeded null references."
+            ),
+            params={
+                "seed": e001.SEED,
+                "permutations": e001.PERMUTATIONS,
+                "null_draws": e001.NULL_DRAWS,
+                "palette_k_max": e001.K_MAX,
+                "min_measured_pieces": e001.MIN_N,
+                "min_dated_pieces": e001.MIN_DATED,
+                "similarity_weights": dict(sim.DEFAULT_WEIGHTS),
+            },
+            limitations=(
+                "Every measured finding inherits the limits of the analyzers behind it: "
+                "lighting, one photograph per piece, sizes in pixels.",
+                "The near-duplicate threshold comes from the collection's own similarity "
+                "distribution; on a small collection it can rise above 1, so no pair is "
+                "flagged. The redundancy curve shows every threshold.",
+                "Null references are simple: random shares, random grounds from the "
+                "collection's colours, re-paired textures, uniform print families, shuffled "
+                "dates. A percentile says how unusual a value is against that model only.",
+                "Print share, family mix and wear rate are only as complete as the records.",
             ),
         )
     )

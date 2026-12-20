@@ -7,9 +7,17 @@ import { sections } from "./pages/navigation";
 import { ArchivePage } from "./pages/archive/ArchivePage";
 import { MethodsPage } from "./pages/methods/MethodsPage";
 import { Placeholder } from "./pages/Placeholder";
+import { experimentRoutes } from "./experiments";
 
 /** Sections with a real page; the rest show their milestone. */
-const BUILT = new Set(["/", "/specimens", "/methods", "/studio", "/similarity"]);
+const BUILT = new Set([
+  "/",
+  "/specimens",
+  "/methods",
+  "/studio",
+  "/similarity",
+  ...experimentRoutes.map((r) => r.path),
+]);
 import { ComparePage } from "./pages/similarity/ComparePage";
 import { SimilarityPage } from "./pages/similarity/SimilarityPage";
 import { SpecimenPage } from "./pages/specimen/SpecimenPage";
@@ -68,6 +76,9 @@ export function App() {
         <Route path="/studio" element={<StudioPage />} />
         <Route path="/similarity" element={<SimilarityPage />} />
         <Route path="/similarity/compare/:a/:b" element={<ComparePage />} />
+        {experimentRoutes.map(({ path, page: Page }) => (
+          <Route key={path} path={path} element={<Page />} />
+        ))}
         {sections
           .filter((s) => s.milestone && !BUILT.has(s.to))
           .map((s) => (

@@ -32,6 +32,10 @@ export async function startDefaultBoard(items: Item[]): Promise<Storyboard> {
       board = await api.addScene(board.id, "compare", null, [measured[0].id, nearest]);
   }
   for (const item of measured) board = await api.addScene(board.id, "specimen", item.id);
+  // One collection insight per finding the collection can already answer.
+  const findings = await api.findings(board.experiment_id).catch(() => null);
+  for (const f of findings?.findings ?? [])
+    if (f.status === "ok") board = await api.addScene(board.id, "insight", null, null, f.key);
   board = await api.addScene(board.id, "closing");
   return board;
 }

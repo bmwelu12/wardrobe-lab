@@ -2,6 +2,17 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.8.0 — M8: Experiment 001 findings
+
+New experiment method; no analyzer and no similarity output changed.
+
+- Experiment plug-ins: `ExperimentDef` gains `version`, `required_analyzers`, `collect` and `compute`; `services/experiments.run` stores each run as a collection snapshot (kind `experiment`) keyed by a fingerprint of inputs, records, parameters and reference date.
+- `experiment.e001` **v1.0.0** (EXPERIMENTS.md, ARCHITECTURE.md): ten findings and the Obsession Profile, with seeded null references (1,000 draws) and a 10,000-permutation test for escalation (seed 42).
+- API: `GET /api/experiments` and `GET /api/experiments/{id}/findings`. Methods lists `experiment.e001` (stage: experiment); run counts now separate similarity and experiment snapshots.
+- Findings page (`/findings`): Fig. 1 Obsession Profile, then one section per finding with value, formula, *n*, statement kinds, labelled statistics, a figure with a data table, and links to the pieces behind it.
+- Studio: collection insight template (one finding: value, percentile against chance, chart, formula); the starting board adds one per available finding. The provenance line now labels recorded findings *Recorded* (and escalation *Measured × recorded*), and the masthead names the experiment, not the finding.
+- Known: on small collections the M7 near-duplicate rule (Q3 + 1.5 × IQR) can exceed 1, so nothing is flagged; both the Similarity and Findings pages show the threshold, and the redundancy curve shows every threshold.
+
 ## 0.7.0 — M7: similarity
 
 New collection-level methods; no per-item analyzer changed.

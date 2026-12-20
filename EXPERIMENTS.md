@@ -41,7 +41,7 @@ Examples, to be replaced:
 
 ### Measurements
 
-`normalise v1`, `segmentation.grabcut v1`, `colour.kmeans_lab v1`, `print.structure v1`, `texture.glcm_fft v1`, `features v1`, `similarity v1`. Definitions in `ARCHITECTURE.md`.
+`normalise v1`, `segmentation.grabcut v1`, `colour.kmeans_lab v1`, `print.structure v1`, `texture.glcm_fft v1`, `features v1`, `similarity v1`, `experiment.e001 v1`. Definitions in `ARCHITECTURE.md`.
 
 ### Metrics
 
@@ -53,13 +53,25 @@ Examples, to be replaced:
 | **Ground-colour spread** | measured | Median pairwise ΔE₀₀ between the items' ground colours. | Low → the same base again and again |
 | **Redundancy rate** | measured | Share of items whose nearest neighbour's similarity exceeds the near-duplicate threshold (default chosen from the similarity distribution: Q3 + 1.5 × IQR, fixed and stated per run). | How many pieces are "another one of those" |
 | **Distinctiveness** | measured | Per item: 1 − similarity to its nearest neighbour. | The most and least unique pieces |
-| **Print Intensity Index** | measured | Mean of z-scores of edge density, motif density, RMS contrast and GLCM contrast within the collection. Weights shown and configurable. | Boldness ranking |
+| **Print Intensity Index** | measured | Mean of z-scores (within the print pieces) of edge density, motif density, RMS contrast, L* entropy, GLCM contrast and high-frequency energy: the M6 index with equal weights. Weights shown and configurable on the Archive. | Boldness ranking |
 | **Print-family mix** | recorded | Counts and shares by recorded print family; Shannon diversity of families. | Leopard loyalty vs range |
 | **Escalation** | measured × recorded | Spearman correlation between acquisition date (recorded) and Print Intensity Index (measured), with a permutation p-value (10,000 permutations, seed 42). Shown only if ≥ 10 items have dates. | Is the obsession getting louder? |
 | **Wear rate** | recorded | Times worn ÷ months owned, if recorded. | Love vs hoarding |
-| **Obsession Profile** | summary | Not a single score. A five-axis figure (concentration, ground spread, redundancy, intensity, family diversity), each as a percentile against simple null references (e.g. uniform palette, random pairs). | The episode's verdict figure |
+| **Obsession Profile** | summary | Not a single score. A five-axis figure (palette concentration, ground sameness, redundancy, escalation, family loyalty), each as a percentile against a simple, seeded null reference, oriented so higher means narrower or more repetitive than chance. | The episode's verdict figure |
 
 There is deliberately **no single "obsession score"**: combining unlike quantities into one number would hide the method. The Obsession Profile shows the axes side by side.
+
+#### Implementation notes (`experiment.e001` v1.0.0)
+
+- **Intensity axis → escalation.** The Print Intensity Index is z-scored within the collection, so the collection's mean index is 0 by construction and has no meaningful null. The profile's intensity axis is therefore *escalation*: the percentile of Spearman ρ among the 10,000 permutations with shuffled acquisition dates. It needs 10 dated pieces.
+- **Null references** (1,000 draws each, seed 42, mid-rank percentiles):
+  - palette concentration: H for random shares over the same k colours (flat Dirichlet);
+  - ground sameness: median ground ΔE₀₀ when each piece's ground is drawn at random from all the collection's colours (reported as 100 − percentile, so higher = closer grounds);
+  - redundancy: the rate at the same threshold when textures are re-paired at random with other pieces' palettes;
+  - family loyalty: Shannon H when every piece's family is drawn uniformly from the nine print families (100 − percentile).
+- **Wear rate** uses months = days ÷ 30.4375, up to a reference date (today by default) that is part of the run's fingerprint.
+- **Print share** is shown only once at least one piece has a recorded print family; unrecorded pieces are counted as print in the measured findings and listed.
+- **Near-duplicate threshold:** the Tukey fence can exceed 1 on a small collection (seen at 1.2–2.0 with 7–8 test pieces), so no piece is flagged. The Findings page says so and the redundancy curve shows the rate at every threshold from 0.50 to 1.00.
 
 ### Limitations
 

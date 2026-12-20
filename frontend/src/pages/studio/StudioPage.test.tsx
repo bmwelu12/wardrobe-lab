@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, Template } from "../../api/client";
-import { makeBoard, makeItem, makeScene, mockApi } from "../../test/mockApi";
+import { makeBoard, makeFindings, makeItem, makeScene, mockApi } from "../../test/mockApi";
 import { StudioPage } from "./StudioPage";
 
 const templates: Template[] = [
@@ -13,6 +13,7 @@ const templates: Template[] = [
     needs_print: false,
     min_items: 0,
     max_items: 0,
+    needs_finding: false,
     animated: false,
     default_text: {},
   },
@@ -24,6 +25,7 @@ const templates: Template[] = [
     needs_print: false,
     min_items: 0,
     max_items: 0,
+    needs_finding: false,
     animated: false,
     default_text: {},
   },
@@ -35,6 +37,7 @@ const templates: Template[] = [
     needs_print: false,
     min_items: 0,
     max_items: 0,
+    needs_finding: false,
     animated: true,
     default_text: {},
   },
@@ -46,6 +49,7 @@ const templates: Template[] = [
     needs_print: false,
     min_items: 0,
     max_items: 0,
+    needs_finding: false,
     animated: false,
     default_text: {},
   },
@@ -75,6 +79,7 @@ describe("StudioPage", () => {
       "GET /api/items/2/neighbours": {
         neighbours: [{ rank: 1, item: { item_id: 4 }, similarity: 0.9 }],
       },
+      "GET /api/experiments/e001/findings": makeFindings(),
       "POST /api/studio/storyboards/1/scenes": ({ body }: { body: unknown }) => {
         const b = body as { template: string; item_id: number | null };
         board = makeBoard([...board.scenes, makeScene(board.scenes.length + 1, b.template)]);
@@ -96,6 +101,10 @@ describe("StudioPage", () => {
       { template: "specimen", item_id: 2 },
       { template: "specimen", item_id: 4 },
       { template: "specimen", item_id: 5 },
+      // One collection insight per available finding (escalation is not available yet).
+      { template: "insight", finding: "palette_concentration" },
+      { template: "insight", finding: "intensity" },
+      { template: "insight", finding: "family_mix" },
       { template: "closing", item_id: null },
     ]);
   });

@@ -233,10 +233,15 @@ def list_methods(session: SessionDep, settings: SettingsDep) -> list[MethodOut]:
     items = session.execute(select(func.count(Item.id), func.max(Item.created_at))).one()
     runs["normalise"] = (items[0], items[1])
     runs["segmentation.grabcut"] = (masks[0], masks[1])
-    snaps = session.execute(
-        select(func.count(CollectionSnapshot.id), func.max(CollectionSnapshot.created_at))
-    ).one()
-    runs["similarity"] = (snaps[0], snaps[1])
+    for method, count, last in session.execute(
+        select(
+            CollectionSnapshot.method,
+            func.count(CollectionSnapshot.id),
+            func.max(CollectionSnapshot.created_at),
+        ).group_by(CollectionSnapshot.method)
+    ):
+        name = "similarity" if method == "similarity" else f"experiment.{method}"
+        runs[name] = (count, last)
     return [
         MethodOut(
             name=m.name,

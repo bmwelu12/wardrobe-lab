@@ -32,6 +32,11 @@ export type Similarity = Schemas["SimilarityOut"];
 export type SimilarityItem = Schemas["SimilarityItem"];
 export type Neighbours = Schemas["NeighboursOut"];
 export type Compare = Schemas["CompareOut"];
+export type Experiment = Schemas["ExperimentSummary"];
+export type Findings = Schemas["FindingsOut"];
+export type FindingOut = Schemas["Finding"];
+export type FindingChart = Schemas["FindingChart"];
+export type ProfileAxis = Schemas["ProfileAxis"];
 
 /** Similarity weights and the owner's near-duplicate threshold; unset values use defaults. */
 export interface SimilarityParams {
@@ -156,6 +161,9 @@ export const api = {
       `/similarity/compare${simQuery({ palette: p.palette, texture: p.texture }, { a, b })}`,
       { signal },
     ),
+  experiments: (signal?: AbortSignal) => request<Experiment[]>("/experiments", { signal }),
+  findings: (experiment: string, signal?: AbortSignal) =>
+    request<Findings>(`/experiments/${experiment}/findings`, { signal }),
   listMasks: (id: number, signal?: AbortSignal) =>
     request<MaskDetail[]>(`/items/${id}/masks`, { signal }),
   rerunIsolation: (id: number) =>
@@ -188,10 +196,18 @@ export const api = {
     template: string,
     itemId: number | null = null,
     itemIds: number[] | null = null,
+    finding: string | null = null,
   ) =>
     request<Storyboard>(
       `/studio/storyboards/${boardId}/scenes`,
-      json("POST", itemIds ? { template, item_ids: itemIds } : { template, item_id: itemId }),
+      json(
+        "POST",
+        finding
+          ? { template, finding }
+          : itemIds
+            ? { template, item_ids: itemIds }
+            : { template, item_id: itemId },
+      ),
     ),
   orderScenes: (boardId: number, sceneIds: number[]) =>
     request<Storyboard>(

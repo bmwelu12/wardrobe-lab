@@ -252,7 +252,7 @@ class ColourRun(BaseModel):
 class MethodOut(BaseModel):
     name: str
     version: str
-    stage: Literal["preparation", "isolation", "measurement", "collection"]
+    stage: Literal["preparation", "isolation", "measurement", "collection", "experiment"]
     summary: str
     params: dict[str, object]
     limitations: list[str]
@@ -370,6 +370,7 @@ class TemplateOut(BaseModel):
     needs_print: bool
     min_items: int
     max_items: int
+    needs_finding: bool
     animated: bool
     default_text: dict[str, str]
 
@@ -551,6 +552,7 @@ class SceneData(BaseModel):
     print: ScenePrint | None = None
     texture: SceneTexture | None = None
     compare: SceneCompare | None = None
+    insight: SceneInsight | None = None
 
 
 class SceneOut(BaseModel):
@@ -608,6 +610,7 @@ class SceneCreate(BaseModel):
     template: str
     item_id: int | None = None
     item_ids: Annotated[list[int] | None, Field(max_length=4)] = None
+    finding: str | None = None
 
 
 class SceneUpdate(BaseModel):
@@ -928,3 +931,132 @@ class CompareOut(BaseModel):
     shared: list[ColourFlow]
     shared_delta_e00: float
     texture: list[TextureComparison]
+
+
+# --- experiments (M8) -----------------------------------------------------------------
+
+FindingKind = Literal["measured", "recorded"]
+
+
+class ExperimentSummary(BaseModel):
+    id: str
+    number: str
+    title: str
+    question: str
+    version: str
+    required_analyzers: list[str]
+
+
+class FindingStat(BaseModel):
+    label: str
+    value: str
+    kind: FindingKind
+
+
+class ChartRow(BaseModel):
+    label: str
+    value: float
+    hex: str | None = None
+    item_id: int | None = None
+    x: float | None = None
+    highlight: bool = False
+
+
+class FindingChart(BaseModel):
+    type: Literal["none", "share", "swatches", "bars", "curve", "scatter"]
+    unit: str
+    rows: list[ChartRow]
+    reference: float | None = None
+
+
+class Finding(BaseModel):
+    """One metric of an experiment. `kinds` lists every kind of statement it rests on
+    (escalation combines a measured index with recorded dates)."""
+
+    key: str
+    number: int
+    title: str
+    kinds: list[FindingKind]
+    status: Literal["ok", "insufficient"]
+    reason: str | None
+    value: float | None
+    display: str
+    unit: str
+    formula: str
+    reading: str
+    n: int
+    items: list[int]
+    stats: list[FindingStat]
+    chart: FindingChart
+
+
+class NullReference(BaseModel):
+    description: str
+    draws: int
+    seed: int
+    p5: float
+    median: float
+    p95: float
+
+
+class ProfileAxis(BaseModel):
+    key: str
+    label: str
+    finding: str
+    kind: FindingKind
+    status: Literal["ok", "insufficient"]
+    reason: str | None
+    observed: float | None
+    observed_display: str
+    percentile: float | None
+    null: NullReference | None
+    reading: str
+
+
+class Profile(BaseModel):
+    axes: list[ProfileAxis]
+    reading: str
+
+
+class ExperimentItem(BaseModel):
+    id: int
+    catalogue_number: int
+    name: str | None
+    print_family: PrintFamily | None
+    cutout: str | None
+
+
+class ExperimentExcluded(BaseModel):
+    item_id: int
+    reason: str
+
+
+class FindingsOut(BaseModel):
+    experiment: ExperimentSummary
+    snapshot_id: int
+    fingerprint: str
+    created_at: datetime
+    duration_ms: int
+    as_of: date
+    params: dict[str, object]
+    n_items: int
+    n_specimens: int
+    findings: list[Finding]
+    profile: Profile
+    items: list[ExperimentItem]
+    excluded: list[ExperimentExcluded]
+
+
+class InsightExperiment(BaseModel):
+    id: str
+    number: str
+    title: str
+
+
+class SceneInsight(BaseModel):
+    experiment: InsightExperiment
+    snapshot_id: int
+    version: str
+    as_of: date
+    finding: Finding
+    axis: ProfileAxis | None

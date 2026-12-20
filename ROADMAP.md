@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M6 and the Content Studio plan approved. M7 built, awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M7 and the Content Studio plan approved. M8 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -50,13 +50,13 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Studio: pattern-analysis template (magnified sections, measured overlays); print measurements on specimen cards.
 - Tests: spot grids, stripes, flat/noise ordering, GLCM hand-computed cases.
 
-### M7 — Similarity ✔ (awaiting review)
+### M7 — Similarity ✔
 - `features v1`, `similarity v1` (EMD palette + texture distance, configurable weights), collection snapshots.
 - Similarity matrix (clustered order), nearest neighbours, near-duplicate flags, side-by-side compare, PCA map.
 - Studio: garment comparison template.
 - Tests: self-vs-cropped-self ranks first; weights change results as expected.
 
-### M8 — Experiment 001 findings
+### M8 — Experiment 001 findings ✔ (awaiting review)
 - Experiment plug-in system and `e001_obsession`: every metric in `EXPERIMENTS.md`, null references, permutation test for escalation.
 - Findings page: one section per metric with formula, *n*, statement kind, linked items; Obsession Profile figure.
 - Studio: collection insight template, one per finding.
