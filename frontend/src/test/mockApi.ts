@@ -5,6 +5,8 @@ import type {
   ColourValues,
   Item,
   MaskDetail,
+  Outfit,
+  Outfits,
   Similarity,
   Vocabulary,
 } from "../api/client";
@@ -763,6 +765,192 @@ export function makeInsightScene(id: number, key = "palette_concentration"): Sce
         as_of: "2026-12-20",
         finding: f,
         axis,
+      },
+    },
+  });
+}
+
+const trace = (passed: string[]): Outfit["trace"] => [
+  {
+    rule: "features-a-print",
+    kind: "constraint",
+    description: "Every outfit features at least one animal print.",
+    status: "pass",
+    outcome: "passed",
+    excused_by: null,
+    weight: null,
+    contribution: 0,
+    checks: [
+      {
+        type: "count",
+        status: "pass",
+        summary: "2 × print (needs ≥ 1)",
+        values: [
+          {
+            label: "print",
+            items: [1, 2],
+            value: 2,
+            unit: "pieces",
+            kind: "recorded",
+            meets: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    rule: "one-statement-print",
+    kind: "constraint",
+    description: "At most one animal print per outfit.",
+    status: "fail",
+    outcome: passed.includes("tonal-print-pairing") ? "excused" : "rejected",
+    excused_by: passed.includes("tonal-print-pairing") ? "tonal-print-pairing" : null,
+    weight: null,
+    contribution: 0,
+    checks: [],
+  },
+  {
+    rule: "tonal-print-pairing",
+    kind: "preference",
+    description: "Prints may pair if every pair of them has ground colours within ΔE 12.",
+    status: passed.includes("tonal-print-pairing") ? "pass" : "n/a",
+    outcome: passed.includes("tonal-print-pairing") ? "passed" : "does not apply",
+    excused_by: null,
+    weight: 0.8,
+    contribution: passed.includes("tonal-print-pairing") ? 0.3636 : 0,
+    checks: [
+      {
+        type: "colour_distance",
+        status: "pass",
+        summary: "ΔE00 between ground colours: print ↔ print (all ≤ 12 ΔE00)",
+        values: [
+          {
+            label: "No. 001 ↔ No. 002",
+            items: [1, 2],
+            value: 1.96,
+            unit: "ΔE00",
+            kind: "measured",
+            meets: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    rule: "echo-the-ground",
+    kind: "preference",
+    description: "A plain piece close to the print's ground colour (ΔE under 15).",
+    status: passed.includes("echo-the-ground") ? "pass" : "fail",
+    outcome: passed.includes("echo-the-ground") ? "passed" : "failed",
+    excused_by: null,
+    weight: 1,
+    contribution: passed.includes("echo-the-ground") ? 0.4545 : 0,
+    checks: [],
+  },
+];
+
+export function makeOutfits(over: Partial<Outfits> = {}): Outfits {
+  const piece = (id: number, family: string, category: string) => ({
+    id,
+    catalogue_number: id,
+    name: `piece ${id}`,
+    type: "garment" as const,
+    category,
+    print_family: family as Outfits["pieces"][number]["print_family"],
+    hexes: ["#B8875A", "#1A1614"],
+    cutout: `/api/items/${id}/masks/1/files/cutout`,
+  });
+  return {
+    kind: "opinion",
+    run_id: 3,
+    fingerprint: "f".repeat(64),
+    engine_version: "1.0.0",
+    rule_set: { id: 1, version: 1 },
+    created_at: "2026-12-20T12:00:00Z",
+    duration_ms: 41,
+    stats: {
+      pieces: 4,
+      candidates: 11,
+      pruned: 3,
+      evaluated: 8,
+      rejected: 6,
+      valid: 2,
+      rejected_by: { "features-a-print": 2, "one-statement-print": 7 },
+    },
+    outfits: [
+      {
+        kind: "opinion",
+        id: 11,
+        rank: 1,
+        item_ids: [1, 2, 4],
+        score: 0.818182,
+        passed: ["tonal-print-pairing", "echo-the-ground"],
+        trace: trace(["tonal-print-pairing", "echo-the-ground"]),
+        feedback: null,
+      },
+      {
+        kind: "opinion",
+        id: 12,
+        rank: 2,
+        item_ids: [1, 4],
+        score: 0.454545,
+        passed: ["echo-the-ground"],
+        trace: trace(["echo-the-ground"]),
+        feedback: { kind: "recorded", verdict: "worn", created_at: "2026-12-19T09:00:00Z" },
+      },
+    ],
+    pieces: [
+      piece(1, "leopard", "coat"),
+      piece(2, "leopard", "skirt"),
+      piece(4, "none", "knitwear"),
+    ],
+    excluded: [{ item_id: 9, reason: "type not recorded" }],
+    ...over,
+  };
+}
+
+export function makeOutfitScene(id: number, override = false): Scene {
+  const o = makeOutfits().outfits[0]!;
+  const pieces = makeOutfits().pieces.map((p) => ({
+    ...p,
+    crop: { x: 0, y: 0, width: 400, height: 500 },
+    width: 400,
+    height: 500,
+  }));
+  const src = override
+    ? "outfit engine v1.0.0 · rules v1 · your choice"
+    : "outfit engine v1.0.0 · rules v1 · run 3 · recommendation 11";
+  return makeScene(id, "outfit", {
+    text: {
+      headline: "{title}",
+      caption: "Score {score}: the share of the rules' preference weight it earns.",
+    },
+    bindings: override
+      ? { override: true, items: [1, 2, 4], rule_set: 1, fingerprint: "f" }
+      : { override: false, recommendation: 11, run: 3, rule_set: 1, fingerprint: "f" },
+    tokens: {
+      title: {
+        value: override ? "Your choice" : "Outfit 01",
+        kind: override ? "recorded" : "opinion",
+        source: src,
+      },
+      score: { value: "0.82", kind: "opinion", source: src },
+    },
+    sources: [{ kind: "outfit", label: src, analyzer: "styling.rules", version: "1.0.0" }],
+    data: {
+      outfit: {
+        override,
+        recommendation_id: override ? null : 11,
+        run_id: override ? null : 3,
+        rank: override ? null : 1,
+        score: o.score,
+        valid: true,
+        rejected_by: [],
+        passed: o.passed,
+        trace: o.trace,
+        rule_set: { id: 1, version: 1 },
+        engine_version: "1.0.0",
+        pieces,
       },
     },
   });

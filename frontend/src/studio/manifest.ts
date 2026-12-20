@@ -1,6 +1,7 @@
 import type { Schemas } from "../api/client";
 import { compareRows } from "./templates/compare";
 import { chartShown, insightRows } from "./templates/insight";
+import { outfitRows } from "./templates/outfit";
 import { patternRows } from "./templates/pattern";
 import { specimenPrintLine } from "./templates/specimen";
 import { fillTokens, lintText } from "./tokens";
@@ -29,7 +30,9 @@ export function sceneLabel(scene: Scene): string {
   const n = String(scene.position + 1).padStart(2, "0");
   const nos = scene.data.item
     ? [scene.data.item.catalogue_number]
-    : (scene.data.compare?.items.map((i) => i.catalogue_number) ?? []);
+    : (scene.data.compare?.items.map((i) => i.catalogue_number) ??
+      scene.data.outfit?.pieces.map((p) => p.catalogue_number) ??
+      []);
   const item = nos.length ? `_${nos.map((n) => `no${String(n).padStart(3, "0")}`).join("-")}` : "";
   const finding = scene.data.insight ? `_${scene.data.insight.finding.key}` : "";
   return `s${n}_${scene.template}${item}${finding}`;
@@ -92,7 +95,9 @@ function shownValues(s: Scene): Record<string, string> {
           (r) => `${r.label}${r.x !== null && r.x !== undefined ? ` @ ${r.x}` : ""} = ${r.value}`,
         )
         .join("; ");
-  } else if (s.template === "specimen" && pr && tx)
+  } else if (s.template === "outfit")
+    for (const [k, v] of outfitRows({ scene: s })) out[k.toLowerCase()] = v;
+  else if (s.template === "specimen" && pr && tx)
     out.print = specimenPrintLine(pr.motif_count, pr.edge_density, tx.entropy_bits);
   if (s.data.counts) {
     out.specimens = String(s.data.counts.specimens);
@@ -108,7 +113,8 @@ export function sourcesText(m: Manifest): string {
     `THE WARDROBE LAB · ${m.storyboard.title} (experiment ${m.experiment})`,
     `Exported ${m.exported_at} · format ${m.format}`,
     "",
-    "Every number in these files was read from a stored measurement or record at export time.",
+    "Every number in these files was read from a stored measurement, record or styling-rule",
+    "result at export time. Outfits are styling opinions, never measurements.",
     "",
   ];
   for (const s of m.scenes) {

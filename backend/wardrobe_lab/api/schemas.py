@@ -252,7 +252,7 @@ class ColourRun(BaseModel):
 class MethodOut(BaseModel):
     name: str
     version: str
-    stage: Literal["preparation", "isolation", "measurement", "collection", "experiment"]
+    stage: Literal["preparation", "isolation", "measurement", "collection", "experiment", "styling"]
     summary: str
     params: dict[str, object]
     limitations: list[str]
@@ -371,13 +371,14 @@ class TemplateOut(BaseModel):
     min_items: int
     max_items: int
     needs_finding: bool
+    needs_outfit: bool
     animated: bool
     default_text: dict[str, str]
 
 
 class TokenValue(BaseModel):
     value: str
-    kind: Literal["measured", "recorded"]
+    kind: Literal["measured", "recorded", "opinion"]
     source: str
 
 
@@ -553,6 +554,7 @@ class SceneData(BaseModel):
     texture: SceneTexture | None = None
     compare: SceneCompare | None = None
     insight: SceneInsight | None = None
+    outfit: SceneOutfit | None = None
 
 
 class SceneOut(BaseModel):
@@ -611,6 +613,7 @@ class SceneCreate(BaseModel):
     item_id: int | None = None
     item_ids: Annotated[list[int] | None, Field(max_length=4)] = None
     finding: str | None = None
+    recommendation: int | None = None
 
 
 class SceneUpdate(BaseModel):
@@ -1060,3 +1063,179 @@ class SceneInsight(BaseModel):
     as_of: date
     finding: Finding
     axis: ProfileAxis | None
+
+
+# --- styling rules and outfits (M9) ---------------------------------------------------
+
+
+class RuleErrorOut(BaseModel):
+    line: int | None = Field(description="1-based line in the YAML, where known")
+    path: str
+    message: str
+
+
+class RuleSummary(BaseModel):
+    id: str
+    kind: Literal["constraint", "preference"]
+    description: str
+    weight: float | None
+    unless: str | None
+    checks: list[str] = Field(description="check types, in order")
+
+
+class RuleSetOut(BaseModel):
+    kind: Literal[StatementKind.OPINION] = StatementKind.OPINION
+    id: int
+    version: int
+    yaml: str
+    is_default: bool
+    created_at: datetime
+    size: dict[str, int]
+    show: int
+    rules: list[RuleSummary]
+
+
+class RulesIn(BaseModel):
+    yaml: str = Field(max_length=50_000)
+
+
+class TraceValue(BaseModel):
+    label: str
+    items: list[int]
+    value: float | None
+    unit: str
+    kind: StatementKind
+    meets: bool | None
+    operands: list[float | None] | None = None
+
+
+class TraceCheck(BaseModel):
+    type: str
+    status: Literal["pass", "fail", "n/a", "unknown"]
+    summary: str
+    values: list[TraceValue]
+
+
+class TraceRule(BaseModel):
+    rule: str
+    kind: Literal["constraint", "preference"]
+    description: str
+    status: Literal["pass", "fail", "n/a", "unknown"]
+    outcome: Literal["passed", "failed", "excused", "rejected", "does not apply", "unknown"]
+    excused_by: str | None
+    weight: float | None
+    contribution: float
+    checks: list[TraceCheck]
+
+
+class OutfitPiece(BaseModel):
+    id: int
+    catalogue_number: int
+    name: str | None
+    type: ItemType | None
+    category: str | None
+    print_family: PrintFamily | None
+    hexes: list[str] = Field(description="measured palette, largest colour first")
+    cutout: str | None
+
+
+class Feedback(BaseModel):
+    kind: Literal[StatementKind.RECORDED] = StatementKind.RECORDED
+    verdict: Literal["worn", "rejected"]
+    created_at: datetime
+
+
+class OutfitOut(BaseModel):
+    kind: Literal[StatementKind.OPINION] = StatementKind.OPINION
+    id: int | None = Field(description="stored recommendation id (none in a preview)")
+    rank: int
+    item_ids: list[int]
+    score: float = Field(description="share of the total preference weight earned, 0–1")
+    passed: list[str]
+    trace: list[TraceRule]
+    feedback: Feedback | None = None
+
+
+class RunStats(BaseModel):
+    pieces: int
+    candidates: int
+    pruned: int
+    evaluated: int
+    rejected: int
+    valid: int
+    rejected_by: dict[str, int]
+
+
+class OutfitsOut(BaseModel):
+    kind: Literal[StatementKind.OPINION] = StatementKind.OPINION
+    run_id: int | None
+    fingerprint: str | None
+    engine_version: str
+    rule_set: dict[str, int | None]
+    created_at: datetime | None
+    duration_ms: int | None
+    stats: RunStats
+    outfits: list[OutfitOut]
+    pieces: list[OutfitPiece]
+    excluded: list[ExperimentExcluded]
+
+
+class PreviewOut(BaseModel):
+    valid: bool
+    errors: list[RuleErrorOut]
+    result: OutfitsOut | None
+
+
+class EvaluateIn(BaseModel):
+    item_ids: list[int] = Field(min_length=2, max_length=4)
+
+
+class EvaluationOut(BaseModel):
+    kind: Literal[StatementKind.OPINION] = StatementKind.OPINION
+    item_ids: list[int]
+    score: float
+    valid: bool
+    rejected_by: list[str]
+    passed: list[str]
+    trace: list[TraceRule]
+    rule_set: dict[str, int]
+    fingerprint: str
+
+
+class FeedbackIn(BaseModel):
+    item_ids: list[int] = Field(min_length=2, max_length=4)
+    verdict: Literal["worn", "rejected", "cleared"]
+    recommendation_id: int | None = None
+
+
+class FeedbackOut(BaseModel):
+    kind: Literal[StatementKind.RECORDED] = StatementKind.RECORDED
+    id: int
+    item_ids: list[int]
+    verdict: Literal["worn", "rejected", "cleared"]
+    recommendation_id: int | None
+    created_at: datetime
+
+
+class SceneOutfit(BaseModel):
+    """An outfit scene: a stored recommendation, or pieces the owner chose (override),
+    with the active rules' trace. Always opinion; an override is the owner's choice."""
+
+    override: bool
+    recommendation_id: int | None
+    run_id: int | None
+    rank: int | None
+    score: float
+    valid: bool
+    rejected_by: list[str]
+    passed: list[str]
+    trace: list[TraceRule]
+    rule_set: dict[str, int]
+    engine_version: str
+    pieces: list[SceneOutfitPiece]
+
+
+class SceneOutfitPiece(OutfitPiece):
+    crop: CompareCrop
+    width: int
+    height: int

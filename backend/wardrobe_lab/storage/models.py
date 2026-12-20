@@ -262,3 +262,76 @@ class CollectionSnapshot(Base):
     values: Mapped[dict[str, object]] = deferred(mapped_column(JSON))
     duration_ms: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class StylingRuleSet(Base):
+    """One saved version of the styling rules (YAML). Exactly one is active."""
+
+    __tablename__ = "styling_rule_sets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, unique=True)
+    yaml: Mapped[str] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(String(64))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class OutfitRun(Base):
+    """One run of the outfit engine (statement kind: opinion) over a fixed set of inputs:
+    a rule set, and per piece its records and result ids. Reused while they match."""
+
+    __tablename__ = "outfit_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rule_set_id: Mapped[int] = mapped_column(
+        ForeignKey("styling_rule_sets.id", ondelete="CASCADE"), index=True
+    )
+    engine_version: Mapped[str] = mapped_column(String(16))
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    inputs: Mapped[list[dict[str, object]]] = mapped_column(JSON)
+    stats: Mapped[dict[str, object]] = mapped_column(JSON)
+    excluded: Mapped[list[dict[str, object]]] = mapped_column(JSON)
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    rule_set: Mapped[StylingRuleSet] = relationship()
+    recommendations: Mapped[list[OutfitRecommendation]] = relationship(
+        back_populates="run",
+        cascade="all, delete-orphan",
+        order_by="OutfitRecommendation.rank",
+        lazy="selectin",
+    )
+
+
+class OutfitRecommendation(Base):
+    """One recommended outfit (statement kind: opinion), with the trace that produced it."""
+
+    __tablename__ = "outfit_recommendations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("outfit_runs.id", ondelete="CASCADE"))
+    rank: Mapped[int] = mapped_column(Integer)
+    item_ids: Mapped[list[int]] = mapped_column(JSON)
+    score: Mapped[float] = mapped_column(Float)
+    trace: Mapped[dict[str, object]] = mapped_column(JSON)
+
+    run: Mapped[OutfitRun] = relationship(back_populates="recommendations")
+
+
+class OutfitFeedback(Base):
+    """The owner's verdict on a set of pieces (statement kind: recorded). Kept as history;
+    the latest entry counts. It never changes a measurement or a score."""
+
+    __tablename__ = "outfit_feedback"
+    __table_args__ = (
+        CheckConstraint("verdict IN ('worn', 'rejected', 'cleared')", name="feedback_verdict"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    items_key: Mapped[str] = mapped_column(String(200), index=True)  # sorted ids, "3,7,12"
+    recommendation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("outfit_recommendations.id", ondelete="SET NULL")
+    )
+    verdict: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

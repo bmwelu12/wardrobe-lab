@@ -1,0 +1,71 @@
+# The Wardrobe Lab: default styling rules.
+#
+# These are opinions, not measurements. Every outfit they produce is labelled
+# "styling opinion", with the rules behind it.
+#
+# constraint: a hard filter. An outfit that fails one is not shown
+#             (unless the preference named in `unless` passes).
+# preference: scored. An outfit's score is the share of the total preference
+#             weight it earns, from 0 to 1.
+#
+# Filters use recorded fields: print (print family not "none"), type,
+# category, print_family. Colours and metrics are measured.
+
+version: 1
+size: { min: 2, max: 4 }   # pieces per outfit
+show: 12                   # outfits listed
+
+rules:
+  - id: features-a-print
+    kind: constraint
+    description: "Every outfit features at least one animal print."
+    checks:
+      - count: { where: { print: true }, min: 1 }
+
+  - id: one-statement-print
+    kind: constraint
+    description: "At most one animal print per outfit."
+    checks:
+      - count: { where: { print: true }, max: 1 }
+    unless: tonal-print-pairing
+
+  - id: one-of-each-accessory
+    kind: constraint
+    description: "No more than one pair of shoes and one bag."
+    checks:
+      - count: { where: { type: shoe }, max: 1 }
+      - count: { where: { type: bag }, max: 1 }
+
+  - id: a-garment-to-build-on
+    kind: constraint
+    description: "At least one garment, and no garments that compete for the same place."
+    checks:
+      - combination:
+          require:
+            - { type: garment }
+          forbid:
+            - [{ category: dress }, { category: [skirt, trousers, jumpsuit] }]
+            - [{ category: skirt }, { category: [trousers, jumpsuit] }]
+            - [{ category: trousers }, { category: jumpsuit }]
+
+  - id: tonal-print-pairing
+    kind: preference
+    description: "Prints may pair if every pair of them has ground colours within ΔE 12 and print intensities at least 1 SD apart."
+    weight: 0.8
+    checks:
+      - colour_distance: { between: [{ print: true }, { print: true }], colour: ground, max: 12, require: all }
+      - metric_difference: { metric: print_intensity, between: [{ print: true }, { print: true }], min: 1.0, require: all }
+
+  - id: echo-the-ground
+    kind: preference
+    description: "A plain piece close to the print's ground colour (ΔE under 15)."
+    weight: 1.0
+    checks:
+      - colour_distance: { between: [{ print: true }, { print: false }], colour: ground, max: 15 }
+
+  - id: oxblood-accent
+    kind: preference
+    description: "One accent in the oxblood family: a colour within ΔE 20 of #6B1E24 covering at least a tenth of a piece."
+    weight: 0.4
+    checks:
+      - colour_distance: { to: "#6B1E24", colour: any, min_share: 0.1, max: 20 }

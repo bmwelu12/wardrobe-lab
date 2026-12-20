@@ -37,6 +37,15 @@ export type Findings = Schemas["FindingsOut"];
 export type FindingOut = Schemas["Finding"];
 export type FindingChart = Schemas["FindingChart"];
 export type ProfileAxis = Schemas["ProfileAxis"];
+export type RuleSet = Schemas["RuleSetOut"];
+export type RuleError = Schemas["RuleErrorOut"];
+export type Outfits = Schemas["OutfitsOut"];
+export type Outfit = Schemas["OutfitOut"];
+export type OutfitPiece = Schemas["OutfitPiece"];
+export type TraceRule = Schemas["TraceRule"];
+export type RulesPreview = Schemas["PreviewOut"];
+export type Evaluation = Schemas["EvaluationOut"];
+export type FeedbackVerdict = Schemas["FeedbackIn"]["verdict"];
 
 /** Similarity weights and the owner's near-duplicate threshold; unset values use defaults. */
 export interface SimilarityParams {
@@ -75,11 +84,23 @@ interface ValidationIssue {
   msg: string;
 }
 
+interface RuleErrorLike {
+  line: number | null;
+  message: string;
+}
+
 async function errorFrom(res: Response): Promise<ApiError> {
   let message = `HTTP ${res.status}`;
   try {
-    const body = (await res.json()) as { detail?: string | ValidationIssue[] };
+    const body = (await res.json()) as {
+      detail?: string | ValidationIssue[] | { message: string; errors?: RuleErrorLike[] };
+    };
     if (typeof body.detail === "string") message = body.detail;
+    else if (body.detail && !Array.isArray(body.detail))
+      message = [
+        body.detail.message,
+        ...(body.detail.errors ?? []).map((e) => `${e.line ? `line ${e.line}: ` : ""}${e.message}`),
+      ].join("; ");
     else if (Array.isArray(body.detail))
       message = body.detail
         .map((d) => `${String(d.loc[d.loc.length - 1])}: ${d.msg.replace(/^Value error, /, "")}`)
@@ -164,6 +185,20 @@ export const api = {
   experiments: (signal?: AbortSignal) => request<Experiment[]>("/experiments", { signal }),
   findings: (experiment: string, signal?: AbortSignal) =>
     request<Findings>(`/experiments/${experiment}/findings`, { signal }),
+  rules: (signal?: AbortSignal) => request<RuleSet>("/styling/rules", { signal }),
+  defaultRules: (signal?: AbortSignal) =>
+    request<{ yaml: string }>("/styling/rules/default", { signal }),
+  saveRules: (yaml: string) => request<RuleSet>("/styling/rules", json("PUT", { yaml })),
+  previewRules: (yaml: string, signal?: AbortSignal) =>
+    request<RulesPreview>("/styling/rules/preview", { ...json("POST", { yaml }), signal }),
+  outfits: (signal?: AbortSignal) => request<Outfits>("/outfits", { signal }),
+  evaluateOutfit: (itemIds: number[]) =>
+    request<Evaluation>("/outfits/evaluate", json("POST", { item_ids: itemIds })),
+  outfitFeedback: (itemIds: number[], verdict: FeedbackVerdict, recommendation: number | null) =>
+    request<unknown>(
+      "/outfits/feedback",
+      json("POST", { item_ids: itemIds, verdict, recommendation_id: recommendation }),
+    ),
   listMasks: (id: number, signal?: AbortSignal) =>
     request<MaskDetail[]>(`/items/${id}/masks`, { signal }),
   rerunIsolation: (id: number) =>
@@ -197,6 +232,7 @@ export const api = {
     itemId: number | null = null,
     itemIds: number[] | null = null,
     finding: string | null = null,
+    recommendation: number | null = null,
   ) =>
     request<Storyboard>(
       `/studio/storyboards/${boardId}/scenes`,
@@ -204,9 +240,11 @@ export const api = {
         "POST",
         finding
           ? { template, finding }
-          : itemIds
-            ? { template, item_ids: itemIds }
-            : { template, item_id: itemId },
+          : recommendation !== null
+            ? { template, recommendation }
+            : itemIds
+              ? { template, item_ids: itemIds }
+              : { template, item_id: itemId },
       ),
     ),
   orderScenes: (boardId: number, sceneIds: number[]) =>

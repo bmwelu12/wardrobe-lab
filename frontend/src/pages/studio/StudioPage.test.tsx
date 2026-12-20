@@ -1,7 +1,14 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, Template } from "../../api/client";
-import { makeBoard, makeFindings, makeItem, makeScene, mockApi } from "../../test/mockApi";
+import {
+  makeBoard,
+  makeFindings,
+  makeItem,
+  makeOutfits,
+  makeScene,
+  mockApi,
+} from "../../test/mockApi";
 import { StudioPage } from "./StudioPage";
 
 const templates: Template[] = [
@@ -14,6 +21,7 @@ const templates: Template[] = [
     min_items: 0,
     max_items: 0,
     needs_finding: false,
+    needs_outfit: false,
     animated: false,
     default_text: {},
   },
@@ -26,6 +34,7 @@ const templates: Template[] = [
     min_items: 0,
     max_items: 0,
     needs_finding: false,
+    needs_outfit: false,
     animated: false,
     default_text: {},
   },
@@ -38,6 +47,7 @@ const templates: Template[] = [
     min_items: 0,
     max_items: 0,
     needs_finding: false,
+    needs_outfit: false,
     animated: true,
     default_text: {},
   },
@@ -50,6 +60,7 @@ const templates: Template[] = [
     min_items: 0,
     max_items: 0,
     needs_finding: false,
+    needs_outfit: false,
     animated: false,
     default_text: {},
   },
@@ -80,6 +91,7 @@ describe("StudioPage", () => {
         neighbours: [{ rank: 1, item: { item_id: 4 }, similarity: 0.9 }],
       },
       "GET /api/experiments/e001/findings": makeFindings(),
+      "GET /api/outfits": makeOutfits(),
       "POST /api/studio/storyboards/1/scenes": ({ body }: { body: unknown }) => {
         const b = body as { template: string; item_id: number | null };
         board = makeBoard([...board.scenes, makeScene(board.scenes.length + 1, b.template)]);
@@ -105,6 +117,8 @@ describe("StudioPage", () => {
       { template: "insight", finding: "palette_concentration" },
       { template: "insight", finding: "intensity" },
       { template: "insight", finding: "family_mix" },
+      // The rules' top outfit.
+      { template: "outfit", recommendation: 11 },
       { template: "closing", item_id: null },
     ]);
   });

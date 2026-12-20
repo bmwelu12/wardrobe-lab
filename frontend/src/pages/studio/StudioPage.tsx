@@ -36,6 +36,12 @@ export async function startDefaultBoard(items: Item[]): Promise<Storyboard> {
   const findings = await api.findings(board.experiment_id).catch(() => null);
   for (const f of findings?.findings ?? [])
     if (f.status === "ok") board = await api.addScene(board.id, "insight", null, null, f.key);
+  // Outfit application: the rules' top outfit, if they recommend one yet.
+  const top = await api
+    .outfits()
+    .then((o) => o.outfits[0])
+    .catch(() => undefined);
+  if (top?.id) board = await api.addScene(board.id, "outfit", null, null, null, top.id);
   board = await api.addScene(board.id, "closing");
   return board;
 }

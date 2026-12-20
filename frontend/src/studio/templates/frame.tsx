@@ -5,11 +5,15 @@ import { box, layoutText, TextNode, type Box, type Ctx, type TextLayout } from "
 const MASTHEAD = 20;
 const FOOT = 17;
 
-/** What kind of statement the scene's numbers are, for the provenance line. */
 /** Statement kinds a scene's values rest on, in the order they are shown. */
-export function sceneKinds(scene: Scene): Array<"measured" | "recorded"> {
+export type SceneKind = "measured" | "recorded" | "opinion" | "choice";
+
+export function sceneKinds(scene: Scene): SceneKind[] {
   const insight = scene.data.insight;
   if (insight) return insight.finding.kinds;
+  const outfit = scene.data.outfit;
+  if (outfit) return outfit.override ? ["choice", "opinion"] : ["opinion"];
+  if (scene.template === "outfit") return ["opinion"];
   const kinds = new Set(scene.sources.map((s) => s.kind));
   if (kinds.has("result") || kinds.has("mask") || kinds.has("snapshot")) return ["measured"];
   return ["recorded"];
@@ -17,6 +21,8 @@ export function sceneKinds(scene: Scene): Array<"measured" | "recorded"> {
 
 export function provenanceKind(scene: Scene): string {
   const k = sceneKinds(scene);
+  if (k.includes("choice")) return "Your choice · rules: styling opinion";
+  if (k.includes("opinion")) return "Styling opinion";
   if (k.includes("measured") && k.includes("recorded")) return "Measured × recorded";
   return k.includes("measured") ? "Measured" : "Recorded";
 }

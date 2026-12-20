@@ -56,6 +56,12 @@ export function BoardEditor({
   const [newItem, setNewItem] = useState("");
   const [newItems, setNewItems] = useState<number[]>([]);
   const [newFinding, setNewFinding] = useState("");
+  const [newOutfit, setNewOutfit] = useState("");
+  const wantsOutfits = !!templates.find((x) => x.name === newTemplate)?.needs_outfit;
+  const [outfits] = useAsync(
+    (sig) => api.outfits(sig),
+    wantsOutfits ? `board-outfits-${initial.scenes.length}` : null,
+  );
   const wantsFindings = !!templates.find((x) => x.name === newTemplate)?.needs_finding;
   const [findings] = useAsync(
     (sig) => api.findings(initial.experiment_id, sig),
@@ -182,8 +188,9 @@ export function BoardEditor({
         board.id,
         tpl.name,
         tpl.needs_item ? Number(newItem) : null,
-        tpl.max_items > 0 ? newItems : null,
+        tpl.max_items > 0 || (tpl.needs_outfit && newOutfit === "mine") ? newItems : null,
         tpl.needs_finding ? newFinding : null,
+        tpl.needs_outfit && newOutfit && newOutfit !== "mine" ? Number(newOutfit) : null,
       ),
     );
     if (b) {
@@ -358,10 +365,34 @@ export function BoardEditor({
                 onChange={(e) => setNewItem(e.target.value)}
               />
             )}
-            {tpl && tpl.max_items > 0 && (
+            {tpl?.needs_outfit && (
+              <Select
+                label="Outfit"
+                value={newOutfit}
+                placeholder={
+                  outfits.state === "loading" ? "Trying combinations…" : "Choose an outfit"
+                }
+                options={[
+                  ...(outfits.state === "ready"
+                    ? outfits.data.outfits.map((o) => ({
+                        value: String(o.id),
+                        label: `${String(o.rank).padStart(2, "0")} · ${o.item_ids.map((i) => `No. ${String(i).padStart(3, "0")}`).join(", ")} · ${o.score.toFixed(2)}`,
+                      }))
+                    : []),
+                  { value: "mine", label: "Your choice: pick the pieces" },
+                ]}
+                onChange={(e) => {
+                  setNewOutfit(e.target.value);
+                  setNewItems([]);
+                }}
+              />
+            )}
+            {tpl && (tpl.max_items > 0 || (tpl.needs_outfit && newOutfit === "mine")) && (
               <fieldset className="flex flex-col gap-1">
                 <legend className="label mb-1 text-taupe">
-                  Specimens ({tpl.min_items}–{tpl.max_items}, in order)
+                  {tpl.needs_outfit
+                    ? "Pieces (2–4): your choice, scored by the rules"
+                    : `Specimens (${tpl.min_items}–${tpl.max_items}, in order)`}
                 </legend>
                 {isolated.map((i) => {
                   const on = newItems.includes(i.id);
@@ -370,7 +401,7 @@ export function BoardEditor({
                       <input
                         type="checkbox"
                         checked={on}
-                        disabled={!on && newItems.length >= tpl.max_items}
+                        disabled={!on && newItems.length >= (tpl.needs_outfit ? 4 : tpl.max_items)}
                         onChange={() =>
                           setNewItems(on ? newItems.filter((x) => x !== i.id) : [...newItems, i.id])
                         }
@@ -406,6 +437,8 @@ export function BoardEditor({
               disabled={
                 !tpl ||
                 (tpl.needs_finding && !newFinding) ||
+                (tpl.needs_outfit && !newOutfit) ||
+                (tpl.needs_outfit && newOutfit === "mine" && newItems.length < 2) ||
                 (tpl.needs_item && !newItem) ||
                 (tpl.max_items > 0 && newItems.length < tpl.min_items) ||
                 !!busy

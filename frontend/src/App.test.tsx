@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { mockApi, vocabulary } from "./test/mockApi";
+import { makeOutfits, mockApi, vocabulary } from "./test/mockApi";
 
 function renderAt(path: string) {
   return render(
@@ -42,10 +42,11 @@ describe("App", () => {
     expect(await screen.findByText(/Could not load the archive/)).toBeInTheDocument();
   });
 
-  it("marks unbuilt sections with their milestone", () => {
-    mockApi(baseRoutes);
+  it("opens the Outfits section, which is built in M9", async () => {
+    mockApi({ ...baseRoutes, "GET /api/outfits": makeOutfits() });
     renderAt("/outfits");
-    expect(screen.getByText(/arrives in milestone M9/)).toBeInTheDocument();
+    expect(await screen.findByTestId("outfit-1")).toBeInTheDocument();
+    expect(screen.queryByText(/arrives in milestone/)).toBeNull();
   });
 
   it("labels every figure and finding on the style sheet as example data", () => {

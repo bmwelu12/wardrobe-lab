@@ -30,7 +30,13 @@ from wardrobe_lab.api.schemas import (
     TextureValues,
 )
 from wardrobe_lab.services import collection, pipeline
-from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item, ItemMask
+from wardrobe_lab.storage.models import (
+    AnalysisResult,
+    CollectionSnapshot,
+    Item,
+    ItemMask,
+    OutfitRun,
+)
 
 router = APIRouter(tags=["analysis"])
 COLOUR = "colour.kmeans_lab"
@@ -242,6 +248,10 @@ def list_methods(session: SessionDep, settings: SettingsDep) -> list[MethodOut]:
     ):
         name = "similarity" if method == "similarity" else f"experiment.{method}"
         runs[name] = (count, last)
+    outfit_runs = session.execute(
+        select(func.count(OutfitRun.id), func.max(OutfitRun.created_at))
+    ).one()
+    runs["styling.rules"] = (outfit_runs[0], outfit_runs[1])
     return [
         MethodOut(
             name=m.name,

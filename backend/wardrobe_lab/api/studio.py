@@ -84,6 +84,7 @@ def list_templates() -> list[TemplateOut]:
             min_items=t.items[0],
             max_items=t.items[1],
             needs_finding=t.needs_finding,
+            needs_outfit=t.needs_outfit,
             animated=t.animated,
             default_text=t.default_text,
         )
@@ -137,7 +138,15 @@ def delete_board(session: SessionDep, board_id: int) -> Response:
 def add_scene(session: SessionDep, board_id: int, body: SceneCreate) -> StoryboardOut:
     board = get_board(session, board_id)
     try:
-        studio.add_scene(session, board, body.template, body.item_id, body.item_ids, body.finding)
+        studio.add_scene(
+            session,
+            board,
+            body.template,
+            body.item_id,
+            body.item_ids,
+            body.finding,
+            body.recommendation,
+        )
     except studio.StudioError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return board_out(session, board)

@@ -335,6 +335,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/outfits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Outfits
+         * @description Outfits from the active rules on the collection as it is now (stored per set of
+         *     inputs and reused). Every outfit is a styling opinion, with its trace.
+         */
+        get: operations["get_outfits_api_outfits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outfits/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate
+         * @description The active rules applied to pieces you chose (a manual override).
+         */
+        post: operations["evaluate_api_outfits_evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outfits/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Feedback
+         * @description Record that an outfit was worn or rejected (or clear it). Recorded data only:
+         *     it never changes a measurement, a rule or a score.
+         */
+        post: operations["feedback_api_outfits_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/similarity": {
         parameters: {
             query?: never;
@@ -510,6 +572,64 @@ export interface paths {
         get: operations["list_templates_api_studio_templates_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/styling/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rules */
+        get: operations["get_rules_api_styling_rules_get"];
+        /**
+         * Put Rules
+         * @description Validate and save the rules as a new version; it becomes the active set.
+         */
+        put: operations["put_rules_api_styling_rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/styling/rules/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Default Rules */
+        get: operations["get_default_rules_api_styling_rules_default_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/styling/rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description Outfits from unsaved rules, for the editor's live preview. Nothing is stored.
+         */
+        post: operations["preview_api_styling_rules_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -900,6 +1020,38 @@ export interface components {
             /** Pixels */
             pixels: number;
         };
+        /** EvaluateIn */
+        EvaluateIn: {
+            /** Item Ids */
+            item_ids: number[];
+        };
+        /** EvaluationOut */
+        EvaluationOut: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Item Ids */
+            item_ids: number[];
+            /**
+             * Kind
+             * @default opinion
+             * @constant
+             */
+            kind: "opinion";
+            /** Passed */
+            passed: string[];
+            /** Rejected By */
+            rejected_by: string[];
+            /** Rule Set */
+            rule_set: {
+                [key: string]: number;
+            };
+            /** Score */
+            score: number;
+            /** Trace */
+            trace: components["schemas"]["TraceRule"][];
+            /** Valid */
+            valid: boolean;
+        };
         /** ExperimentExcluded */
         ExperimentExcluded: {
             /** Item Id */
@@ -933,6 +1085,62 @@ export interface components {
             title: string;
             /** Version */
             version: string;
+        };
+        /** Feedback */
+        Feedback: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Kind
+             * @default recorded
+             * @constant
+             */
+            kind: "recorded";
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "worn" | "rejected";
+        };
+        /** FeedbackIn */
+        FeedbackIn: {
+            /** Item Ids */
+            item_ids: number[];
+            /** Recommendation Id */
+            recommendation_id?: number | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "worn" | "rejected" | "cleared";
+        };
+        /** FeedbackOut */
+        FeedbackOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Item Ids */
+            item_ids: number[];
+            /**
+             * Kind
+             * @default recorded
+             * @constant
+             */
+            kind: "recorded";
+            /** Recommendation Id */
+            recommendation_id: number | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "worn" | "rejected" | "cleared";
         };
         /** Fft */
         Fft: {
@@ -1416,7 +1624,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "preparation" | "isolation" | "measurement" | "collection" | "experiment";
+            stage: "preparation" | "isolation" | "measurement" | "collection" | "experiment" | "styling";
             /** Summary */
             summary: string;
             /** Version */
@@ -1495,6 +1703,84 @@ export interface components {
             /** Seed */
             seed: number;
         };
+        /** OutfitOut */
+        OutfitOut: {
+            feedback?: components["schemas"]["Feedback"] | null;
+            /**
+             * Id
+             * @description stored recommendation id (none in a preview)
+             */
+            id: number | null;
+            /** Item Ids */
+            item_ids: number[];
+            /**
+             * Kind
+             * @default opinion
+             * @constant
+             */
+            kind: "opinion";
+            /** Passed */
+            passed: string[];
+            /** Rank */
+            rank: number;
+            /**
+             * Score
+             * @description share of the total preference weight earned, 0–1
+             */
+            score: number;
+            /** Trace */
+            trace: components["schemas"]["TraceRule"][];
+        };
+        /** OutfitPiece */
+        OutfitPiece: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Category */
+            category: string | null;
+            /** Cutout */
+            cutout: string | null;
+            /**
+             * Hexes
+             * @description measured palette, largest colour first
+             */
+            hexes: string[];
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            print_family: components["schemas"]["PrintFamily"] | null;
+            type: components["schemas"]["ItemType"] | null;
+        };
+        /** OutfitsOut */
+        OutfitsOut: {
+            /** Created At */
+            created_at: string | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Engine Version */
+            engine_version: string;
+            /** Excluded */
+            excluded: components["schemas"]["ExperimentExcluded"][];
+            /** Fingerprint */
+            fingerprint: string | null;
+            /**
+             * Kind
+             * @default opinion
+             * @constant
+             */
+            kind: "opinion";
+            /** Outfits */
+            outfits: components["schemas"]["OutfitOut"][];
+            /** Pieces */
+            pieces: components["schemas"]["OutfitPiece"][];
+            /** Rule Set */
+            rule_set: {
+                [key: string]: number | null;
+            };
+            /** Run Id */
+            run_id: number | null;
+            stats: components["schemas"]["RunStats"];
+        };
         /** PaletteEntry */
         PaletteEntry: {
             /** Hex */
@@ -1517,6 +1803,14 @@ export interface components {
         PendingResult: {
             /** Queued */
             queued: number;
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Errors */
+            errors: components["schemas"]["RuleErrorOut"][];
+            result: components["schemas"]["OutfitsOut"] | null;
+            /** Valid */
+            valid: boolean;
         };
         /**
          * PrintFamily
@@ -1786,6 +2080,93 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** RuleErrorOut */
+        RuleErrorOut: {
+            /**
+             * Line
+             * @description 1-based line in the YAML, where known
+             */
+            line: number | null;
+            /** Message */
+            message: string;
+            /** Path */
+            path: string;
+        };
+        /** RuleSetOut */
+        RuleSetOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Is Default */
+            is_default: boolean;
+            /**
+             * Kind
+             * @default opinion
+             * @constant
+             */
+            kind: "opinion";
+            /** Rules */
+            rules: components["schemas"]["RuleSummary"][];
+            /** Show */
+            show: number;
+            /** Size */
+            size: {
+                [key: string]: number;
+            };
+            /** Version */
+            version: number;
+            /** Yaml */
+            yaml: string;
+        };
+        /** RuleSummary */
+        RuleSummary: {
+            /**
+             * Checks
+             * @description check types, in order
+             */
+            checks: string[];
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "constraint" | "preference";
+            /** Unless */
+            unless: string | null;
+            /** Weight */
+            weight: number | null;
+        };
+        /** RulesIn */
+        RulesIn: {
+            /** Yaml */
+            yaml: string;
+        };
+        /** RunStats */
+        RunStats: {
+            /** Candidates */
+            candidates: number;
+            /** Evaluated */
+            evaluated: number;
+            /** Pieces */
+            pieces: number;
+            /** Pruned */
+            pruned: number;
+            /** Rejected */
+            rejected: number;
+            /** Rejected By */
+            rejected_by: {
+                [key: string]: number;
+            };
+            /** Valid */
+            valid: number;
+        };
         /** SafeZone */
         SafeZone: {
             /** Bottom */
@@ -1861,6 +2242,8 @@ export interface components {
             item_id?: number | null;
             /** Item Ids */
             item_ids?: number[] | null;
+            /** Recommendation */
+            recommendation?: number | null;
             /** Template */
             template: string;
         };
@@ -1873,6 +2256,7 @@ export interface components {
             insight?: components["schemas"]["SceneInsight"] | null;
             item?: components["schemas"]["SceneItem"] | null;
             mask?: components["schemas"]["SceneMask"] | null;
+            outfit?: components["schemas"]["SceneOutfit"] | null;
             print?: components["schemas"]["ScenePrint"] | null;
             texture?: components["schemas"]["SceneTexture"] | null;
         };
@@ -1983,6 +2367,64 @@ export interface components {
             tokens: {
                 [key: string]: components["schemas"]["TokenValue"];
             };
+        };
+        /**
+         * SceneOutfit
+         * @description An outfit scene: a stored recommendation, or pieces the owner chose (override),
+         *     with the active rules' trace. Always opinion; an override is the owner's choice.
+         */
+        SceneOutfit: {
+            /** Engine Version */
+            engine_version: string;
+            /** Override */
+            override: boolean;
+            /** Passed */
+            passed: string[];
+            /** Pieces */
+            pieces: components["schemas"]["SceneOutfitPiece"][];
+            /** Rank */
+            rank: number | null;
+            /** Recommendation Id */
+            recommendation_id: number | null;
+            /** Rejected By */
+            rejected_by: string[];
+            /** Rule Set */
+            rule_set: {
+                [key: string]: number;
+            };
+            /** Run Id */
+            run_id: number | null;
+            /** Score */
+            score: number;
+            /** Trace */
+            trace: components["schemas"]["TraceRule"][];
+            /** Valid */
+            valid: boolean;
+        };
+        /** SceneOutfitPiece */
+        SceneOutfitPiece: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Category */
+            category: string | null;
+            crop: components["schemas"]["CompareCrop"];
+            /** Cutout */
+            cutout: string | null;
+            /** Height */
+            height: number;
+            /**
+             * Hexes
+             * @description measured palette, largest colour first
+             */
+            hexes: string[];
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            print_family: components["schemas"]["PrintFamily"] | null;
+            type: components["schemas"]["ItemType"] | null;
+            /** Width */
+            width: number;
         };
         /** ScenePatch */
         ScenePatch: {
@@ -2369,6 +2811,8 @@ export interface components {
             needs_finding: boolean;
             /** Needs Item */
             needs_item: boolean;
+            /** Needs Outfit */
+            needs_outfit: boolean;
             /** Needs Print */
             needs_print: boolean;
         };
@@ -2433,11 +2877,71 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "measured" | "recorded";
+            kind: "measured" | "recorded" | "opinion";
             /** Source */
             source: string;
             /** Value */
             value: string;
+        };
+        /** TraceCheck */
+        TraceCheck: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "n/a" | "unknown";
+            /** Summary */
+            summary: string;
+            /** Type */
+            type: string;
+            /** Values */
+            values: components["schemas"]["TraceValue"][];
+        };
+        /** TraceRule */
+        TraceRule: {
+            /** Checks */
+            checks: components["schemas"]["TraceCheck"][];
+            /** Contribution */
+            contribution: number;
+            /** Description */
+            description: string;
+            /** Excused By */
+            excused_by: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "constraint" | "preference";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "failed" | "excused" | "rejected" | "does not apply" | "unknown";
+            /** Rule */
+            rule: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "n/a" | "unknown";
+            /** Weight */
+            weight: number | null;
+        };
+        /** TraceValue */
+        TraceValue: {
+            /** Items */
+            items: number[];
+            kind: components["schemas"]["StatementKind"];
+            /** Label */
+            label: string;
+            /** Meets */
+            meets: boolean | null;
+            /** Operands */
+            operands?: (number | null)[] | null;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | null;
         };
         /** UploadResult */
         UploadResult: {
@@ -3174,6 +3678,92 @@ export interface operations {
             };
         };
     };
+    get_outfits_api_outfits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitsOut"];
+                };
+            };
+        };
+    };
+    evaluate_api_outfits_evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_api_outfits_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     collection_similarity_api_similarity_get: {
         parameters: {
             query?: {
@@ -3595,6 +4185,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    get_rules_api_styling_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetOut"];
+                };
+            };
+        };
+    };
+    put_rules_api_styling_rules_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_default_rules_api_styling_rules_default_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesIn"];
+                };
+            };
+        };
+    };
+    preview_api_styling_rules_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
