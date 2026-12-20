@@ -1,0 +1,112 @@
+# Changelog
+
+Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
+
+## 0.7.0 — M7: similarity
+
+New collection-level methods; no per-item analyzer changed.
+
+- `features` **v1.0.0** and `similarity` **v1.0.0** (ARCHITECTURE.md):
+  - palette EMD in ΔE00 and Euclidean distance over eight z-scored texture features, each scaled by its collection maximum and combined with weights (0.6 and 0.4 by default);
+  - shared colours (flows within 5 ΔE00);
+  - near-duplicates above Q3 + 1.5 × IQR or an owner threshold;
+  - average-linkage order and a principal-coordinates map.
+- Migration `0005`: `collection_snapshots`, keyed by a fingerprint of method versions, weights and input result ids, and reused while unchanged.
+- API: `GET /api/similarity`, `GET /api/items/{id}/neighbours` and `GET /api/similarity/compare`. Methods lists `similarity` (stage: collection) with its snapshot count.
+- Similarity page:
+  - Fig. 1: the clustered matrix, with near-duplicates outlined in oxblood; a cell opens the comparison.
+  - Fig. 2: the map.
+  - The near-duplicate list, with the threshold rule stated.
+  - Editable weights and threshold, kept in the browser.
+- Compare page: both specimens, the similarity broken down term by term, the palette flow as ribbons, shared colours, and the texture features with z-scores.
+- Specimen page § 5 shows the five nearest neighbours.
+- Studio:
+  - Garment comparison template for 2 to 4 specimens: photographs and palettes, the palette flow for two, and distances, shared colours and rank.
+  - Scenes pin a similarity snapshot.
+  - The starting board compares the first specimen with its nearest neighbour.
+- SciPy is now a declared dependency (it was already installed with scikit-learn).
+
+## 0.6.0 — M6: print structure and complexity
+
+New analyzers; `colour.kmeans_lab` is unchanged.
+
+- `print.structure` **v1.0.0** (ARCHITECTURE.md), which requires the colour result:
+  - print layer (pixels not in the ground colour) and motifs as its connected pieces: count, density per 10,000 px, median size and IQR;
+  - edge density from Canny with fixed thresholds (changed from the planned per-item median rule, so items are comparable);
+  - RMS and Michelson contrast of L*, and ΔE₀₀ between ground and darkest print colour;
+  - edge map, print layer and motif positions stored.
+- `texture.glcm_fft` **v1.0.0**:
+  - GLCM statistics in NumPy (32 levels, distances 1 and 4, four directions, masked pairs);
+  - L* entropy;
+  - FFT on the largest square inside the item (changed from a masked patch, whose outline polluted the spectrum): high-frequency share, dominant period with prominence, spectrum image.
+- Dependent analyzers: input result ids are part of the reuse key, so setting k re-measures the print and resetting it reuses the earlier result.
+- API: `GET /api/items/{id}/print`, and `GET /api/collection/print` (Print Intensity Index with `weights=metric:w`). Items carry a print summary.
+- Specimen page § 4 Print:
+  - Fig. 3: edges, print layer or motifs over the cutout, with the analysed patch marked.
+  - Fig. 4: the patch, its power spectrum and the radial profile.
+  - Fig. 5: this specimen against the collection, as strip plots.
+  - A table of every measurement with its method.
+- Specimens index: the Print Intensity Index, with its formula, editable weights (kept in the browser) and the ranking. No index below 3 specimens.
+- Studio:
+  - Pattern-analysis template: the edge map wipes in, motifs ring in, then a magnified loupe on the analysed patch and the measurements.
+  - Specimen cards gain a print line.
+  - The starting board includes a pattern scene.
+  - The provenance line and manifest list the print results.
+
+## 0.5.0 — M5: Content Studio I (stills)
+
+No analyzer output changed.
+
+- Experiments registry with Experiment 001. Migration `0004`: `storyboards` and `scenes`.
+- Scenes pin their sources (specimen, mask version, colour result, archive counts) and are resolved on every read:
+  - `stale` when a newer mask or result exists, with an action to update;
+  - `missing` before analysis, and `broken` when a source is deleted; both block export.
+- API under `/api/studio`: templates, storyboards (format, ground, safe zones per format), scenes (add, reorder, edit text, entrance and duration, update bindings, delete).
+- Studio page:
+  - Board settings: three formats (1080 × 1920, 1080 × 1350, 1080 × 1080) and ivory or espresso grounds.
+  - Safe-area presets (TikTok, Reels, feed, square), approximate and editable, with preview guides. Elements outside the safe area are flagged.
+  - Scene list with reordering, a preview with play and scrub, and text fields with value insertion and the typed-number check.
+- Templates: title card, specimen card (cutout, palette strip, colour rows, coverage, k, pixels, owner's note marked as opinion), colour extraction (the stored sample pixels move from where they were measured into a strip drawn at the exact shares), closing card. A provenance line is in every frame.
+- Export: PNG, transparent overlay PNG and SVG per scene, with fonts and photographs embedded; a bundle with every scene, captions, `sources.json` and `sources.txt`.
+
+## 0.4.0 — M4: colour analysis
+
+- Colour science: exact sRGB ↔ CIELAB (D65) and CIEDE2000, tested against all 34 Sharma et al. pairs; fixed colour-name table (CSS Color 4, 139 names).
+- `colour.kmeans_lab` **v1.0.0** (ARCHITECTURE.md):
+  - K-means in CIELAB on the eroded mask; k by silhouette, taking the largest k within 5 % of the best, or set by you.
+  - Clusters merged when closer than ΔE₀₀ 3 or when there is no gap between them.
+  - Reports HEX, sRGB, Lab, share and nearest name per colour; silhouette scores, merges, histogram, sample pixels and a label map are stored too.
+- Analyzer registry and pipeline service. Migration `0003`: `analysis_results`. Results are reused when nothing changed. Analysis runs after upload and after every mask change, and your chosen k is kept through mask changes.
+- API: `GET/POST /api/items/{id}/colour`, result files, `GET /api/methods`, `POST /api/analysis/pending`. Items carry a colour summary.
+- Specimen page § 3 Colour:
+  - Fig. 1 palette strip and Fig. 2 a*–b* plot, both with a data table.
+  - How k was chosen, the merges, and a control to set k.
+  - A warning when the colours were measured on a mask that has isolation warnings.
+- Archive plates show the measured palette. A Methods page lists every method.
+- The masthead now states real counts (specimens, colour-measured). It previously said "No specimens analysed" whatever the archive held.
+
+## 0.3.0 — M3: background isolation
+
+- `segmentation.grabcut` **v1.0.0** (see ARCHITECTURE.md): CIELAB backdrop model, automatic frame, GrabCut at 640 px with full-size edge refinement, cleanup, quality flags with warnings, explicit failure states. Fixed seed.
+- Migration `0002`: `masks` table, one row per version with method, version, params, corrections, quality, input hash, duration, author.
+- Isolation runs in the background after upload; mask, cutout (transparent PNG) and cutout thumbnail are stored per version, without metadata.
+- API: `GET/POST /api/items/{id}/masks`, `POST …/masks/auto`, `PUT …/masks/current`, mask file routes, `POST /api/isolation/pending`. Items carry an `isolation` summary.
+- Specimen page § 2 Isolation: outline / cutout / mask views, coverage and quality figures marked *measured*, warnings, correction tool (frame, keep/remove brush, undo, clear), version table. Archive plates show the cutout and flag failed or doubtful isolations.
+- Known limit, flagged rather than hidden: light parts of an item that match the backdrop (e.g. zebra on cream) can be missed until corrected.
+
+## 0.2.0 — M2: collection, upload, storage, records
+
+- `normalise` **v1.0.0**: EXIF orientation, ICC → sRGB, alpha onto white, long side ≤ 1024 px (INTER_AREA, never upscaled; smaller images flagged `low_resolution`). Derived PNG/JPEG files carry no metadata.
+- Upload of many files at once; SHA-256 deduplication; per-file rejection reasons (not an image, unsupported format, empty, over 50 MB, over 100 megapixels).
+- SQLite schema (Alembic migration `0001`): `items` (file facts) and `item_records` (owner's record) in separate tables. Catalogue numbers are never reused.
+- API: `POST/GET /api/items`, `GET/PATCH/DELETE /api/items/{id}`, `GET /api/items/{id}/files/{working|thumb}`, `GET /api/vocabulary`. Originals are never served.
+- Archive page (upload, filters held in the URL, plates and index views) and specimen page (working image, editable record, provenance, two-step delete).
+- Form fields use sibling labels: a `<select>` nested in its `<label>` gave browsers an accessible name made of every option.
+
+## 0.1.0 — M1: skeleton and design system
+
+- Backend: FastAPI app factory, `/api/health`, `/api/statement-kinds`; settings refuse any non-loopback host.
+- Frontend: Vite + React + TypeScript + Tailwind + D3; design tokens; bundled fonts; primitives (Masthead, Nav, Rule, SectionHeading, Figure, DataTable, Finding, Footnote, StatementMarker, SpecimenPlate, Button, TextInput); D3 figures (PaletteStrip, StripPlot, Annotation); style sheet page at `/style`.
+- API types generated from the OpenAPI schema (`make gen-api`).
+- Design: `taupe` darkened from `#8C7B6B` to `#6E6054`. The original failed WCAG AA for text (3.6 : 1 on ivory); a token contrast test now guards every text pairing.
+- No analyzers yet.

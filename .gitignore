@@ -24,3 +24,5 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+*.tsbuildinfo
+*.egg-info/

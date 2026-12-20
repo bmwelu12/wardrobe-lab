@@ -1,0 +1,60 @@
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "./App";
+import { mockApi, vocabulary } from "./test/mockApi";
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+const baseRoutes = {
+  "GET /api/health": { status: "ok", version: "0.1.0" },
+  "GET /api/items": [],
+  "GET /api/vocabulary": vocabulary,
+};
+
+describe("App", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the masthead, navigation and API status", async () => {
+    mockApi(baseRoutes);
+    renderAt("/");
+    expect(screen.getByText("The Wardrobe Lab")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Experiment 001 · No specimens yet · Findings not yet computed"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
+    expect(await screen.findByText(/connected · 0\.1\.0/)).toBeInTheDocument();
+  });
+
+  it("says when the API is not running", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    renderAt("/");
+    expect(await screen.findByText(/API · not running/)).toBeInTheDocument();
+    expect(await screen.findByText(/Could not load the archive/)).toBeInTheDocument();
+  });
+
+  it("marks unbuilt sections with their milestone", () => {
+    mockApi(baseRoutes);
+    renderAt("/findings");
+    expect(screen.getByText(/arrives in milestone M8/)).toBeInTheDocument();
+  });
+
+  it("labels every figure and finding on the style sheet as example data", () => {
+    mockApi(baseRoutes);
+    renderAt("/style");
+    expect(screen.getByRole("note")).toHaveTextContent(/example data for layout only/);
+    for (const fig of screen.getAllByRole("figure")) {
+      expect(fig.querySelector('[data-statement-kind="example"]')).not.toBeNull();
+      expect(fig.querySelector('[data-statement-kind="measured"]')).toBeNull();
+    }
+  });
+});

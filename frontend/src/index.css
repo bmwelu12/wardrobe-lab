@@ -1,0 +1,62 @@
+@import "@fontsource/cormorant-garamond/500.css";
+@import "@fontsource/cormorant-garamond/500-italic.css";
+@import "@fontsource/cormorant-garamond/600-italic.css";
+@import "@fontsource/newsreader/400.css";
+@import "@fontsource/newsreader/400-italic.css";
+@import "@fontsource/newsreader/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply bg-ivory text-espresso font-serif text-body;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    @apply bg-oxblood text-ivory;
+  }
+  :focus-visible {
+    outline: 2px solid theme("colors.oxblood");
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+    }
+  }
+}
+
+@layer components {
+  .label {
+    @apply font-mono text-label uppercase tracking-label;
+  }
+}
+
+/* Studio: transparent-overlay preview shows a neutral checkerboard behind the scene. */
+.studio-checker {
+  background-color: #eae2d3;
+  background-image:
+    linear-gradient(45deg, #d8ccb8 25%, transparent 25%),
+    linear-gradient(-45deg, #d8ccb8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #d8ccb8 75%),
+    linear-gradient(-45deg, transparent 75%, #d8ccb8 75%);
+  background-size: 24px 24px;
+  background-position:
+    0 0,
+    0 12px,
+    12px -12px,
+    -12px 0;
+}
+
+/* Native checkboxes take the accent colour instead of the browser's blue. */
+input[type="checkbox"] {
+  accent-color: #6b1e24;
+}
