@@ -44,6 +44,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Experiments */
+        get: operations["list_experiments_api_experiments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/{exp_id}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Findings
+         * @description Every finding of the experiment on the collection as it is now. Computed once per
+         *     set of inputs and stored as a snapshot; repeated requests reuse it.
+         */
+        get: operations["findings_api_experiments__exp_id__findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -507,6 +545,24 @@ export interface components {
              */
             files: string[];
         };
+        /** ChartRow */
+        ChartRow: {
+            /** Hex */
+            hex?: string | null;
+            /**
+             * Highlight
+             * @default false
+             */
+            highlight: boolean;
+            /** Item Id */
+            item_id?: number | null;
+            /** Label */
+            label: string;
+            /** Value */
+            value: number;
+            /** X */
+            x?: number | null;
+        };
         /** ColourCluster */
         ColourCluster: {
             /** Hex */
@@ -844,6 +900,40 @@ export interface components {
             /** Pixels */
             pixels: number;
         };
+        /** ExperimentExcluded */
+        ExperimentExcluded: {
+            /** Item Id */
+            item_id: number;
+            /** Reason */
+            reason: string;
+        };
+        /** ExperimentItem */
+        ExperimentItem: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Cutout */
+            cutout: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            print_family: components["schemas"]["PrintFamily"] | null;
+        };
+        /** ExperimentSummary */
+        ExperimentSummary: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Question */
+            question: string;
+            /** Required Analyzers */
+            required_analyzers: string[];
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
         /** Fft */
         Fft: {
             /** High Freq Share */
@@ -863,6 +953,106 @@ export interface components {
          * @enum {string}
          */
         FileKind: "working" | "thumb";
+        /**
+         * Finding
+         * @description One metric of an experiment. `kinds` lists every kind of statement it rests on
+         *     (escalation combines a measured index with recorded dates).
+         */
+        Finding: {
+            chart: components["schemas"]["FindingChart"];
+            /** Display */
+            display: string;
+            /** Formula */
+            formula: string;
+            /** Items */
+            items: number[];
+            /** Key */
+            key: string;
+            /** Kinds */
+            kinds: ("measured" | "recorded")[];
+            /** N */
+            n: number;
+            /** Number */
+            number: number;
+            /** Reading */
+            reading: string;
+            /** Reason */
+            reason: string | null;
+            /** Stats */
+            stats: components["schemas"]["FindingStat"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "insufficient";
+            /** Title */
+            title: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | null;
+        };
+        /** FindingChart */
+        FindingChart: {
+            /** Reference */
+            reference?: number | null;
+            /** Rows */
+            rows: components["schemas"]["ChartRow"][];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "none" | "share" | "swatches" | "bars" | "curve" | "scatter";
+            /** Unit */
+            unit: string;
+        };
+        /** FindingStat */
+        FindingStat: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "measured" | "recorded";
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** FindingsOut */
+        FindingsOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Excluded */
+            excluded: components["schemas"]["ExperimentExcluded"][];
+            experiment: components["schemas"]["ExperimentSummary"];
+            /** Findings */
+            findings: components["schemas"]["Finding"][];
+            /** Fingerprint */
+            fingerprint: string;
+            /** Items */
+            items: components["schemas"]["ExperimentItem"][];
+            /** N Items */
+            n_items: number;
+            /** N Specimens */
+            n_specimens: number;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            profile: components["schemas"]["Profile"];
+            /** Snapshot Id */
+            snapshot_id: number;
+        };
         /** Glcm */
         Glcm: {
             /** By Distance */
@@ -962,6 +1152,15 @@ export interface components {
             z: {
                 [key: string]: number | null;
             };
+        };
+        /** InsightExperiment */
+        InsightExperiment: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Title */
+            title: string;
         };
         /** Isolation */
         Isolation: {
@@ -1217,7 +1416,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "preparation" | "isolation" | "measurement" | "collection";
+            stage: "preparation" | "isolation" | "measurement" | "collection" | "experiment";
             /** Summary */
             summary: string;
             /** Version */
@@ -1280,6 +1479,21 @@ export interface components {
             weights: {
                 [key: string]: number;
             };
+        };
+        /** NullReference */
+        NullReference: {
+            /** Description */
+            description: string;
+            /** Draws */
+            draws: number;
+            /** Median */
+            median: number;
+            /** P5 */
+            p5: number;
+            /** P95 */
+            p95: number;
+            /** Seed */
+            seed: number;
         };
         /** PaletteEntry */
         PaletteEntry: {
@@ -1435,6 +1649,43 @@ export interface components {
             n_pixels: number;
             /** Print Share */
             print_share: number;
+        };
+        /** Profile */
+        Profile: {
+            /** Axes */
+            axes: components["schemas"]["ProfileAxis"][];
+            /** Reading */
+            reading: string;
+        };
+        /** ProfileAxis */
+        ProfileAxis: {
+            /** Finding */
+            finding: string;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "measured" | "recorded";
+            /** Label */
+            label: string;
+            null: components["schemas"]["NullReference"] | null;
+            /** Observed */
+            observed: number | null;
+            /** Observed Display */
+            observed_display: string;
+            /** Percentile */
+            percentile: number | null;
+            /** Reading */
+            reading: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "insufficient";
         };
         /** RecordOut */
         RecordOut: {
@@ -1604,6 +1855,8 @@ export interface components {
         };
         /** SceneCreate */
         SceneCreate: {
+            /** Finding */
+            finding?: string | null;
             /** Item Id */
             item_id?: number | null;
             /** Item Ids */
@@ -1617,6 +1870,7 @@ export interface components {
             compare?: components["schemas"]["SceneCompare"] | null;
             counts?: components["schemas"]["SceneCounts"] | null;
             experiment?: components["schemas"]["SceneExperiment"] | null;
+            insight?: components["schemas"]["SceneInsight"] | null;
             item?: components["schemas"]["SceneItem"] | null;
             mask?: components["schemas"]["SceneMask"] | null;
             print?: components["schemas"]["ScenePrint"] | null;
@@ -1632,6 +1886,21 @@ export interface components {
             question: string;
             /** Title */
             title: string;
+        };
+        /** SceneInsight */
+        SceneInsight: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            axis: components["schemas"]["ProfileAxis"] | null;
+            experiment: components["schemas"]["InsightExperiment"];
+            finding: components["schemas"]["Finding"];
+            /** Snapshot Id */
+            snapshot_id: number;
+            /** Version */
+            version: string;
         };
         /** SceneIssue */
         SceneIssue: {
@@ -2096,6 +2365,8 @@ export interface components {
             name: string;
             /** Needs Colour */
             needs_colour: boolean;
+            /** Needs Finding */
+            needs_finding: boolean;
             /** Needs Item */
             needs_item: boolean;
             /** Needs Print */
@@ -2249,6 +2520,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrintIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_experiments_api_experiments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentSummary"][];
+                };
+            };
+        };
+    };
+    findings_api_experiments__exp_id__findings_get: {
+        parameters: {
+            query?: {
+                /** @description reference date for time-based metrics (default today) */
+                as_of?: string | null;
+            };
+            header?: never;
+            path: {
+                exp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsOut"];
                 };
             };
             /** @description Validation Error */

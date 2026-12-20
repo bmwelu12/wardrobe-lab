@@ -6,14 +6,26 @@ const MASTHEAD = 20;
 const FOOT = 17;
 
 /** What kind of statement the scene's numbers are, for the provenance line. */
-export function provenanceKind(scene: Scene): string {
+/** Statement kinds a scene's values rest on, in the order they are shown. */
+export function sceneKinds(scene: Scene): Array<"measured" | "recorded"> {
+  const insight = scene.data.insight;
+  if (insight) return insight.finding.kinds;
   const kinds = new Set(scene.sources.map((s) => s.kind));
-  if (kinds.has("result") || kinds.has("mask") || kinds.has("snapshot")) return "Measured";
-  return "Recorded";
+  if (kinds.has("result") || kinds.has("mask") || kinds.has("snapshot")) return ["measured"];
+  return ["recorded"];
+}
+
+export function provenanceKind(scene: Scene): string {
+  const k = sceneKinds(scene);
+  if (k.includes("measured") && k.includes("recorded")) return "Measured × recorded";
+  return k.includes("measured") ? "Measured" : "Recorded";
 }
 
 export function provenanceText(scene: Scene, date: string): string {
-  const exp = scene.data.experiment?.number ?? scene.tokens.number?.value;
+  const exp =
+    scene.data.experiment?.number ??
+    scene.data.insight?.experiment.number ??
+    (scene.template === "title" ? scene.tokens.number?.value : undefined);
   const parts = [
     "The Wardrobe Lab",
     exp ? `Exp ${exp}` : null,
@@ -42,7 +54,11 @@ export function layoutFrame(
   ink: string,
   soft: string,
 ): FrameLayout {
-  const exp = scene.data.experiment?.number ?? scene.tokens.number?.value ?? "001";
+  const exp =
+    scene.data.experiment?.number ??
+    scene.data.insight?.experiment.number ??
+    (scene.template === "title" ? scene.tokens.number?.value : undefined) ??
+    "001";
   const masthead = layoutText({
     label: "masthead",
     text: "The Wardrobe Lab",

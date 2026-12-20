@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from wardrobe_lab.experiments import REGISTRY as EXPERIMENTS
+from wardrobe_lab.services import experiments as exps
 from wardrobe_lab.services import similarity as sim
 from wardrobe_lab.storage.models import (
     AnalysisResult,
@@ -48,6 +49,7 @@ class Template:
     animated: bool = False
     needs_print: bool = False
     items: tuple[int, int] = (0, 0)  # for multi-specimen templates: (min, max) specimens
+    needs_finding: bool = False  # collection insight: one experiment finding
 
 
 TEMPLATES: dict[str, Template] = {
@@ -106,6 +108,17 @@ TEMPLATES: dict[str, Template] = {
                 "caption": "{a} and {b}: similarity {similarity}, {shared} shared colours.",
             },
             items=(2, 4),
+        ),
+        Template(
+            "insight",
+            "Collection insight",
+            needs_item=False,
+            needs_colour=False,
+            default_text={
+                "headline": "{title}",
+                "caption": "{reading}",
+            },
+            needs_finding=True,
         ),
         Template(
             "closing",
@@ -231,17 +244,35 @@ def multi_bindings(session: Session, template: Template, items: list[Item]) -> d
     return {"items": pinned, "snapshot": snap_id, "weights": dict(sim.DEFAULT_WEIGHTS)}
 
 
+def insight_bindings(session: Session, experiment: str, finding: str | None) -> dict[str, Any]:
+    """Pins one finding to the experiment snapshot of the collection as it is now."""
+    try:
+        exp = exps.get(experiment)
+    except KeyError:
+        raise StudioError(f"unknown experiment {experiment!r}") from None
+    snap = exps.run(session, exp, {})
+    values: dict[str, Any] = dict(snap.values)
+    found: list[dict[str, Any]] = values["findings"]
+    keys = [str(f["key"]) for f in found]
+    if finding not in keys:
+        raise StudioError(f"the collection insight needs one of these findings: {', '.join(keys)}")
+    return {"experiment": exp.id, "finding": finding, "snapshot": snap.id}
+
+
 def add_scene(
     session: Session,
     board: Storyboard,
     template_name: str,
     item_id: int | None,
     item_ids: list[int] | None = None,
+    finding: str | None = None,
 ) -> Scene:
     template = TEMPLATES.get(template_name)
     if template is None:
         raise StudioError(f"unknown template {template_name!r}")
-    if template.items[1]:
+    if template.needs_finding:
+        bindings = insight_bindings(session, board.experiment_id, finding)
+    elif template.items[1]:
         bindings = multi_bindings(session, template, _items(session, template, item_ids))
     else:
         item = session.get(Item, item_id) if item_id is not None else None
@@ -264,6 +295,11 @@ def add_scene(
 
 def update_bindings(session: Session, scene: Scene) -> Scene:
     template = TEMPLATES[scene.template]
+    if template.needs_finding:
+        b = scene.bindings
+        scene.bindings = insight_bindings(session, str(b.get("experiment")), str(b.get("finding")))
+        session.commit()
+        return scene
     if template.items[1]:
         raw = scene.bindings.get("items")
         ids = [int(b["item"]) for b in raw] if isinstance(raw, list) else []
@@ -294,6 +330,8 @@ def resolve(session: Session, scene: Scene) -> Resolved:
     b = scene.bindings
     if template.name == "title":
         _resolve_title(session, b, out)
+    elif template.needs_finding:
+        _resolve_insight(session, b, out)
     elif template.items[1]:
         _resolve_compare(session, template, b, out)
     elif template.needs_item:
@@ -758,4 +796,69 @@ def _resolve_compare(
         )
     now = sim.current_fingerprint(session, weights)
     if now is not None and now != snap.fingerprint:
+        out.flag("stale", f"the collection has changed since snapshot {snap.id} was taken")
+
+
+def _resolve_insight(session: Session, b: dict[str, Any], out: Resolved) -> None:
+    """One finding from a stored experiment snapshot: value, formula, chart rows."""
+    try:
+        exp = exps.get(str(b.get("experiment")))
+    except KeyError:
+        out.flag("broken", f"unknown experiment {b.get('experiment')!r}")
+        return
+    snap = session.get(CollectionSnapshot, int(b.get("snapshot") or 0))
+    if snap is None:
+        out.flag("broken", f"experiment snapshot {b.get('snapshot')} no longer exists")
+        return
+    v: dict[str, Any] = dict(snap.values)
+    f = next((x for x in v["findings"] if x["key"] == b.get("finding")), None)
+    if f is None:
+        out.flag("broken", f"snapshot {snap.id} has no finding {b.get('finding')!r}")
+        return
+    src = (
+        f"Experiment {exp.number} v{snap.method_version} · snapshot {snap.id} · "
+        f"finding {f['number']}, n = {f['n']}"
+    )
+    kind = "measured" if "measured" in f["kinds"] else "recorded"
+    axis = next((a for a in v["profile"]["axes"] if a["finding"] == f["key"]), None)
+    out.data["insight"] = {
+        "experiment": {"id": exp.id, "number": exp.number, "title": exp.title},
+        "snapshot_id": snap.id,
+        "version": snap.method_version,
+        "as_of": v["as_of"],
+        "finding": f,
+        "axis": axis,
+    }
+    out.token("title", f["title"], "recorded", f"Experiment {exp.number} · EXPERIMENTS.md")
+    out.token("reading", f["reading"], "recorded", f"Experiment {exp.number} · EXPERIMENTS.md")
+    out.token("number", f"{f['number']:02d}", "recorded", "finding number")
+    out.token("formula", f["formula"], "recorded", "method · EXPERIMENTS.md")
+    if f["status"] != "ok":
+        out.flag("missing", f"{f['title']}: {f['reason']}")
+    else:
+        out.token("value", f["display"], kind, src)
+        out.token("unit", f["unit"], "recorded", "unit of the finding")
+        out.token("n", str(f["n"]), kind, src)
+        for k, stat in enumerate(f["stats"], start=1):
+            out.token(f"stat.{k}", stat["value"], stat["kind"], f"{src} · {stat['label']}")
+        if axis is not None and axis["percentile"] is not None:
+            out.token(
+                "percentile",
+                f"{axis['percentile']:.0f}",
+                "measured",
+                f"{src} · percentile against {axis['null']['draws']:,} null draws",
+            )
+    out.sources.append(
+        {
+            "kind": "snapshot",
+            "label": src,
+            "analyzer": f"experiment.{exp.id}",
+            "version": snap.method_version,
+            "result_id": snap.id,
+            "input_hash": snap.fingerprint,
+            "created_at": snap.created_at.isoformat(),
+        }
+    )
+    now = exps.current_fingerprint(session, exp, {})
+    if now != snap.fingerprint:
         out.flag("stale", f"the collection has changed since snapshot {snap.id} was taken")

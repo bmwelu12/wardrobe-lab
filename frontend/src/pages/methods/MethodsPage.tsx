@@ -7,6 +7,7 @@ const STAGE: Record<Method["stage"], string> = {
   isolation: "Isolation",
   measurement: "Measurement",
   collection: "Collection",
+  experiment: "Experiment",
 };
 
 function paramValue(v: unknown): string {

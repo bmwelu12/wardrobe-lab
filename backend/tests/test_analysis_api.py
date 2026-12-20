@@ -113,8 +113,13 @@ def test_methods_lists_every_method_with_run_counts(client: TestClient) -> None:
         "print.structure",
         "texture.glcm_fft",
         "similarity",
+        "experiment.e001",
     ]
     assert methods["similarity"]["stage"] == "collection" and methods["similarity"]["runs"] == 0
+    assert methods["experiment.e001"]["stage"] == "experiment"
+    client.get("/api/experiments/e001/findings")
+    after = {m["name"]: m for m in client.get("/api/methods").json()}
+    assert after["experiment.e001"]["runs"] == 1 and after["similarity"]["runs"] == 0
     assert methods["print.structure"]["runs"] == 1
     assert methods["texture.glcm_fft"]["runs"] == 1
     assert methods["normalise"]["runs"] == 1

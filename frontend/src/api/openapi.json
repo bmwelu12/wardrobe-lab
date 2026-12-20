@@ -20,6 +20,62 @@
         "title": "Body_upload_items_api_items_post",
         "type": "object"
       },
+      "ChartRow": {
+        "properties": {
+          "hex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hex"
+          },
+          "highlight": {
+            "default": false,
+            "title": "Highlight",
+            "type": "boolean"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "ChartRow",
+        "type": "object"
+      },
       "ColourCluster": {
         "properties": {
           "hex": {
@@ -971,6 +1027,118 @@
         "title": "Edges",
         "type": "object"
       },
+      "ExperimentExcluded": {
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "reason"
+        ],
+        "title": "ExperimentExcluded",
+        "type": "object"
+      },
+      "ExperimentItem": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintFamily"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "catalogue_number",
+          "name",
+          "print_family",
+          "cutout"
+        ],
+        "title": "ExperimentItem",
+        "type": "object"
+      },
+      "ExperimentSummary": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "required_analyzers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Analyzers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "question",
+          "version",
+          "required_analyzers"
+        ],
+        "title": "ExperimentSummary",
+        "type": "object"
+      },
       "Fft": {
         "properties": {
           "high_freq_share": {
@@ -1060,6 +1228,275 @@
         ],
         "title": "FileKind",
         "type": "string"
+      },
+      "Finding": {
+        "description": "One metric of an experiment. `kinds` lists every kind of statement it rests on\n(escalation combines a measured index with recorded dates).",
+        "properties": {
+          "chart": {
+            "$ref": "#/components/schemas/FindingChart"
+          },
+          "display": {
+            "title": "Display",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kinds": {
+            "items": {
+              "enum": [
+                "measured",
+                "recorded"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "reading": {
+            "title": "Reading",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/FindingStat"
+            },
+            "title": "Stats",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "insufficient"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "number",
+          "title",
+          "kinds",
+          "status",
+          "reason",
+          "value",
+          "display",
+          "unit",
+          "formula",
+          "reading",
+          "n",
+          "items",
+          "stats",
+          "chart"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "FindingChart": {
+        "properties": {
+          "reference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ChartRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "none",
+              "share",
+              "swatches",
+              "bars",
+              "curve",
+              "scatter"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "unit",
+          "rows"
+        ],
+        "title": "FindingChart",
+        "type": "object"
+      },
+      "FindingStat": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "measured",
+              "recorded"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "kind"
+        ],
+        "title": "FindingStat",
+        "type": "object"
+      },
+      "FindingsOut": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentExcluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/ExperimentSummary"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "n_items": {
+            "title": "N Items",
+            "type": "integer"
+          },
+          "n_specimens": {
+            "title": "N Specimens",
+            "type": "integer"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiment",
+          "snapshot_id",
+          "fingerprint",
+          "created_at",
+          "duration_ms",
+          "as_of",
+          "params",
+          "n_items",
+          "n_specimens",
+          "findings",
+          "profile",
+          "items",
+          "excluded"
+        ],
+        "title": "FindingsOut",
+        "type": "object"
       },
       "Glcm": {
         "properties": {
@@ -1360,6 +1797,29 @@
           "index"
         ],
         "title": "IndexRow",
+        "type": "object"
+      },
+      "InsightExperiment": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title"
+        ],
+        "title": "InsightExperiment",
         "type": "object"
       },
       "Isolation": {
@@ -2020,7 +2480,8 @@
               "preparation",
               "isolation",
               "measurement",
-              "collection"
+              "collection",
+              "experiment"
             ],
             "title": "Stage",
             "type": "string"
@@ -2222,6 +2683,44 @@
           "neighbours"
         ],
         "title": "NeighboursOut",
+        "type": "object"
+      },
+      "NullReference": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "draws": {
+            "title": "Draws",
+            "type": "integer"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "p5": {
+            "title": "P5",
+            "type": "number"
+          },
+          "p95": {
+            "title": "P95",
+            "type": "number"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "description",
+          "draws",
+          "seed",
+          "p5",
+          "median",
+          "p95"
+        ],
+        "title": "NullReference",
         "type": "object"
       },
       "PaletteEntry": {
@@ -2706,6 +3205,125 @@
           "contrast"
         ],
         "title": "PrintValues",
+        "type": "object"
+      },
+      "Profile": {
+        "properties": {
+          "axes": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileAxis"
+            },
+            "title": "Axes",
+            "type": "array"
+          },
+          "reading": {
+            "title": "Reading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "axes",
+          "reading"
+        ],
+        "title": "Profile",
+        "type": "object"
+      },
+      "ProfileAxis": {
+        "properties": {
+          "finding": {
+            "title": "Finding",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "measured",
+              "recorded"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "null": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NullReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed"
+          },
+          "observed_display": {
+            "title": "Observed Display",
+            "type": "string"
+          },
+          "percentile": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percentile"
+          },
+          "reading": {
+            "title": "Reading",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "insufficient"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "finding",
+          "kind",
+          "status",
+          "reason",
+          "observed",
+          "observed_display",
+          "percentile",
+          "null",
+          "reading"
+        ],
+        "title": "ProfileAxis",
         "type": "object"
       },
       "RecordOut": {
@@ -3263,6 +3881,17 @@
       "SceneCreate": {
         "additionalProperties": false,
         "properties": {
+          "finding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding"
+          },
           "item_id": {
             "anyOf": [
               {
@@ -3342,6 +3971,16 @@
               }
             ]
           },
+          "insight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneInsight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "item": {
             "anyOf": [
               {
@@ -3412,6 +4051,49 @@
           "question"
         ],
         "title": "SceneExperiment",
+        "type": "object"
+      },
+      "SceneInsight": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileAxis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/InsightExperiment"
+          },
+          "finding": {
+            "$ref": "#/components/schemas/Finding"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment",
+          "snapshot_id",
+          "version",
+          "as_of",
+          "finding",
+          "axis"
+        ],
+        "title": "SceneInsight",
         "type": "object"
       },
       "SceneIssue": {
@@ -4788,6 +5470,10 @@
             "title": "Needs Colour",
             "type": "boolean"
           },
+          "needs_finding": {
+            "title": "Needs Finding",
+            "type": "boolean"
+          },
           "needs_item": {
             "title": "Needs Item",
             "type": "boolean"
@@ -4805,6 +5491,7 @@
           "needs_print",
           "min_items",
           "max_items",
+          "needs_finding",
           "animated",
           "default_text"
         ],
@@ -5090,7 +5777,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5168,6 +5855,93 @@
         "summary": "Collection Print",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/api/experiments": {
+      "get": {
+        "operationId": "list_experiments_api_experiments_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExperimentSummary"
+                  },
+                  "title": "Response List Experiments Api Experiments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Experiments",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/experiments/{exp_id}/findings": {
+      "get": {
+        "description": "Every finding of the experiment on the collection as it is now. Computed once per\nset of inputs and stored as a snapshot; repeated requests reuse it.",
+        "operationId": "findings_api_experiments__exp_id__findings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exp_id",
+            "required": true,
+            "schema": {
+              "title": "Exp Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "reference date for time-based metrics (default today)",
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "reference date for time-based metrics (default today)",
+              "title": "As Of"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Findings",
+        "tags": [
+          "experiments"
         ]
       }
     },

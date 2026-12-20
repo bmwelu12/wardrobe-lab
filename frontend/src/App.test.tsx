@@ -44,8 +44,8 @@ describe("App", () => {
 
   it("marks unbuilt sections with their milestone", () => {
     mockApi(baseRoutes);
-    renderAt("/findings");
-    expect(screen.getByText(/arrives in milestone M8/)).toBeInTheDocument();
+    renderAt("/outfits");
+    expect(screen.getByText(/arrives in milestone M9/)).toBeInTheDocument();
   });
 
   it("labels every figure and finding on the style sheet as example data", () => {

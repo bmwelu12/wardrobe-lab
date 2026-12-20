@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Item, type Scene, type Storyboard, type Template } from "../../api/client";
+import { useAsync } from "../../api/useAsync";
 import { Button, Select, StatementMarker, TextArea, TextInput } from "../../design";
 import {
   defaultZone,
@@ -13,6 +14,7 @@ import {
 } from "../../studio/formats";
 import { buildBundle, bundleName, download, sceneSvg, scenePng } from "../../studio/export";
 import { checkScene, sceneLabel } from "../../studio/manifest";
+import { sceneKinds } from "../../studio/templates/frame";
 import { renderScene, sceneDuration } from "../../studio/SceneSvg";
 import { lintText } from "../../studio/tokens";
 
@@ -53,6 +55,12 @@ export function BoardEditor({
   const [newTemplate, setNewTemplate] = useState("specimen");
   const [newItem, setNewItem] = useState("");
   const [newItems, setNewItems] = useState<number[]>([]);
+  const [newFinding, setNewFinding] = useState("");
+  const wantsFindings = !!templates.find((x) => x.name === newTemplate)?.needs_finding;
+  const [findings] = useAsync(
+    (sig) => api.findings(initial.experiment_id, sig),
+    wantsFindings ? `board-findings-${initial.experiment_id}-${initial.scenes.length}` : null,
+  );
 
   const format = board.format as Format;
   const ground = board.ground as Ground;
@@ -175,6 +183,7 @@ export function BoardEditor({
         tpl.name,
         tpl.needs_item ? Number(newItem) : null,
         tpl.max_items > 0 ? newItems : null,
+        tpl.needs_finding ? newFinding : null,
       ),
     );
     if (b) {
@@ -373,11 +382,30 @@ export function BoardEditor({
                 })}
               </fieldset>
             )}
+            {tpl?.needs_finding && (
+              <Select
+                label="Finding"
+                value={newFinding}
+                placeholder={
+                  findings.state === "loading" ? "Computing findings…" : "Choose a finding"
+                }
+                options={
+                  findings.state === "ready"
+                    ? findings.data.findings.map((f) => ({
+                        value: f.key,
+                        label: `${String(f.number).padStart(2, "0")} · ${f.title}${f.status === "ok" ? ` · ${f.display}` : " · not available yet"}`,
+                      }))
+                    : []
+                }
+                onChange={(e) => setNewFinding(e.target.value)}
+              />
+            )}
             <Button
               variant="text"
               className="self-start"
               disabled={
                 !tpl ||
+                (tpl.needs_finding && !newFinding) ||
                 (tpl.needs_item && !newItem) ||
                 (tpl.max_items > 0 && newItems.length < tpl.min_items) ||
                 !!busy
@@ -550,15 +578,8 @@ export function BoardEditor({
                 ))}
               </ul>
               <div className="flex gap-3">
-                {Object.keys(scene.tokens).length > 0 && (
-                  <StatementMarker
-                    kind={
-                      scene.sources.some((s) => s.kind === "result" || s.kind === "mask")
-                        ? "measured"
-                        : "recorded"
-                    }
-                  />
-                )}
+                {Object.keys(scene.tokens).length > 0 &&
+                  sceneKinds(scene).map((k) => <StatementMarker key={k} kind={k} />)}
                 {scene.text.annotation?.trim() && <StatementMarker kind="opinion" />}
               </div>
             </div>

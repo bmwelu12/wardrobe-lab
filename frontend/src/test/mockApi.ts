@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type {
+  Findings,
   ColourResult,
   ColourValues,
   Item,
@@ -580,4 +581,189 @@ export function makeSimilarity(over: Partial<Similarity> = {}): Similarity {
     },
     ...over,
   };
+}
+
+type FindingT = Findings["findings"][number];
+
+function finding(over: Partial<FindingT> & Pick<FindingT, "key" | "number" | "title">): FindingT {
+  return {
+    kinds: ["measured"],
+    status: "ok",
+    reason: null,
+    value: 1,
+    display: "1",
+    unit: "",
+    formula: "formula",
+    reading: "How to read it.",
+    n: 6,
+    items: [1, 2, 3],
+    stats: [],
+    chart: { type: "none", unit: "", rows: [], reference: null },
+    ...over,
+  };
+}
+
+/** Experiment 001 findings for six specimens: three available, one recorded, one not yet. */
+export function makeFindings(over: Partial<Findings> = {}): Findings {
+  const findings: FindingT[] = [
+    finding({
+      key: "palette_concentration",
+      number: 3,
+      title: "Palette concentration",
+      value: 2.4,
+      display: "2.4",
+      unit: "effective colours",
+      formula: "H = Σ sᵢ²; effective number of colours = 1/H",
+      stats: [{ label: "H", value: "0.417", kind: "measured" }],
+      chart: {
+        type: "swatches",
+        unit: "share of the collection",
+        rows: [
+          { label: "tan", value: 0.55, hex: "#C49A6C", item_id: null, x: null, highlight: false },
+          { label: "black", value: 0.3, hex: "#1C1410", item_id: null, x: null, highlight: false },
+          { label: "ivory", value: 0.15, hex: "#F0ECE4", item_id: null, x: null, highlight: false },
+        ],
+        reference: null,
+      },
+    }),
+    finding({
+      key: "intensity",
+      number: 7,
+      title: "Print Intensity Index",
+      value: 0.9,
+      display: "No. 004",
+      unit: "boldest piece",
+      items: [4, 1, 2],
+      chart: {
+        type: "bars",
+        unit: "Print Intensity Index (mean z-score)",
+        rows: [4, 1, 2].map((id, i) => ({
+          label: `No. 00${id}`,
+          value: [0.9, 0.1, -1][i]!,
+          hex: null,
+          item_id: id,
+          x: null,
+          highlight: false,
+        })),
+        reference: 0,
+      },
+    }),
+    finding({
+      key: "family_mix",
+      number: 8,
+      title: "Print-family mix",
+      kinds: ["recorded"],
+      value: 1.9,
+      display: "1.9",
+      unit: "effective families",
+      stats: [{ label: "Most common", value: "leopard, 66.7%", kind: "recorded" }],
+      chart: {
+        type: "bars",
+        unit: "pieces",
+        rows: [
+          { label: "leopard", value: 4, hex: null, item_id: null, x: null, highlight: false },
+          { label: "zebra", value: 2, hex: null, item_id: null, x: null, highlight: false },
+        ],
+        reference: null,
+      },
+    }),
+    finding({
+      key: "escalation",
+      number: 9,
+      title: "Escalation",
+      kinds: ["measured", "recorded"],
+      status: "insufficient",
+      reason: "needs at least 10 print pieces with an acquisition date and an index; 2 so far",
+      value: null,
+      display: "—",
+      unit: "Spearman ρ",
+      n: 2,
+      items: [],
+    }),
+  ];
+  const axis = (key: string, label: string, f: string, pct: number | null) => ({
+    key,
+    label,
+    finding: f,
+    kind: (key === "family" ? "recorded" : "measured") as "measured" | "recorded",
+    status: (pct === null ? "insufficient" : "ok") as "ok" | "insufficient",
+    reason: pct === null ? "needs at least 10 dated pieces" : null,
+    observed: pct === null ? null : 0.4,
+    observed_display: pct === null ? "—" : "H = 0.417",
+    percentile: pct,
+    null:
+      pct === null
+        ? null
+        : { description: "random shares", draws: 1000, seed: 42, p5: 0.36, median: 0.45, p95: 0.7 },
+    reading: "Higher: narrower than chance.",
+  });
+  return {
+    experiment: {
+      id: "e001",
+      number: "001",
+      title: "Can you quantify an obsession?",
+      question: "How concentrated, repetitive and distinctive is the collection?",
+      version: "1.0.0",
+      required_analyzers: ["colour.kmeans_lab"],
+    },
+    snapshot_id: 9,
+    fingerprint: "f".repeat(64),
+    created_at: "2026-12-20T08:00:00Z",
+    duration_ms: 310,
+    as_of: "2026-12-20",
+    params: {},
+    n_items: 7,
+    n_specimens: 6,
+    findings,
+    profile: {
+      axes: [
+        axis("concentration", "Palette concentration", "palette_concentration", 82),
+        axis("ground", "Ground sameness", "ground_spread", 64),
+        axis("redundancy", "Redundancy", "redundancy", 50),
+        axis("escalation", "Escalation", "escalation", null),
+        axis("family", "Family loyalty", "family_mix", 91),
+      ],
+      reading: "Each axis is a percentile. The axes are not combined into one score.",
+    },
+    items: [1, 2, 3, 4, 5, 6].map((id) => ({
+      id,
+      catalogue_number: id,
+      name: id === 4 ? "Leopard coat" : null,
+      print_family: null,
+      cutout: `/api/items/${id}/masks/1/files/cutout`,
+    })),
+    excluded: [{ item_id: 7, reason: "partner piece (print family: none)" }],
+    ...over,
+  };
+}
+
+/** An insight scene for one finding of makeFindings(). */
+export function makeInsightScene(id: number, key = "palette_concentration"): Scene {
+  const data = makeFindings();
+  const f = data.findings.find((x) => x.key === key)!;
+  const axis = data.profile.axes.find((a) => a.finding === key) ?? null;
+  const src = `Experiment 001 v1.0.0 · snapshot 9 · finding ${f.number}, n = ${f.n}`;
+  const kind = f.kinds.includes("measured") ? "measured" : "recorded";
+  return makeScene(id, "insight", {
+    text: { headline: "{title}", caption: "{reading}" },
+    bindings: { experiment: "e001", finding: key, snapshot: 9 },
+    status: f.status === "ok" ? "ok" : "missing",
+    issues: f.status === "ok" ? [] : [{ level: "block", message: `${f.title}: ${f.reason}` }],
+    tokens: {
+      title: { value: f.title, kind: "recorded", source: "Experiment 001 · EXPERIMENTS.md" },
+      reading: { value: f.reading, kind: "recorded", source: "Experiment 001 · EXPERIMENTS.md" },
+      ...(f.status === "ok" ? { value: { value: f.display, kind, source: src } } : {}),
+    },
+    sources: [{ kind: "snapshot", label: src, result_id: 9 }],
+    data: {
+      insight: {
+        experiment: { id: "e001", number: "001", title: data.experiment.title },
+        snapshot_id: 9,
+        version: "1.0.0",
+        as_of: "2026-12-20",
+        finding: f,
+        axis,
+      },
+    },
+  });
 }

@@ -1,5 +1,6 @@
 import type { Schemas } from "../api/client";
 import { compareRows } from "./templates/compare";
+import { chartShown, insightRows } from "./templates/insight";
 import { patternRows } from "./templates/pattern";
 import { specimenPrintLine } from "./templates/specimen";
 import { fillTokens, lintText } from "./tokens";
@@ -30,7 +31,8 @@ export function sceneLabel(scene: Scene): string {
     ? [scene.data.item.catalogue_number]
     : (scene.data.compare?.items.map((i) => i.catalogue_number) ?? []);
   const item = nos.length ? `_${nos.map((n) => `no${String(n).padStart(3, "0")}`).join("-")}` : "";
-  return `s${n}_${scene.template}${item}`;
+  const finding = scene.data.insight ? `_${scene.data.insight.finding.key}` : "";
+  return `s${n}_${scene.template}${item}${finding}`;
 }
 
 /** The record shipped with every export: each value shown, with where it came from. */
@@ -81,6 +83,15 @@ function shownValues(s: Scene): Record<string, string> {
         .map((c) => `${c.hex} ${(c.share * 100).toFixed(1)}%`)
         .join(", ");
     });
+  } else if (s.template === "insight" && s.data.insight) {
+    for (const [k, v] of insightRows({ scene: s })) out[k.toLowerCase()] = v;
+    const f = s.data.insight.finding;
+    if (f.status === "ok" && f.chart.type !== "none")
+      out.chart = chartShown(f.chart)
+        .rows.map(
+          (r) => `${r.label}${r.x !== null && r.x !== undefined ? ` @ ${r.x}` : ""} = ${r.value}`,
+        )
+        .join("; ");
   } else if (s.template === "specimen" && pr && tx)
     out.print = specimenPrintLine(pr.motif_count, pr.edge_density, tx.entropy_bits);
   if (s.data.counts) {

@@ -207,17 +207,34 @@ Computed for the collection, not per item (`services/similarity.py`), from each 
 ## Experiments as plug-ins
 
 ```python
-class Experiment(Protocol):
-    id: str                      # "e001"
-    slug: str                    # "obsession"
+@dataclass(frozen=True)
+class ExperimentDef:                     # backend/wardrobe_lab/experiments/__init__.py
+    id: str                              # "e001"
+    number: str                          # "001"
     title: str
+    question: str
+    version: str                         # bumped when a finding changes for the same inputs
     required_analyzers: tuple[str, ...]
-    def compute(self, collection: CollectionSnapshot, params) -> ExperimentResult: ...
+    collect: Callable[[Session, params], Collected]   # reads current results and records
+    compute: Callable[[Collected], dict]               # pure: findings + profile
 ```
 
-- `ExperimentResult` contains named findings, each typed `measured` / `recorded` / `opinion`, with formula text and the item IDs behind it.
-- Frontend experiments register a route, their figures and export templates in `src/experiments/<id>/index.ts`.
+- `collect` gathers the current measured results (features v1 for every specimen) and the owner's records, and fingerprints them together with the experiment version and parameters (seed, permutations, null draws, reference date).
+- `compute` is a pure function of that input. `services/experiments.run` stores its output as a `collection_snapshots` row (kind `experiment`, method = experiment id) keyed by the fingerprint, and reuses it while nothing changes.
+- A finding carries `key`, `number`, `title`, `kinds` (every statement kind it rests on: escalation is measured × recorded), `status` (`ok` or `insufficient` with the reason), `value` and `display`, `unit`, `formula`, `reading`, `n`, the item ids behind it, labelled `stats`, and `chart` rows for the page and the Studio. The Studio and the Findings page draw only those stored values.
+- Frontend experiments register their routes in `src/experiments/<id>_<slug>/index.ts`, listed in `src/experiments/index.ts`.
 - Adding an analyzer or experiment requires no change to shared modules beyond registration.
+
+### Experiment 001 (`e001_obsession`, v1.0.0)
+
+Metric definitions are in `EXPERIMENTS.md`; the implementation is `experiments/e001_obsession/metrics.py` (pure functions, hand-checked in `tests/test_e001_metrics.py`) and `compute.py`.
+
+- **Print pieces:** every specimen whose recorded print family is not `none` (unrecorded families count as print and are listed). Partner pieces are excluded from every print metric and listed as excluded.
+- **Minimums:** 3 measured print pieces for measured findings; 3 recorded families for the family mix; 10 dated pieces with an index for escalation; 1 piece with wears and a date for wear rate. Below them the finding says what is missing; it never shows a number.
+- **Collection palette:** identical colours are merged first (summed weight), then weighted k-means (seed 42, single-threaded so near-ties cannot flip between runs), k = 2…8 by silhouette.
+- **Redundancy and distinctiveness** use similarity v1 with the default weights over the print pieces only, computed in memory (not stored as a separate similarity snapshot).
+- **Print Intensity Index:** the M6 index with equal weights over its six metrics, z-scored within the print pieces.
+- **Obsession Profile:** five percentiles, each against a seeded null reference (1,000 draws; escalation uses its 10,000 permutations), mid-rank, oriented so that higher means narrower or more repetitive than chance: palette concentration (H vs a flat Dirichlet over the same k), ground sameness (median ground ΔE00 vs grounds drawn from all the collection's colours), redundancy (textures re-paired at random with palettes, same threshold), escalation (ρ vs shuffled dates), family loyalty (Shannon H vs uniform families). No combined score.
 
 ## Styling rules engine
 
@@ -261,8 +278,7 @@ rules:
 | `studio_media` | id, sha256, kind (`video`/`photo`/`audio`), original_filename, duration_ms, width, height, had_location, created_at |
 | `studio_exports` | id, storyboard_id, storyboard_version, kind (`png`/`svg`/`overlay`/`mp4`/`bundle`), format, settings_json, manifest_json, path, created_at |
 | `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
-| `collection_snapshots` (measured) | id, kind, method, method_version, fingerprint (unique), params, inputs (per specimen: item, colour, print, texture result ids), values (matrices, scaler, order, map, threshold), duration_ms, created_at |
-| `experiment_results` | id, experiment_id, snapshot_id, params_json, findings_json, created_at |
+| `collection_snapshots` (measured) | id, kind (`similarity` / `experiment`), method (`similarity`, `e001`), method_version, fingerprint (unique), params, inputs (per specimen: item, colour, print, texture result ids), values (similarity: matrices, scaler, order, map, threshold; experiment: findings, profile, exclusions), duration_ms, created_at |
 | `styling_rule_sets` | id, version, yaml, created_at, is_active |
 | `outfit_recommendations` (opinion) | id, rule_set_id, snapshot_id, item_ids_json, score, trace_json |
 | `outfit_feedback` (recorded) | recommendation_id, verdict, created_at |
@@ -288,7 +304,7 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `POST /analysis/pending` | Queue isolation and analysis for items missing either |
 | `GET /collection/summary` | Collection-level distributions |
 | `GET /similarity?palette=&texture=&threshold=`, `GET /items/{id}/neighbours?k=`, `GET /similarity/compare?a=&b=` | Matrix, order, map and near-duplicates; nearest neighbours; a pair's palette flow, shared colours and texture features |
-| `GET /experiments`, `GET /experiments/{id}/result` | Experiment findings |
+| `GET /experiments`, `GET /experiments/{id}/findings?as_of=` | Registered experiments; every finding and the Obsession Profile on the collection as it is now (stored snapshot, reused while unchanged) |
 | `GET/PUT /styling/rules`, `GET /outfits` | Rules and recommendations |
 | `GET /methods` | Every method (normalise, segmentation, analyzers): version, parameters, limitations, runs, last run |
 | `GET/POST /storyboards`, `GET/PATCH/DELETE /storyboards/{id}`, `POST /storyboards/{id}/duplicate` | Storyboards and their scenes |
