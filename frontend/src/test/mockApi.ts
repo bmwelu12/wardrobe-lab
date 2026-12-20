@@ -5,6 +5,7 @@ import type {
   ColourValues,
   Item,
   MaskDetail,
+  Media,
   Outfit,
   Outfits,
   Similarity,
@@ -284,6 +285,11 @@ export function makeScene(id: number, template: string, over: Partial<Scene> = {
     bindings: {},
     duration_ms: template === "colour" ? 6000 : 4000,
     entrance: "rise",
+    transition: "cut",
+    media_id: null,
+    trim_in_ms: 0,
+    trim_out_ms: null,
+    mute: false,
     status: "ok",
     issues: [],
     tokens: {},
@@ -501,7 +507,38 @@ export function makeScene(id: number, template: string, over: Partial<Scene> = {
   return { ...base, ...over };
 }
 
+/** The server's timeline rule (services/studio.py), for fixtures. */
+export function makeTimeline(scenes: Scene[]): Storyboard["timeline"] {
+  const rows: Storyboard["timeline"]["scenes"] = [];
+  let end = 0;
+  let prev = 0;
+  scenes.forEach((s, i) => {
+    const frames = Math.round((s.duration_ms * 30) / 1000);
+    const t =
+      i > 0 && s.transition !== "cut"
+        ? Math.min(12, Math.floor(prev / 2), Math.floor(frames / 2))
+        : 0;
+    const start = end - t;
+    rows.push({ scene_id: s.id, start_frame: start, frames, transition_frames: t });
+    end = start + frames;
+    prev = frames;
+  });
+  const total_ms = Math.round((end * 1000) / 30);
+  return {
+    fps: 30,
+    total_frames: end,
+    total_ms,
+    range_s: [30, 60],
+    length_note:
+      rows.length && (total_ms < 30000 || total_ms > 60000)
+        ? `the board runs ${(total_ms / 1000).toFixed(1)} s; Reels and TikToks in this series run 30–60 s`
+        : null,
+    scenes: rows,
+  };
+}
+
 export function makeBoard(scenes: Scene[], over: Partial<Storyboard> = {}): Storyboard {
+  const placed = scenes.map((s, i) => ({ ...s, position: i }));
   return {
     id: 1,
     experiment_id: "e001",
@@ -509,11 +546,69 @@ export function makeBoard(scenes: Scene[], over: Partial<Storyboard> = {}): Stor
     format: "9:16",
     ground: "ivory",
     safe_zones: {},
+    version: 1,
+    voiceover: null,
+    timeline: makeTimeline(placed),
     created_at: "2026-12-20T08:00:00Z",
     updated_at: "2026-12-20T08:00:00Z",
-    scenes: scenes.map((s, i) => ({ ...s, position: i })),
+    scenes: placed,
     ...over,
   };
+}
+
+export function makeMedia(id: number, kind: "video" | "photo" | "audio" = "video"): Media {
+  return {
+    id,
+    kind,
+    original_filename:
+      kind === "video" ? "IMG_0042.MOV" : kind === "photo" ? "IMG_0001.JPG" : "voiceover.webm",
+    duration_ms: kind === "photo" ? null : 3000,
+    width: kind === "audio" ? null : 1080,
+    height: kind === "audio" ? null : 1920,
+    has_audio: kind !== "photo",
+    had_location: kind !== "audio",
+    created_at: "2026-12-20T08:00:00Z",
+    urls: {
+      poster: `/api/studio/media/${id}/poster`,
+      proxy: kind === "video" ? `/api/studio/media/${id}/proxy` : null,
+      photo: kind === "photo" ? `/api/studio/media/${id}/photo` : null,
+      audio: kind !== "photo" ? `/api/studio/media/${id}/audio` : null,
+    },
+    used_by: 0,
+  };
+}
+
+/** A footage scene: your clip (or photo), or a placeholder when `media` is null. */
+export function makeFootageScene(id: number, media: Media | null): Scene {
+  return makeScene(id, "footage", {
+    text: { caption: "" },
+    media_id: media?.id ?? null,
+    status: media ? "ok" : "missing",
+    issues: media
+      ? []
+      : [
+          {
+            level: "block",
+            message: "Your footage here: choose a clip or photo of yours for this scene (Media)",
+          },
+        ],
+    sources: media
+      ? [{ kind: "media", label: media.kind === "video" ? "Your clip" : "Your photo" }]
+      : [],
+    data: media
+      ? {
+          media: {
+            id: media.id,
+            kind: media.kind,
+            width: media.width,
+            height: media.height,
+            duration_ms: media.duration_ms,
+            has_audio: media.has_audio,
+            urls: media.urls,
+          },
+        }
+      : {},
+  });
 }
 
 /** A similarity response for three specimens; 1 and 2 are near-duplicates. */

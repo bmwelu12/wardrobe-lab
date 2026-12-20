@@ -114,7 +114,8 @@ export function sourcesText(m: Manifest): string {
     `Exported ${m.exported_at} · format ${m.format}`,
     "",
     "Every number in these files was read from a stored measurement, record or styling-rule",
-    "result at export time. Outfits are styling opinions, never measurements.",
+    "result at export time. Outfits are styling opinions, never measurements. Your clips,",
+    "photos and voiceover are your footage: they show, they measure nothing.",
     "",
   ];
   for (const s of m.scenes) {

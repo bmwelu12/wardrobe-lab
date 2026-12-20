@@ -33,6 +33,7 @@ from wardrobe_lab.storage.models import (
     OutfitRun,
     Scene,
     Storyboard,
+    StudioMedia,
 )
 
 Status = Literal["ok", "stale", "missing", "broken"]
@@ -40,6 +41,12 @@ COLOUR = "colour.kmeans_lab"
 STRUCTURE = "print.structure"
 TEXTURE = "texture.glcm_fft"
 MOTIFS_IN_SCENE = 400  # largest motifs passed to templates (the full list stays in the result)
+
+# Video timing. Frames are the unit: durations come in 0.1 s steps, three frames each.
+FPS = 30
+TRANSITION_FRAMES = 12  # 0.4 s, capped at half of the shorter neighbouring scene
+TRANSITIONS = ("cut", "dissolve", "wipe")
+LENGTH_RANGE_S = (30, 60)  # what a Reel or TikTok of this series should run
 
 
 @dataclass(frozen=True)
@@ -54,6 +61,7 @@ class Template:
     items: tuple[int, int] = (0, 0)  # for multi-specimen templates: (min, max) specimens
     needs_finding: bool = False  # collection insight: one experiment finding
     needs_outfit: bool = False  # outfit application: a recommendation or chosen pieces
+    needs_media: bool = False  # your footage: a clip or photo of yours, nothing measured
 
 
 TEMPLATES: dict[str, Template] = {
@@ -134,6 +142,14 @@ TEMPLATES: dict[str, Template] = {
                 "caption": "Score {score}: the share of the rules' preference weight it earns.",
             },
             needs_outfit=True,
+        ),
+        Template(
+            "footage",
+            "Your footage",
+            needs_item=False,
+            needs_colour=False,
+            default_text={"caption": ""},
+            needs_media=True,
         ),
         Template(
             "closing",
@@ -319,11 +335,16 @@ def add_scene(
     item_ids: list[int] | None = None,
     finding: str | None = None,
     recommendation: int | None = None,
+    media: StudioMedia | None = None,
 ) -> Scene:
     template = TEMPLATES.get(template_name)
     if template is None:
         raise StudioError(f"unknown template {template_name!r}")
-    if template.needs_outfit:
+    if media is not None and media.kind == "audio":
+        raise StudioError("a scene shows a clip or a photo; audio goes on the voiceover")
+    if template.needs_media:
+        bindings: dict[str, Any] = {}
+    elif template.needs_outfit:
         bindings = outfit_bindings(session, recommendation, item_ids)
     elif template.needs_finding:
         bindings = insight_bindings(session, board.experiment_id, finding)
@@ -341,15 +362,28 @@ def add_scene(
         text=dict(template.default_text),
         bindings=bindings,
         duration_ms=6000 if template.animated else 4000,
+        media_id=media.id if media is not None else None,
     )
     session.add(scene)
     board.scenes.append(scene)
+    board.version += 1
     session.commit()
     return scene
 
 
 def update_bindings(session: Session, scene: Scene) -> Scene:
     template = TEMPLATES[scene.template]
+    scene.storyboard.version += 1
+    if template.needs_media:
+        session.commit()
+        return scene
+    if scene.bindings.get("awaiting"):
+        # A default-board scene made before its data existed: bind it to the data now.
+        scene.bindings = _default_bindings(session, template)
+        if scene.bindings.get("awaiting"):
+            raise StudioError(str(_AWAITING[str(scene.bindings["awaiting"])]))
+        session.commit()
+        return scene
     if template.needs_outfit:
         b = scene.bindings
         if b.get("override"):
@@ -398,7 +432,13 @@ def resolve(session: Session, scene: Scene) -> Resolved:
     if template is None:
         out.flag("broken", f"unknown template {scene.template!r}")
         return out
+    _resolve_media(scene, template, out)
     b = scene.bindings
+    if b.get("awaiting"):
+        out.flag("missing", _AWAITING.get(str(b["awaiting"]), "waiting for data"))
+        return out
+    if template.needs_media:
+        return out
     if template.name == "title":
         _resolve_title(session, b, out)
     elif template.needs_outfit:
@@ -1067,3 +1107,212 @@ def _resolve_outfit(session: Session, b: dict[str, Any], out: Resolved) -> None:
         )
     if now != b.get("fingerprint"):
         out.flag("stale", "the rules or the collection have changed since this outfit was set")
+
+
+# --- your footage and video timing ---------------------------------------------------------
+
+
+def media_urls(media: StudioMedia) -> dict[str, str]:
+    base = f"/api/studio/media/{media.id}"
+    urls = {"poster": f"{base}/poster"}
+    if media.kind == "video":
+        urls["proxy"] = f"{base}/proxy"
+    if media.kind == "photo":
+        urls["photo"] = f"{base}/photo"
+    if media.has_audio:
+        urls["audio"] = f"{base}/audio"
+    return urls
+
+
+def clip_window(scene: Scene) -> tuple[int, int] | None:
+    """The part of a scene's clip it plays, in ms: (in, out). None without a clip."""
+    m = scene.media
+    if m is None or m.kind != "video" or not m.duration_ms:
+        return None
+    end = min(scene.trim_out_ms or m.duration_ms, m.duration_ms)
+    start = min(max(0, scene.trim_in_ms), max(0, end - 100))
+    return start, end
+
+
+def _resolve_media(scene: Scene, template: Template, out: Resolved) -> None:
+    m = scene.media
+    if m is None:
+        if template.needs_media:
+            out.flag(
+                "missing",
+                "Your footage here: choose a clip or photo of yours for this scene (Media)",
+            )
+        return
+    word = "clip" if m.kind == "video" else "photo"
+    out.data["media"] = {
+        "id": m.id,
+        "kind": m.kind,
+        "width": m.width,
+        "height": m.height,
+        "duration_ms": m.duration_ms,
+        "has_audio": m.has_audio,
+        "urls": media_urls(m),
+    }
+    # Your footage shows nothing measured; the label says whose it is, never the file name.
+    out.sources.append({"kind": "media", "label": f"Your {word}"})
+    window = clip_window(scene)
+    if window is not None:
+        played = window[1] - window[0]
+        if played < scene.duration_ms:
+            out.issues.append(
+                {
+                    "level": "warn",
+                    "message": f"the clip plays {played / 1000:.1f} s after trimming, the scene "
+                    f"lasts {scene.duration_ms / 1000:.1f} s: its last frame is held",
+                }
+            )
+
+
+def scene_frames(scene: Scene) -> int:
+    return round(scene.duration_ms * FPS / 1000)
+
+
+def timeline(board: Storyboard) -> dict[str, Any]:
+    """When each scene starts, in frames at 30 fps. A transition overlaps the end of the
+    scene before it, so it shortens the board: total = sum of scenes - sum of transitions."""
+    rows: list[dict[str, Any]] = []
+    end = 0
+    prev_frames = 0
+    for i, s in enumerate(sorted(board.scenes, key=lambda x: x.position)):
+        frames = scene_frames(s)
+        t = 0
+        if i > 0 and s.transition != "cut":
+            t = min(TRANSITION_FRAMES, prev_frames // 2, frames // 2)
+        start = end - t
+        rows.append(
+            {"scene_id": s.id, "start_frame": start, "frames": frames, "transition_frames": t}
+        )
+        end = start + frames
+        prev_frames = frames
+    lo, hi = LENGTH_RANGE_S
+    total_ms = round(end * 1000 / FPS)
+    note = None
+    if rows and not lo * 1000 <= total_ms <= hi * 1000:
+        note = (
+            f"the board runs {total_ms / 1000:.1f} s; Reels and TikToks in this series run "
+            f"{lo}–{hi} s"
+        )
+    return {
+        "fps": FPS,
+        "total_frames": end,
+        "total_ms": total_ms,
+        "range_s": [lo, hi],
+        "length_note": note,
+        "scenes": rows,
+    }
+
+
+# --- the default Experiment 001 storyboard --------------------------------------------------
+
+_AWAITING = {
+    "specimen": "No specimen is colour-measured yet (§ 4). Once one is, use "
+    "“Update to the current measurements”.",
+    "print": "No specimen has its print measured yet (§ 5). Once one does, use "
+    "“Update to the current measurements”.",
+    "outfit": "The styling rules recommend no outfits yet (§ 7). Once they do, use "
+    "“Update to the current measurements”.",
+}
+
+
+def _first_measured(session: Session, need_print: bool) -> Item | None:
+    for item in sorted(session.scalars(select(Item)).unique().all(), key=lambda i: i.id):
+        b = current_bindings(session, TEMPLATES["pattern"], item)
+        if b["colour_result"] is not None and (not need_print or b["print_result"] is not None):
+            return item
+    return None
+
+
+def _default_bindings(session: Session, template: Template) -> dict[str, Any]:
+    if template.needs_outfit:
+        try:
+            return outfit_bindings(session, None, None)
+        except StudioError:
+            return {"awaiting": "outfit"}
+    if template.needs_item:
+        need_print = template.needs_print
+        item = _first_measured(session, need_print)
+        if item is None:
+            return {"awaiting": "print" if need_print else "specimen"}
+        return current_bindings(session, template, item)
+    return current_bindings(session, template, None)
+
+
+# (template, transition into it, duration ms): R8.19's order.
+DEFAULT_E001 = [
+    ("footage", "cut", 3000),  # opening hook: your footage here
+    ("title", "dissolve", 4000),  # collection intro
+    ("footage", "cut", 4000),  # data collection: your footage here
+    ("specimen", "cut", 4000),  # computational analysis
+    ("colour", "cut", 6000),  # colour extraction
+    ("pattern", "cut", 6000),  # pattern findings
+    ("outfit", "cut", 5000),  # outfit application
+    ("closing", "dissolve", 3000),  # closing title card
+]
+
+
+def default_board(session: Session, experiment: str) -> Storyboard:
+    """The Experiment 001 storyboard, built from what is measured now. Scenes whose data
+    does not exist yet are kept as placeholders that block export until they resolve."""
+    exp = EXPERIMENTS.get(experiment)
+    if exp is None:
+        raise StudioError(f"unknown experiment {experiment!r}")
+    board = Storyboard(
+        experiment_id=exp.id, title=f"Experiment {exp.number} · {exp.title}", safe_zones={}
+    )
+    session.add(board)
+    session.flush()
+    for pos, (name, transition, ms) in enumerate(DEFAULT_E001):
+        template = TEMPLATES[name]
+        scene = Scene(
+            storyboard_id=board.id,
+            position=pos,
+            template=name,
+            text=dict(template.default_text),
+            bindings=_default_bindings(session, template),
+            duration_ms=ms,
+            transition=transition,
+        )
+        session.add(scene)
+    session.commit()
+    session.refresh(board)
+    return board
+
+
+def duplicate(session: Session, board: Storyboard) -> Storyboard:
+    """A copy to try another cut: same scenes, same pinned bindings, same media."""
+    copy = Storyboard(
+        experiment_id=board.experiment_id,
+        title=f"{board.title} (copy)"[:200],
+        format=board.format,
+        ground=board.ground,
+        safe_zones=dict(board.safe_zones),
+        voiceover_id=board.voiceover_id,
+        voiceover_offset_ms=board.voiceover_offset_ms,
+        voiceover_volume=board.voiceover_volume,
+    )
+    session.add(copy)
+    session.flush()
+    for s in sorted(board.scenes, key=lambda x: x.position):
+        dup = Scene(
+            storyboard_id=copy.id,
+            position=s.position,
+            template=s.template,
+            text=dict(s.text),
+            bindings=dict(s.bindings),
+            duration_ms=s.duration_ms,
+            entrance=s.entrance,
+            transition=s.transition,
+            media_id=s.media_id,
+            trim_in_ms=s.trim_in_ms,
+            trim_out_ms=s.trim_out_ms,
+            mute=s.mute,
+        )
+        session.add(dup)
+    session.commit()
+    session.refresh(copy)
+    return copy

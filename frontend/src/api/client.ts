@@ -27,6 +27,11 @@ export type Storyboard = Schemas["StoryboardOut"];
 export type StoryboardUpdate = Schemas["StoryboardUpdate"];
 export type Scene = Schemas["SceneOut"];
 export type SceneUpdate = Schemas["SceneUpdate"];
+export type Media = Schemas["MediaOut"];
+export type SceneMedia = Schemas["SceneMedia"];
+export type Timeline = Schemas["Timeline"];
+export type Render = Schemas["RenderOut"];
+export type RenderCreate = Schemas["RenderCreate"];
 export type Template = Schemas["TemplateOut"];
 export type Similarity = Schemas["SimilarityOut"];
 export type SimilarityItem = Schemas["SimilarityItem"];
@@ -93,13 +98,17 @@ async function errorFrom(res: Response): Promise<ApiError> {
   let message = `HTTP ${res.status}`;
   try {
     const body = (await res.json()) as {
-      detail?: string | ValidationIssue[] | { message: string; errors?: RuleErrorLike[] };
+      detail?:
+        | string
+        | ValidationIssue[]
+        | { message: string; errors?: RuleErrorLike[]; reasons?: string[] };
     };
     if (typeof body.detail === "string") message = body.detail;
     else if (body.detail && !Array.isArray(body.detail))
       message = [
         body.detail.message,
         ...(body.detail.errors ?? []).map((e) => `${e.line ? `line ${e.line}: ` : ""}${e.message}`),
+        ...(body.detail.reasons ?? []),
       ].join("; ");
     else if (Array.isArray(body.detail))
       message = body.detail
@@ -233,6 +242,7 @@ export const api = {
     itemIds: number[] | null = null,
     finding: string | null = null,
     recommendation: number | null = null,
+    mediaId: number | null = null,
   ) =>
     request<Storyboard>(
       `/studio/storyboards/${boardId}/scenes`,
@@ -244,9 +254,40 @@ export const api = {
             ? { template, recommendation }
             : itemIds
               ? { template, item_ids: itemIds }
-              : { template, item_id: itemId },
+              : mediaId !== null
+                ? { template, media_id: mediaId }
+                : { template, item_id: itemId },
       ),
     ),
+  defaultStoryboard: (experiment = "e001") =>
+    request<Storyboard>(`/studio/storyboards/default?experiment=${experiment}`, {
+      method: "POST",
+    }),
+  duplicateStoryboard: (id: number) =>
+    request<Storyboard>(`/studio/storyboards/${id}/duplicate`, { method: "POST" }),
+  listMedia: (signal?: AbortSignal) => request<Media[]>("/studio/media", { signal }),
+  uploadMedia: (file: Blob, name: string) => {
+    const form = new FormData();
+    form.append("file", file, name);
+    return request<Media>("/studio/media", { method: "POST", body: form });
+  },
+  deleteMedia: (id: number) => request<void>(`/studio/media/${id}`, { method: "DELETE" }),
+  createRender: (body: RenderCreate) => request<Render>("/studio/renders", json("POST", body)),
+  putFrames: (
+    id: number,
+    sceneId: number,
+    layer: "video" | "overlay",
+    start: number,
+    count: number,
+    png: Blob,
+  ) =>
+    request<{ received: number }>(
+      `/studio/renders/${id}/frames?scene_id=${sceneId}&layer=${layer}&start=${start}&count=${count}`,
+      { method: "PUT", headers: { "Content-Type": "image/png" }, body: png },
+    ),
+  encodeRender: (id: number) => request<Render>(`/studio/renders/${id}/encode`, { method: "POST" }),
+  getRender: (id: number, signal?: AbortSignal) =>
+    request<Render>(`/studio/renders/${id}`, { signal }),
   orderScenes: (boardId: number, sceneIds: number[]) =>
     request<Storyboard>(
       `/studio/storyboards/${boardId}/order`,

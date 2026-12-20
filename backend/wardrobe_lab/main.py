@@ -12,8 +12,10 @@ from wardrobe_lab.api import (
     items,
     masks,
     meta,
+    renders,
     similarity,
     studio,
+    studio_media,
     styling,
 )
 from wardrobe_lab.config import Settings, get_settings
@@ -44,6 +46,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analysis.router, prefix="/api")
     app.include_router(similarity.router, prefix="/api")
     app.include_router(studio.router, prefix="/api")
+    app.include_router(studio_media.router, prefix="/api")
+    app.include_router(renders.router, prefix="/api")
     app.include_router(experiments.router, prefix="/api")
     app.include_router(styling.router, prefix="/api")
     app.state.settings = settings

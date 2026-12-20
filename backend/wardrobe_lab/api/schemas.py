@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -360,6 +360,7 @@ class Vocabulary(BaseModel):
 
 Format = Literal["9:16", "4:5", "1:1"]
 Ground = Literal["ivory", "espresso"]
+Transition = Literal["cut", "dissolve", "wipe"]
 
 
 class TemplateOut(BaseModel):
@@ -372,6 +373,7 @@ class TemplateOut(BaseModel):
     max_items: int
     needs_finding: bool
     needs_outfit: bool
+    needs_media: bool
     animated: bool
     default_text: dict[str, str]
 
@@ -544,7 +546,25 @@ class SceneCompare(BaseModel):
     pairs: list[ComparePair]
 
 
+class MediaUrls(BaseModel):
+    poster: str
+    proxy: str | None = None
+    photo: str | None = None
+    audio: str | None = None
+
+
+class SceneMedia(BaseModel):
+    id: int
+    kind: Literal["video", "photo", "audio"]
+    width: int | None
+    height: int | None
+    duration_ms: int | None
+    has_audio: bool
+    urls: MediaUrls
+
+
 class SceneData(BaseModel):
+    media: SceneMedia | None = None
     experiment: SceneExperiment | None = None
     counts: SceneCounts | None = None
     item: SceneItem | None = None
@@ -565,6 +585,11 @@ class SceneOut(BaseModel):
     bindings: dict[str, object]
     duration_ms: int
     entrance: str
+    transition: Transition
+    media_id: int | None
+    trim_in_ms: int
+    trim_out_ms: int | None
+    mute: bool
     status: Literal["ok", "stale", "missing", "broken"]
     issues: list[SceneIssue]
     data: SceneData
@@ -581,6 +606,28 @@ class SafeZone(BaseModel):
     left: Annotated[int, Field(ge=0, le=500)]
 
 
+class TimelineScene(BaseModel):
+    scene_id: int
+    start_frame: int
+    frames: int
+    transition_frames: int
+
+
+class Timeline(BaseModel):
+    fps: int
+    total_frames: int
+    total_ms: int
+    range_s: list[int]
+    length_note: str | None
+    scenes: list[TimelineScene]
+
+
+class Voiceover(BaseModel):
+    media: SceneMedia
+    offset_ms: int
+    volume: float
+
+
 class StoryboardOut(BaseModel):
     id: int
     experiment_id: str
@@ -588,6 +635,9 @@ class StoryboardOut(BaseModel):
     format: Format
     ground: Ground
     safe_zones: dict[Format, SafeZone]
+    version: int
+    voiceover: Voiceover | None
+    timeline: Timeline
     created_at: datetime
     updated_at: datetime
     scenes: list[SceneOut]
@@ -605,6 +655,9 @@ class StoryboardUpdate(BaseModel):
     format: Format | None = None
     ground: Ground | None = None
     safe_zones: dict[Format, SafeZone] | None = None
+    voiceover_id: int | None = None  # send null to remove the voiceover
+    voiceover_offset_ms: Annotated[int | None, Field(ge=0, le=600_000)] = None
+    voiceover_volume: Annotated[float | None, Field(ge=0, le=2)] = None
 
 
 class SceneCreate(BaseModel):
@@ -614,13 +667,34 @@ class SceneCreate(BaseModel):
     item_ids: Annotated[list[int] | None, Field(max_length=4)] = None
     finding: str | None = None
     recommendation: int | None = None
+    media_id: int | None = None
 
 
 class SceneUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: dict[str, Annotated[str, Field(max_length=600)]] | None = None
     entrance: Literal["none", "fade", "rise", "draw", "type"] | None = None
-    duration_ms: Annotated[int | None, Field(ge=500, le=15000)] = None
+    # 0.5–15 s in 0.1 s steps (three frames at 30 fps).
+    duration_ms: Annotated[int | None, Field(ge=500, le=15000, multiple_of=100)] = None
+    transition: Transition | None = None
+    media_id: int | None = None  # send null to remove the clip or photo
+    trim_in_ms: Annotated[int | None, Field(ge=0)] = None
+    trim_out_ms: Annotated[int | None, Field(ge=100)] = None  # send null for the clip's end
+    mute: bool | None = None
+
+
+class MediaOut(BaseModel):
+    id: int
+    kind: Literal["video", "photo", "audio"]
+    original_filename: str
+    duration_ms: int | None
+    width: int | None
+    height: int | None
+    has_audio: bool
+    had_location: bool
+    created_at: datetime
+    urls: MediaUrls
+    used_by: int
 
 
 class SceneOrder(BaseModel):
@@ -1239,3 +1313,57 @@ class SceneOutfitPiece(OutfitPiece):
     crop: CompareCrop
     width: int
     height: int
+
+
+# ---- Studio video renders (M10) ----
+
+
+class RenderCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    storyboard_id: int
+    # The board version the browser rendered from; a newer one means it changed meanwhile.
+    storyboard_version: int
+    scope: Literal["board", "scene"] = "board"
+    scene_id: int | None = None
+    labels: dict[int, Annotated[str, Field(max_length=81)]] = {}
+    overlay_frames: bool = False
+    per_scene: bool = False
+    manifest: dict[str, Any]
+    sources_text: Annotated[str, Field(max_length=2_000_000)]
+    captions: Annotated[str, Field(max_length=200_000)]
+
+
+class RenderScene(BaseModel):
+    scene_id: int
+    position: int
+    label: str
+    template: str
+    frames: int
+    start_frame: int
+    transition: Transition
+    transition_frames: int
+    over_clip: bool
+
+
+class RenderOut(BaseModel):
+    id: int
+    storyboard_id: int
+    storyboard_version: int
+    scope: Literal["board", "scene"]
+    format: Format
+    status: Literal["receiving", "encoding", "done", "failed"]
+    progress: float
+    error: str | None
+    fps: int
+    width: int
+    height: int
+    total_frames: int
+    overlay_frames: bool
+    scenes: list[RenderScene]
+    files: list[str]
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class FramesIn(BaseModel):
+    received: int

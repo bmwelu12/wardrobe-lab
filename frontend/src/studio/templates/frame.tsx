@@ -6,9 +6,10 @@ const MASTHEAD = 20;
 const FOOT = 17;
 
 /** Statement kinds a scene's values rest on, in the order they are shown. */
-export type SceneKind = "measured" | "recorded" | "opinion" | "choice";
+export type SceneKind = "measured" | "recorded" | "opinion" | "choice" | "footage";
 
 export function sceneKinds(scene: Scene): SceneKind[] {
+  if (scene.template === "footage") return ["footage"];
   const insight = scene.data.insight;
   if (insight) return insight.finding.kinds;
   const outfit = scene.data.outfit;
@@ -21,6 +22,7 @@ export function sceneKinds(scene: Scene): SceneKind[] {
 
 export function provenanceKind(scene: Scene): string {
   const k = sceneKinds(scene);
+  if (k.includes("footage")) return "Your footage";
   if (k.includes("choice")) return "Your choice · rules: styling opinion";
   if (k.includes("opinion")) return "Styling opinion";
   if (k.includes("measured") && k.includes("recorded")) return "Measured × recorded";

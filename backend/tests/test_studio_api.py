@@ -35,6 +35,7 @@ def test_templates(client: TestClient) -> None:
         "compare",
         "insight",
         "outfit",
+        "footage",
         "closing",
     ]
 
