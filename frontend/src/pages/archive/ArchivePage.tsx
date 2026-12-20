@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, type Item, type UploadResult } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
 import { SectionHeading, SpecimenPlate, StatementMarker } from "../../design";
+import { PaletteStrip } from "../../figures/PaletteStrip";
 import { catalogueLabel, displayName, plateRecords } from "../labels";
 import { Filters } from "./Filters";
 import { ItemIndex } from "./ItemIndex";
@@ -24,9 +25,12 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
 
   const total = all.state === "ready" ? all.data.length : undefined;
   const anyPending =
-    items.state === "ready" && items.data.some((i) => i.isolation.state === "pending");
+    items.state === "ready" &&
+    items.data.some(
+      (i) => i.isolation.state === "pending" || i.analysis.colour.state === "pending",
+    );
 
-  // New uploads are isolated in the background; refresh until they are done.
+  // New uploads are isolated and measured in the background; refresh until they are done.
   useEffect(() => {
     if (!anyPending) return;
     const t = setInterval(reloadItems, 2000);
@@ -131,6 +135,14 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
                     imageAlt={displayName(item)}
                     records={plateRecords(item)}
                   >
+                    {item.analysis.colour.state === "ok" && item.analysis.colour.palette && (
+                      <PaletteStrip
+                        compact
+                        height={10}
+                        title={`Measured palette: ${item.analysis.colour.palette.map((p) => p.hex).join(", ")}`}
+                        clusters={item.analysis.colour.palette}
+                      />
+                    )}
                     <IsolationNote item={item} />
                   </SpecimenPlate>
                 </Link>

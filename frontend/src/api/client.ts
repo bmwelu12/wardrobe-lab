@@ -13,6 +13,11 @@ export type Mask = Schemas["MaskOut"];
 export type MaskDetail = Schemas["MaskDetail"];
 export type MaskCorrection = Schemas["MaskCorrection"];
 export type MaskQuality = Schemas["MaskQuality"];
+export type ColourResult = Schemas["ColourResult"];
+export type ColourValues = Schemas["ColourValues"];
+export type ColourCluster = Schemas["ColourCluster"];
+export type ColourSummary = Schemas["ColourSummary"];
+export type Method = Schemas["MethodOut"];
 
 export interface ItemFilters {
   type?: ItemType;
@@ -87,6 +92,15 @@ export const api = {
       body: JSON.stringify(update),
     }),
   deleteItem: (id: number) => request<void>(`/items/${id}`, { method: "DELETE" }),
+  getColour: (id: number, signal?: AbortSignal) =>
+    request<ColourResult>(`/items/${id}/colour`, { signal }),
+  runColour: (id: number, k: number | null) =>
+    request<ColourResult>(`/items/${id}/colour`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ k }),
+    }),
+  methods: (signal?: AbortSignal) => request<Method[]>("/methods", { signal }),
   listMasks: (id: number, signal?: AbortSignal) =>
     request<MaskDetail[]>(`/items/${id}/masks`, { signal }),
   rerunIsolation: (id: number) =>

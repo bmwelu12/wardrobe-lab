@@ -4,7 +4,7 @@
 
 The Wardrobe Lab is a fashion technology platform that applies computer vision, data analysis and plain, readable styling rules to a real wardrobe. It also runs an original TikTok series: each episode is one **experiment** on the author's own clothes, with methods anyone can repeat.
 
-> **Status:** M3 built: upload, catalogue and record photographs; each one is isolated from its backdrop automatically, with a correction tool and version history on the specimen page. Colour analysis is next (M4). Plan and progress: [`ROADMAP.md`](ROADMAP.md).
+> **Status:** M4 built. Photographs are uploaded, catalogued, isolated from their backdrop and colour-measured automatically (dominant colours, HEX codes, shares). Each specimen page shows the palette, an a*–b* plot and the method, and every method is listed on the Methods page. Content Studio stills are next (M5). Plan and progress: [`ROADMAP.md`](ROADMAP.md).
 
 ## Experiment 001: Can you quantify an obsession?
 

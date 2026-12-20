@@ -18,7 +18,7 @@ from wardrobe_lab.api.schemas import (
     MaskQuality,
     PendingResult,
 )
-from wardrobe_lab.services import isolation
+from wardrobe_lab.services import isolation, pipeline
 from wardrobe_lab.storage.files import FileStore, MaskFileKind
 from wardrobe_lab.storage.models import Item, ItemMask
 
@@ -55,6 +55,16 @@ def mask_detail(m: ItemMask, store: FileStore) -> MaskDetail:
     return MaskDetail(**mask_out(m).model_dump(), corrections=m.corrections, outline=polys)
 
 
+def analyse_after(background: BackgroundTasks, request: Request, item_id: int) -> None:
+    """A new current mask means new measurements: run them after responding."""
+    background.add_task(
+        pipeline.process_pending,
+        request.app.state.session_factory,
+        request.app.state.store,
+        [item_id],
+    )
+
+
 def get_mask_or_404(item: Item, version: int) -> ItemMask:
     m = next((m for m in item.masks if m.version == version), None)
     if m is None:
@@ -69,14 +79,27 @@ def list_masks(session: SessionDep, store: StoreDep, item_id: int) -> list[MaskD
 
 
 @router.post("/items/{item_id}/masks/auto", response_model=MaskDetail)
-def rerun_auto(session: SessionDep, store: StoreDep, item_id: int) -> MaskDetail:
+def rerun_auto(
+    session: SessionDep,
+    store: StoreDep,
+    request: Request,
+    background: BackgroundTasks,
+    item_id: int,
+) -> MaskDetail:
     item = get_item_or_404(session, item_id)
-    return mask_detail(isolation.run_auto(session, store, item), store)
+    m = isolation.run_auto(session, store, item)
+    analyse_after(background, request, item_id)
+    return mask_detail(m, store)
 
 
 @router.post("/items/{item_id}/masks", response_model=MaskDetail)
 def correct_mask(
-    session: SessionDep, store: StoreDep, item_id: int, body: MaskCorrection
+    session: SessionDep,
+    store: StoreDep,
+    request: Request,
+    background: BackgroundTasks,
+    item_id: int,
+    body: MaskCorrection,
 ) -> MaskDetail:
     item = get_item_or_404(session, item_id)
     if body.rect is None and not body.strokes:
@@ -91,18 +114,25 @@ def correct_mask(
         )
     except isolation.IsolationError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    analyse_after(background, request, item_id)
     return mask_detail(m, store)
 
 
 @router.put("/items/{item_id}/masks/current", response_model=MaskDetail)
 def choose_mask(
-    session: SessionDep, store: StoreDep, item_id: int, body: CurrentMask
+    session: SessionDep,
+    store: StoreDep,
+    request: Request,
+    background: BackgroundTasks,
+    item_id: int,
+    body: CurrentMask,
 ) -> MaskDetail:
     item = get_item_or_404(session, item_id)
     try:
         m = isolation.set_current(session, item, body.version)
     except isolation.IsolationError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    analyse_after(background, request, item_id)
     return mask_detail(m, store)
 
 
@@ -135,7 +165,7 @@ def isolate_pending(
     ids = list(session.scalars(select(Item.id).where(~Item.masks.any())))
     if ids:
         background.add_task(
-            isolation.isolate_missing,
+            pipeline.process_pending,
             request.app.state.session_factory,
             request.app.state.store,
             ids,

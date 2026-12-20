@@ -105,7 +105,8 @@ class Analyzer(Protocol):
 - `Measured` is a typed result (pydantic) with `values`, `units`, `status` (`ok` / `failed`), `failure_reason`, and the provenance: `analyzer`, `version`, `params`, `input_hash` (SHA-256 of the working image + mask), `duration_ms`, `created_at`.
 - Analyzers are pure: no file or database access. The pipeline service loads inputs and stores outputs.
 - Analyzers register themselves in a registry; the pipeline resolves order from `requires`.
-- A stored result is reused only if `(analyzer, version, params_hash, input_hash)` matches. Otherwise it is recomputed.
+- A stored result is reused only if analyzer, version, params hash and mask version all match (a mask version's file never changes). Otherwise it is recomputed. The SHA-256 of working image + mask file is stored as provenance.
+- The pipeline runs in the background after upload and after every mask change; `POST /api/analysis/pending` catches up.
 
 ### Normalisation
 
@@ -136,12 +137,21 @@ Why GrabCut and not a neural model: it needs no model download, runs offline, is
 
 ### Colour (`colour.kmeans_lab`, v1)
 
-- Pixels inside the eroded mask (3 px erosion to drop edge halos), converted to CIELAB (D65).
-- Fixed random subsample of up to 20,000 pixels for fitting (seeded); all pixels assigned for shares.
-- `KMeans(n_clusters=k, n_init=10, random_state=42)`; `k` from silhouette score over k = 2…8 on a 5,000-pixel seeded sample, or owner override.
-- Merge clusters with ΔE₀₀ < 3. Order clusters by share.
-- Output per cluster: Lab centroid, sRGB, HEX, share, nearest name from `colour_names.py` (ΔE₀₀), plus ground colour (largest share), print colours (the rest) and a CIELAB histogram (8×8×8 bins) used for similarity.
-- ΔE₀₀ (CIEDE2000) implemented in NumPy and tested against the published Sharma et al. (2005) test pairs.
+- Pixels inside the mask eroded by 3 px, to drop edge halos, converted to CIELAB (D65) with an exact NumPy implementation of IEC 61966-2-1 sRGB. Fewer than 500 pixels: failure, with the count.
+- K-means is fitted on a seeded random subsample of up to 20,000 pixels: `KMeans(n_clusters=k, n_init=10, random_state=42)`.
+- **k** is scored by mean silhouette over k = 2…8 on a seeded 5,000-pixel sample. The largest k within 5 % of the best score is chosen. Plain silhouette picked 2 colours (0.902 vs 0.877) for a leopard print and folded its 4 % brown centres into the ground. The owner can set k (1–12); the choice is stored as an override and kept through mask changes until reset.
+- All item pixels are assigned to their nearest centre; centres are recomputed as the mean of their pixels.
+- **Merging**, closest pair first, each merge recorded:
+  - centres closer than ΔE₀₀ 3; or
+  - *no gap* between two clusters. Their pixels are projected onto the line joining the centres; if the density midway is ≥ 0.75 of the lower density at the centres, it is one colour that K-means cut in two. Near black, sensor noise gives two "blacks" ΔE₀₀ 6 apart, so a fixed threshold can't catch this.
+- Clusters are ordered by share. The largest is the *ground*, the rest *print*.
+- Per cluster: Lab, sRGB, HEX (out-of-gamut flag), share, pixel count, median ΔE₀₀ spread, and the nearest CSS Color 4 named colour (`colour_names.py`, 139 names, duplicate spellings removed) with its ΔE₀₀.
+- Also stored:
+  - silhouette scores for every k;
+  - an 8×8×8 CIELAB histogram (sparse, for similarity);
+  - 600 seeded sample pixels with position, cluster and Lab (for the a*–b* figure and the Studio animation);
+  - a ≤ 160 px label map PNG (artefact; 255 = outside the item).
+- ΔE₀₀ (CIEDE2000) is implemented in NumPy and matches all 34 Sharma, Wu & Dalal (2005) test pairs to 10⁻⁴.
 
 ### Print structure (`print.structure`, v1)
 
@@ -222,7 +232,7 @@ rules:
 | `scenes` | id, storyboard_id, position, template, duration_ms, entrance, transition, text_json (owner's words), bindings_json (pinned references), media_id, trim_in_ms, trim_out_ms |
 | `studio_media` | id, sha256, kind (`video`/`photo`/`audio`), original_filename, duration_ms, width, height, had_location, created_at |
 | `studio_exports` | id, storyboard_id, storyboard_version, kind (`png`/`svg`/`overlay`/`mp4`/`bundle`), format, settings_json, manifest_json, path, created_at |
-| `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params_json, params_hash, input_hash, status, failure_reason, values_json, duration_ms, created_at |
+| `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
 | `collection_snapshots` | id, created_at, item_ids_json, scaler_json, similarity_path |
 | `experiment_results` | id, experiment_id, snapshot_id, params_json, findings_json, created_at |
 | `styling_rule_sets` | id, version, yaml, created_at, is_active |
@@ -245,12 +255,14 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `PUT /items/{id}/masks/current` | Make an earlier version current |
 | `GET /items/{id}/masks/{version}/files/{mask\|cutout\|cutout_thumb}` | Mask PNG, transparent cutout, cutout thumbnail (immutable) |
 | `POST /isolation/pending` | Queue automatic isolation for items without a mask |
-| `POST /items/{id}/analyse` | Run or refresh the pipeline |
+| `GET /items/{id}/colour`, `POST /items/{id}/colour` | Current colour result; re-measure with the owner's k or automatic k |
+| `GET /items/{id}/results/{rid}/files/{name}` | Result artefacts (e.g. the colour label map) |
+| `POST /analysis/pending` | Queue isolation and analysis for items missing either |
 | `GET /collection/summary` | Collection-level distributions |
 | `GET /similarity`, `GET /items/{id}/neighbours` | Matrix and nearest neighbours |
 | `GET /experiments`, `GET /experiments/{id}/result` | Experiment findings |
 | `GET/PUT /styling/rules`, `GET /outfits` | Rules and recommendations |
-| `GET /methods` | Every analyzer, version, parameters, last run |
+| `GET /methods` | Every method (normalise, segmentation, analyzers): version, parameters, limitations, runs, last run |
 | `GET/POST /storyboards`, `GET/PATCH/DELETE /storyboards/{id}`, `POST /storyboards/{id}/duplicate` | Storyboards and their scenes |
 | `POST /storyboards/default?experiment=e001` | Build the default Experiment 001 storyboard from current data |
 | `POST /studio/resolve` | Resolve bindings and tokens → values + provenance, or *missing* / *stale* |

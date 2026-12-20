@@ -4,12 +4,12 @@ import { useAsync } from "../../api/useAsync";
 import { Rule } from "../../design";
 import { catalogueLabel, displayName } from "../labels";
 import { DeleteSpecimen } from "./DeleteSpecimen";
+import { ColourSection } from "./colour/ColourSection";
 import { IsolationSection } from "./isolation/IsolationSection";
 import { Provenance } from "./Provenance";
 import { RecordForm } from "./RecordForm";
 
 const UPCOMING: Array<[string, string, string]> = [
-  ["§ 3", "Colour", "M4: dominant colours, HEX codes and distribution"],
   ["§ 4", "Print structure", "M6: density, contrast and complexity"],
 ];
 
@@ -20,7 +20,8 @@ export function SpecimenPage() {
   const [vocab] = useAsync((s) => api.vocabulary(s), "vocabulary");
 
   if (!Number.isInteger(id) || id <= 0) return <NotFound />;
-  if (item.state === "loading") return <p className="label py-12 text-taupe">Loading…</p>;
+  if (item.state === "loading" || item.state === "idle")
+    return <p className="label py-12 text-taupe">Loading…</p>;
   if (item.state === "error")
     return item.error.startsWith("no specimen") ? (
       <NotFound />
@@ -75,6 +76,7 @@ export function SpecimenPage() {
       </div>
 
       <IsolationSection item={data} onChanged={reload} />
+      <ColourSection item={data} onChanged={reload} />
 
       <section aria-label="Analysis" className="flex flex-col">
         {UPCOMING.map(([n, title, note]) => (

@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/analysis/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyse Pending
+         * @description Queue isolation and analysis for every item that is missing either.
+         */
+        post: operations["analyse_pending_api_analysis_pending_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -76,6 +96,28 @@ export interface paths {
         head?: never;
         /** Update Record */
         patch: operations["update_record_api_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/items/{item_id}/colour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Colour */
+        get: operations["get_colour_api_items__item_id__colour_get"];
+        put?: never;
+        /**
+         * Run Colour
+         * @description Measure colour now, with the owner's k or automatic k. Reuses a stored result
+         *     when nothing changed.
+         */
+        post: operations["run_colour_api_items__item_id__colour_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/items/{item_id}/files/{kind}": {
@@ -164,6 +206,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/results/{result_id}/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Result File */
+        get: operations["result_file_api_items__item_id__results__result_id__files__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Methods */
+        get: operations["list_methods_api_methods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/statement-kinds": {
         parameters: {
             query?: never;
@@ -210,6 +286,158 @@ export interface components {
              */
             files: string[];
         };
+        /** ColourCluster */
+        ColourCluster: {
+            /** Hex */
+            hex: string;
+            /** Lab */
+            lab: number[];
+            /** Name */
+            name: string;
+            /** Name Delta E00 */
+            name_delta_e00: number;
+            /** Name Hex */
+            name_hex: string;
+            /** Out Of Gamut */
+            out_of_gamut: boolean;
+            /** Pixel Count */
+            pixel_count: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "ground" | "print";
+            /** Share */
+            share: number;
+            /** Spread Delta E00 */
+            spread_delta_e00: number;
+            /** Srgb */
+            srgb: number[];
+        };
+        /** ColourFiles */
+        ColourFiles: {
+            /** Labels */
+            labels: string;
+        };
+        /** ColourHistogram */
+        ColourHistogram: {
+            /** Bins */
+            bins: number;
+            /** Nonzero */
+            nonzero: [
+                number,
+                number
+            ][];
+            /** Ranges */
+            ranges: {
+                [key: string]: number[];
+            };
+        };
+        /** ColourMerge */
+        ColourMerge: {
+            /** Colours */
+            colours: string[];
+            /** Delta E00 */
+            delta_e00: number;
+            /** Gap Ratio */
+            gap_ratio?: number | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "close" | "no_gap";
+        };
+        /** ColourResult */
+        ColourResult: {
+            /** Failure Reason */
+            failure_reason: string | null;
+            files: components["schemas"]["ColourFiles"] | null;
+            /** Id */
+            id: number;
+            /** Is Current */
+            is_current: boolean;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            provenance: components["schemas"]["ResultProvenance"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed";
+            values: components["schemas"]["ColourValues"] | null;
+        };
+        /**
+         * ColourRun
+         * @description Re-run colour analysis. `k` set: use that many clusters (the owner's choice);
+         *     `k` null: choose k automatically again.
+         */
+        ColourRun: {
+            /** K */
+            k?: number | null;
+        };
+        /** ColourSamples */
+        ColourSamples: {
+            /** Columns */
+            columns: string[];
+            /** Rows */
+            rows: number[][];
+        };
+        /**
+         * ColourSummary
+         * @description Where an item's colour analysis stands. `waiting`: no usable mask yet;
+         *     `pending`: queued or running for the current mask.
+         */
+        ColourSummary: {
+            /** Failure Reason */
+            failure_reason?: string | null;
+            /** K */
+            k?: number | null;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** Palette */
+            palette?: components["schemas"]["PaletteEntry"][] | null;
+            /** Result Id */
+            result_id?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "pending" | "ok" | "failed";
+        };
+        /** ColourValues */
+        ColourValues: {
+            /** Clusters */
+            clusters: components["schemas"]["ColourCluster"][];
+            /** Ground Index */
+            ground_index: number;
+            histogram: components["schemas"]["ColourHistogram"];
+            /** K */
+            k: number;
+            /** K Fitted */
+            k_fitted: number;
+            /**
+             * K Method
+             * @enum {string}
+             */
+            k_method: "silhouette" | "owner" | "uniform";
+            /** Merges */
+            merges: components["schemas"]["ColourMerge"][];
+            /** N Pixels */
+            n_pixels: number;
+            samples: components["schemas"]["ColourSamples"];
+            /** Silhouette */
+            silhouette: {
+                [key: string]: number;
+            };
+        };
         /** CurrentMask */
         CurrentMask: {
             /** Version */
@@ -253,6 +481,10 @@ export interface components {
              */
             state: "pending" | "ok" | "failed";
         };
+        /** ItemAnalysis */
+        ItemAnalysis: {
+            colour: components["schemas"]["ColourSummary"];
+        };
         /** ItemFiles */
         ItemFiles: {
             /** Thumb */
@@ -262,6 +494,7 @@ export interface components {
         };
         /** ItemOut */
         ItemOut: {
+            analysis: components["schemas"]["ItemAnalysis"];
             /** Catalogue Number */
             catalogue_number: number;
             /**
@@ -474,6 +707,39 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** MethodOut */
+        MethodOut: {
+            /** Last Run */
+            last_run: string | null;
+            /** Limitations */
+            limitations: string[];
+            /** Name */
+            name: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Runs */
+            runs: number;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "preparation" | "isolation" | "measurement";
+            /** Summary */
+            summary: string;
+            /** Version */
+            version: string;
+        };
+        /** PaletteEntry */
+        PaletteEntry: {
+            /** Hex */
+            hex: string;
+            /** Name */
+            name: string;
+            /** Share */
+            share: number;
+        };
         /** PendingResult */
         PendingResult: {
             /** Queued */
@@ -555,6 +821,34 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ResultProvenance */
+        ResultProvenance: {
+            /** Analyzer */
+            analyzer: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Input Hash */
+            input_hash: string;
+            /** Mask Version */
+            mask_version: number;
+            /** Overrides */
+            overrides: {
+                [key: string]: unknown;
+            } | null;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Params Hash */
+            params_hash: string;
+            /** Version */
+            version: string;
+        };
         /**
          * StatementKind
          * @enum {string}
@@ -623,6 +917,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    analyse_pending_api_analysis_pending_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingResult"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -812,6 +1126,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_colour_api_items__item_id__colour_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColourResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_colour_api_items__item_id__colour_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ColourRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColourResult"];
                 };
             };
             /** @description Validation Error */
@@ -1019,6 +1399,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    result_file_api_items__item_id__results__result_id__files__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+                result_id: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_methods_api_methods_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodOut"][];
                 };
             };
         };

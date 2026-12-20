@@ -88,6 +88,16 @@ class FileStore:
         for kind, data in files.items():
             self._write_atomic(self.mask_path(item_id, version, kind), data)
 
+    def artefact_path(self, item_id: int, result_id: int, name: str) -> Path:
+        if not name.isidentifier():
+            raise ValueError(f"bad artefact name {name!r}")
+        return self.item_dir(item_id) / "results" / f"{int(result_id)}_{name}.png"
+
+    def write_artefact(self, item_id: int, result_id: int, name: str, data: bytes) -> None:
+        path = self.artefact_path(item_id, result_id, name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._write_atomic(path, data)
+
     def working_path(self, item_id: int) -> Path:
         return self.item_dir(item_id) / "working.png"
 

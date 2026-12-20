@@ -2,6 +2,22 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.4.0 — M4: colour analysis
+
+- Colour science: exact sRGB ↔ CIELAB (D65) and CIEDE2000, tested against all 34 Sharma et al. pairs; fixed colour-name table (CSS Color 4, 139 names).
+- `colour.kmeans_lab` **v1.0.0** (ARCHITECTURE.md):
+  - K-means in CIELAB on the eroded mask; k by silhouette, taking the largest k within 5 % of the best, or set by you.
+  - Clusters merged when closer than ΔE₀₀ 3 or when there is no gap between them.
+  - Reports HEX, sRGB, Lab, share and nearest name per colour; silhouette scores, merges, histogram, sample pixels and a label map are stored too.
+- Analyzer registry and pipeline service. Migration `0003`: `analysis_results`. Results are reused when nothing changed. Analysis runs after upload and after every mask change, and your chosen k is kept through mask changes.
+- API: `GET/POST /api/items/{id}/colour`, result files, `GET /api/methods`, `POST /api/analysis/pending`. Items carry a colour summary.
+- Specimen page § 3 Colour:
+  - Fig. 1 palette strip and Fig. 2 a*–b* plot, both with a data table.
+  - How k was chosen, the merges, and a control to set k.
+  - A warning when the colours were measured on a mask that has isolation warnings.
+- Archive plates show the measured palette. A Methods page lists every method.
+- The masthead now states real counts (specimens, colour-measured). It previously said "No specimens analysed" whatever the archive held.
+
 ## 0.3.0 — M3: background isolation
 
 - `segmentation.grabcut` **v1.0.0** (see ARCHITECTURE.md): CIELAB backdrop model, automatic frame, GrabCut at 640 px with full-size edge refinement, cleanup, quality flags with warnings, explicit failure states. Fixed seed.

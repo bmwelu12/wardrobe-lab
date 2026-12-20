@@ -1,2 +1,0 @@
-[console_scripts]
-wardrobe-lab = wardrobe_lab.main:run

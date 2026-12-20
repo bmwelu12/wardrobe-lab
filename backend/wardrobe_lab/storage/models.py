@@ -21,7 +21,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship
 
 from wardrobe_lab.vocab import ItemType, PrintFamily
 
@@ -68,9 +68,19 @@ class Item(Base):
         lazy="selectin",
     )
 
+    results: Mapped[list[AnalysisResult]] = relationship(
+        back_populates="item",
+        cascade="all, delete-orphan",
+        order_by="AnalysisResult.id",
+        lazy="selectin",
+    )
+
     @property
     def current_mask(self) -> ItemMask | None:
         return next((m for m in self.masks if m.is_current), None)
+
+    def current_result(self, analyzer: str) -> AnalysisResult | None:
+        return next((r for r in self.results if r.analyzer == analyzer and r.is_current), None)
 
     @property
     def catalogue_number(self) -> int:
@@ -146,3 +156,37 @@ class ItemMask(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     item: Mapped[Item] = relationship(back_populates="masks")
+
+
+class AnalysisResult(Base):
+    """One run of one analyzer on one mask version of an item (statement kind: measured).
+
+    `values` holds the full output and is loaded only when asked for; `summary` is a
+    small extract for lists (e.g. palette hexes and shares). A result is reused only when
+    analyzer, version, params and mask version all match.
+    """
+
+    __tablename__ = "analysis_results"
+    __table_args__ = (CheckConstraint("status IN ('ok', 'failed')", name="result_status"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    mask_id: Mapped[int] = mapped_column(ForeignKey("masks.id", ondelete="CASCADE"), index=True)
+    analyzer: Mapped[str] = mapped_column(String(64))
+    version: Mapped[str] = mapped_column(String(16))
+    params: Mapped[dict[str, object]] = mapped_column(JSON)
+    params_hash: Mapped[str] = mapped_column(String(64))
+    # Parameters the owner set (e.g. k), carried to re-analysis after a mask change.
+    overrides: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    input_hash: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(8))
+    failure_reason: Mapped[str | None] = mapped_column(String(300))
+    values: Mapped[dict[str, object] | None] = deferred(mapped_column(JSON))
+    summary: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    artefacts: Mapped[list[str]] = mapped_column(JSON, default=list)
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    item: Mapped[Item] = relationship(back_populates="results")
+    mask: Mapped[ItemMask] = relationship()

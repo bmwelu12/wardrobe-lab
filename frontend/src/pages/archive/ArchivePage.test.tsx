@@ -1,7 +1,15 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isolated, makeItem, makeMask, mockApi, vocabulary } from "../../test/mockApi";
+import {
+  coloured,
+  isolated,
+  makeColour,
+  makeItem,
+  makeMask,
+  mockApi,
+  vocabulary,
+} from "../../test/mockApi";
 import { ArchivePage } from "./ArchivePage";
 
 const coat = makeItem(1, {
@@ -64,6 +72,19 @@ describe("ArchivePage", () => {
     const bootsLink = screen.getByRole("link", { name: "No. 002, Untitled specimen" });
     expect(within(bootsLink).getByRole("img")).toHaveAttribute("src", "/api/items/2/files/thumb");
     expect(within(bootsLink).getByText("Isolation failed")).toBeInTheDocument();
+  });
+
+  it("shows the measured palette under each analysed plate", async () => {
+    const item = coloured(isolated(coat, makeMask(1, 1)), makeColour(1, 5));
+    mockApi({ "GET /api/items": [item, boots], "GET /api/vocabulary": vocabulary });
+    renderArchive();
+    const link = await screen.findByRole("link", { name: "No. 001, Long coat" });
+    const strip = within(link).getByRole("img", {
+      name: /Measured palette: #C49A6C, #1C1410, #78502F/,
+    });
+    expect(within(strip).getAllByTestId("palette-segment")).toHaveLength(3);
+    const other = screen.getByRole("link", { name: "No. 002, Untitled specimen" });
+    expect(within(other).queryByRole("img", { name: /Measured palette/ })).toBeNull();
   });
 
   it("explains an empty archive", async () => {

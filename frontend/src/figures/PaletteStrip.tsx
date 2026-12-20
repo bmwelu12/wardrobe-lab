@@ -90,7 +90,20 @@ export function PaletteStrip({
             )}
           </g>
         ))}
-        <line x1={0} x2={width} y1={height + 0.5} y2={height + 0.5} stroke={palette.black} />
+        {compact ? (
+          // A hairline frame, so a swatch the colour of the page (ivory, white) stays visible.
+          <rect
+            x={0.25}
+            y={0.25}
+            width={width - 0.5}
+            height={height - 0.5}
+            fill="none"
+            stroke={palette.taupe}
+            strokeWidth={0.5}
+          />
+        ) : (
+          <line x1={0} x2={width} y1={height + 0.5} y2={height + 0.5} stroke={palette.black} />
+        )}
       </svg>
     </div>
   );

@@ -113,6 +113,28 @@ class Isolation(BaseModel):
     current: MaskOut | None
 
 
+class PaletteEntry(BaseModel):
+    hex: str
+    share: float
+    name: str
+
+
+class ColourSummary(BaseModel):
+    """Where an item's colour analysis stands. `waiting`: no usable mask yet;
+    `pending`: queued or running for the current mask."""
+
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    state: Literal["waiting", "pending", "ok", "failed"]
+    result_id: int | None = None
+    k: int | None = None
+    palette: list[PaletteEntry] | None = None
+    failure_reason: str | None = None
+
+
+class ItemAnalysis(BaseModel):
+    colour: ColourSummary
+
+
 class ItemOut(BaseModel):
     id: int
     catalogue_number: int
@@ -121,6 +143,98 @@ class ItemOut(BaseModel):
     provenance: ItemProvenance
     files: ItemFiles
     isolation: Isolation
+    analysis: ItemAnalysis
+
+
+class ColourCluster(BaseModel):
+    role: Literal["ground", "print"]
+    hex: str
+    srgb: list[int]
+    lab: list[float]
+    out_of_gamut: bool
+    share: float
+    pixel_count: int
+    spread_delta_e00: float
+    name: str
+    name_hex: str
+    name_delta_e00: float
+
+
+class ColourMerge(BaseModel):
+    colours: list[str]
+    reason: Literal["close", "no_gap"]
+    delta_e00: float
+    gap_ratio: float | None = None
+
+
+class ColourHistogram(BaseModel):
+    bins: int
+    ranges: dict[str, list[float]]
+    nonzero: list[tuple[int, float]]
+
+
+class ColourSamples(BaseModel):
+    columns: list[str]
+    rows: list[list[float]]
+
+
+class ColourValues(BaseModel):
+    n_pixels: int
+    k: int
+    k_fitted: int
+    k_method: Literal["silhouette", "owner", "uniform"]
+    silhouette: dict[str, float]
+    merges: list[ColourMerge]
+    clusters: list[ColourCluster]
+    ground_index: int
+    histogram: ColourHistogram
+    samples: ColourSamples
+
+
+class ResultProvenance(BaseModel):
+    analyzer: str
+    version: str
+    params: dict[str, object]
+    params_hash: str
+    overrides: dict[str, object] | None
+    input_hash: str
+    mask_version: int
+    duration_ms: int
+    created_at: datetime
+
+
+class ColourFiles(BaseModel):
+    labels: str
+
+
+class ColourResult(BaseModel):
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    id: int
+    status: Literal["ok", "failed"]
+    failure_reason: str | None
+    is_current: bool
+    provenance: ResultProvenance
+    values: ColourValues | None
+    files: ColourFiles | None
+
+
+class ColourRun(BaseModel):
+    """Re-run colour analysis. `k` set: use that many clusters (the owner's choice);
+    `k` null: choose k automatically again."""
+
+    model_config = ConfigDict(extra="forbid")
+    k: Annotated[int | None, Field(ge=1, le=12)] = None
+
+
+class MethodOut(BaseModel):
+    name: str
+    version: str
+    stage: Literal["preparation", "isolation", "measurement"]
+    summary: str
+    params: dict[str, object]
+    limitations: list[str]
+    runs: int
+    last_run: datetime | None
 
 
 class StrokeIn(BaseModel):

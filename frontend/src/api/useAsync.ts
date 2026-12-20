@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type AsyncState<T> =
-  { state: "loading" } | { state: "ready"; data: T } | { state: "error"; error: string };
+  | { state: "idle" }
+  | { state: "loading" }
+  | { state: "ready"; data: T }
+  | { state: "error"; error: string };
 
 /**
  * Run `load` when `key` changes; `reload()` runs it again. Responses from an
  * outdated key are discarded.
  */
-export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, key: string) {
+/** Load data for `key`; a `null` key loads nothing and clears earlier data. */
+export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, key: string | null) {
   const [result, setResult] = useState<AsyncState<T>>({ state: "loading" });
   const [tick, setTick] = useState(0);
   useEffect(() => {
+    if (key === null) {
+      setResult({ state: "idle" });
+      return;
+    }
     const ctrl = new AbortController();
     setResult((r) => (r.state === "ready" ? r : { state: "loading" }));
     load(ctrl.signal)

@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M3 approved. Content Studio added to the plan on 2026-12-20 (M5 and M10, plus a Studio template in M6–M9), awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M3 and the Content Studio plan approved. M4 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -29,7 +29,7 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Synthetic fixtures with known masks; IoU ≥ 0.95 test.
 - **Checkpoint:** try on 5–10 of your real photos to tune the photographing protocol before you shoot the whole collection.
 
-### M4 — Colour analysis
+### M4 — Colour analysis ✔ (awaiting review)
 - Colour science module (sRGB↔Lab, CIEDE2000 with the Sharma test pairs), colour-name table.
 - `colour.kmeans_lab v1`: silhouette k, merging, shares, HEX, histogram; also stores the low-res label map and sampled pixel positions the Studio animation needs.
 - Pipeline service with the analyzer registry, provenance and result caching.

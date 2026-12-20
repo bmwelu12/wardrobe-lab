@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import (
     APIRouter,
@@ -20,18 +20,21 @@ from sqlalchemy import func, or_, select
 
 from wardrobe_lab.api.deps import SessionDep, SettingsDep, StoreDep
 from wardrobe_lab.api.schemas import (
+    ColourSummary,
     DuplicateOut,
     Isolation,
+    ItemAnalysis,
     ItemFiles,
     ItemOut,
     ItemProvenance,
+    PaletteEntry,
     RecordOut,
     RecordUpdate,
     RejectedOut,
     UploadResult,
     Vocabulary,
 )
-from wardrobe_lab.services import isolation
+from wardrobe_lab.services import pipeline
 from wardrobe_lab.services.ingest import Created, Duplicate, ingest
 from wardrobe_lab.storage.files import SERVED_FILES, FileKind
 from wardrobe_lab.storage.models import Item, ItemRecord
@@ -49,6 +52,24 @@ def isolation_summary(item: Item) -> Isolation:
     return Isolation(state="ok" if current.status == "ok" else "failed", current=mask_out(current))
 
 
+def colour_summary(item: Item) -> ColourSummary:
+    mask = item.current_mask
+    if mask is None or mask.status != "ok":
+        return ColourSummary(state="waiting")
+    r = item.current_result("colour.kmeans_lab")
+    if r is None or r.mask_id != mask.id:
+        return ColourSummary(state="pending")
+    if r.status != "ok" or r.summary is None:
+        return ColourSummary(state="failed", result_id=r.id, failure_reason=r.failure_reason)
+    summary: dict[str, Any] = dict(r.summary)
+    return ColourSummary(
+        state="ok",
+        result_id=r.id,
+        k=summary["k"],
+        palette=[PaletteEntry.model_validate(e) for e in summary["palette"]],
+    )
+
+
 def to_out(item: Item) -> ItemOut:
     base = f"/api/items/{item.id}/files"
     return ItemOut(
@@ -59,6 +80,7 @@ def to_out(item: Item) -> ItemOut:
         provenance=ItemProvenance.model_validate(item, from_attributes=True),
         files=ItemFiles(working=f"{base}/working", thumb=f"{base}/thumb"),
         isolation=isolation_summary(item),
+        analysis=ItemAnalysis(colour=colour_summary(item)),
     )
 
 
@@ -114,9 +136,10 @@ async def upload_items(
         else:
             result.rejected.append(RejectedOut(filename=outcome.filename, reason=outcome.reason))
     if result.created:
-        # Isolation takes about a second per photo; run it after responding.
+        # Isolation and colour analysis take a few seconds per photo; run them after
+        # responding.
         background.add_task(
-            isolation.isolate_missing,
+            pipeline.process_pending,
             request.app.state.session_factory,
             store,
             [c.id for c in result.created],

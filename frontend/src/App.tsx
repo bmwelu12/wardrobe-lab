@@ -1,9 +1,15 @@
-import { Outlet, Route, Routes } from "react-router-dom";
+import { Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { api } from "./api/client";
+import { useAsync } from "./api/useAsync";
 import { useApiStatus } from "./api/useApiStatus";
 import { Masthead, Nav, Rule } from "./design";
 import { sections } from "./pages/navigation";
 import { ArchivePage } from "./pages/archive/ArchivePage";
+import { MethodsPage } from "./pages/methods/MethodsPage";
 import { Placeholder } from "./pages/Placeholder";
+
+/** Sections with a real page; the rest show their milestone. */
+const BUILT = new Set(["/", "/specimens", "/methods"]);
 import { SpecimenPage } from "./pages/specimen/SpecimenPage";
 import { StyleSheet } from "./pages/StyleSheet";
 
@@ -23,9 +29,17 @@ function ApiStatusLine() {
 }
 
 function Layout() {
+  // Refreshed on every navigation, so the counts follow uploads and analysis.
+  const { pathname } = useLocation();
+  const [items] = useAsync((s) => api.listItems({}, s), `masthead-${pathname}`);
+  const list = items.state === "ready" ? items.data : undefined;
   return (
     <div className="mx-auto max-w-page px-6 md:px-16">
-      <Masthead experiment="001" />
+      <Masthead
+        experiment="001"
+        specimens={list?.length}
+        measured={list?.filter((i) => i.analysis.colour.state === "ok").length}
+      />
       <Nav items={sections} />
       <Rule className="mt-4" />
       <main>
@@ -47,8 +61,9 @@ export function App() {
         <Route path="/specimens" element={<ArchivePage key="index" initialView="index" />} />
         <Route path="/specimens/:id" element={<SpecimenPage />} />
         <Route path="/style" element={<StyleSheet />} />
+        <Route path="/methods" element={<MethodsPage />} />
         {sections
-          .filter((s) => s.milestone)
+          .filter((s) => s.milestone && !BUILT.has(s.to))
           .map((s) => (
             <Route
               key={s.to}

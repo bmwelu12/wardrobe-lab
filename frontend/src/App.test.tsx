@@ -25,7 +25,9 @@ describe("App", () => {
     mockApi(baseRoutes);
     renderAt("/");
     expect(screen.getByText("The Wardrobe Lab")).toBeInTheDocument();
-    expect(screen.getByText(/No specimens analysed · Analysis not yet run/)).toBeInTheDocument();
+    expect(
+      await screen.findByText("Experiment 001 · No specimens yet · Findings not yet computed"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
     expect(await screen.findByText(/connected · 0\.1\.0/)).toBeInTheDocument();
   });
