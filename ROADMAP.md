@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M8 and the Content Studio plan approved. M9 built, awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M9 and the Content Studio plan approved.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -62,7 +62,7 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Studio: collection insight template, one per finding.
 - Tests: each metric on a fixture collection with hand-computed answers.
 
-### M9 — Outfit recommendations ✔ (awaiting review)
+### M9 — Outfit recommendations ✔
 - Rule types, YAML loader with validation, default `styling_rules.yaml`, candidate generation (2–4 items, pruned by constraints), scoring and traces.
 - Outfits page: outfit cards marked *styling opinion* with "Why" traces; rules editor with live preview; worn/rejected feedback (recorded).
 - Studio: outfit application template (reasoning trace, manual override marked *your choice*).
