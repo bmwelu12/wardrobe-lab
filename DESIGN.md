@@ -49,7 +49,7 @@ Scale (rem, 16 px base): 0.75 mono labels · 0.875 captions · 1.0625 body · 1.
 
 - 12-column grid, 1440 px max width, 24 px gutters, outer margin ≥ 64 px on desktop.
 - Masthead: "THE WARDROBE LAB" in display caps, a thin black rule, and a mono line: `EXPERIMENT 001 · n = 37 SPECIMENS · ANALYSIS v1.0.0 · 2026-12-20`.
-- Navigation is a single line of text links under the masthead (Archive, Specimens, Findings, Similarity, Outfits, Exports, Methods). The active link is underlined in oxblood.
+- Navigation is a single line of text links under the masthead (Archive, Specimens, Findings, Similarity, Outfits, Studio, Methods). The active link is underlined in oxblood.
 - Sections open with a numbered heading: `§ 2 — Colour` in mono + serif title.
 
 ## Components
@@ -85,17 +85,35 @@ Markers appear in the left margin of findings and in the footer of every export.
 - Distributions: strip plots / dot plots with each specimen as a dot, rather than bars, so individual pieces stay visible.
 - Every chart has a data table alternative (toggle "View data").
 
-## Exports
+## Content Studio
 
-Formats: 1080×1920 (9:16), 1080×1350 (4:5), 1080×1080 (1:1), SVG.
+Formats: 1080×1920 (9:16), 1080×1350 (4:5), 1080×1080 (1:1).
 
-Each export uses the same frame: masthead line at top, figure in the middle, provenance footer at the bottom: `THE WARDROBE LAB · EXP 001 · FIG 3 · n = 37 · MEASURED · colour.kmeans_lab v1.0.0 · 2026-12-20`. On 9:16 all text stays out of the bottom 20 % and right 12 % (platform UI). Two grounds: ivory (default) and espresso (for overlay on video).
+**Frame.** Every scene uses the same frame:
+- a masthead line at the top;
+- the subject in the middle;
+- a provenance line at the foot, e.g. `THE WARDROBE LAB · EXP 001 · No. 014 · n = 37 · MEASURED · colour.kmeans_lab v1.0.0 · 2026-12-20`.
 
-Templates: Specimen Plate, Palette Study, Print Index Ranking, Similarity Matrix, Collection Verdict, Outfit Card (always marked *styling opinion*).
+On video the provenance line can shrink to `EXP 001 · MEASURED`, with the full line in `sources.txt`; it can't be removed.
+
+**Grounds.** Ivory (default) and espresso (over video, and for transparent overlays meant for dark footage).
+
+**Safe zones.** Text and data never sit under the platform's interface: the caption and buttons at the bottom and right, and the tabs at the top. Studio shows the zone as a thin taupe hairline overlay with hatching, as on a printer's proof. Presets are editable.
+
+**Templates** read like journal plates:
+- A **title card** is a typeset cover: experiment number in mono, the question in large italic Cormorant, a hairline rule.
+- A **specimen card** is a museum label: isolated garment on ivory-deep, catalogue number, measured values in a mono table.
+- The **colour extraction** scene is a lab demonstration. Sampled pixels drift from their places in the photograph into cluster columns; each column settles into a swatch; HEX and share type in below in mono. Swatch heights are the measured shares.
+
+**Motion vocabulary**, small and fixed:
+- **Entrances:** fade, rise (12 px), draw (rules and outlines stroke in), type-on (mono text only), and none.
+- **Transitions:** cut, dissolve and wipe along a hairline rule.
+
+Easing is cubic-out, 300–600 ms for entrances. Nothing bounces, spins, zooms on text or uses glow. Numbers never count up from zero, because that would show values that weren't measured; they appear complete.
 
 ## Motion
 
-Minimal: 150–200 ms opacity and position transitions; charts draw in once on first view. Respect `prefers-reduced-motion`.
+Minimal: 150–200 ms opacity and position transitions; charts draw in once on first view. Respect `prefers-reduced-motion` in the app. In Studio preview, reduced motion shows the final frame of each scene; exported video keeps the chosen animation.
 
 ## Accessibility
 

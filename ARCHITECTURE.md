@@ -39,7 +39,7 @@ wardrobe-lab/
 │   │   ├── main.py                 # FastAPI app factory, binds 127.0.0.1
 │   │   ├── config.py               # paths, defaults, seeds (pydantic-settings)
 │   │   ├── api/                    # one router per resource
-│   │   ├── services/               # pipeline.py, collection.py
+│   │   ├── services/               # pipeline.py, collection.py, isolation.py, studio/ (resolve, media, render)
 │   │   ├── analysis/
 │   │   │   ├── base.py             # Analyzer protocol, Result types, registry
 │   │   │   ├── normalise.py
@@ -72,7 +72,7 @@ wardrobe-lab/
 │       ├── design/                 # tokens, typography, primitives (Rule, Figure, Annotation…)
 │       ├── figures/                # D3 components, one per figure type
 │       ├── pages/
-│       ├── exports/                # templates + SVG→PNG renderer
+│       ├── studio/                 # storyboard editor, templates/, timeline, renderer, safe zones
 │       └── experiments/e001_obsession/
 ├── data/                           # git-ignored
 ├── Makefile
@@ -217,7 +217,11 @@ rules:
 |---|---|
 | `items` | id (AUTOINCREMENT, = catalogue number, never reused), created_at, sha256, original_filename, source_format, byte_size, source/working size, scale_factor, exif_orientation, had_icc_profile, had_alpha, low_resolution, normalise_version |
 | `item_records` (recorded) | item_id, name, type, category, print_family, brand, acquired_on, price, times_worn, notes, updated_at |
-| `masks` | id, item_id, version, method, path, coverage, flags_json, is_current, created_by (`auto`/`owner`) |
+| `masks` (measured) | id, item_id, version, method, method_version, params, corrections, base_version, status, failure_reason, quality, input_sha256, duration_ms, created_by (`auto`/`owner`), is_current, created_at |
+| `storyboards` | id, experiment_id, title, format, ground, version, created_at, updated_at |
+| `scenes` | id, storyboard_id, position, template, duration_ms, entrance, transition, text_json (owner's words), bindings_json (pinned references), media_id, trim_in_ms, trim_out_ms |
+| `studio_media` | id, sha256, kind (`video`/`photo`/`audio`), original_filename, duration_ms, width, height, had_location, created_at |
+| `studio_exports` | id, storyboard_id, storyboard_version, kind (`png`/`svg`/`overlay`/`mp4`/`bundle`), format, settings_json, manifest_json, path, created_at |
 | `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params_json, params_hash, input_hash, status, failure_reason, values_json, duration_ms, created_at |
 | `collection_snapshots` | id, created_at, item_ids_json, scaler_json, similarity_path |
 | `experiment_results` | id, experiment_id, snapshot_id, params_json, findings_json, created_at |
@@ -247,10 +251,45 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `GET /experiments`, `GET /experiments/{id}/result` | Experiment findings |
 | `GET/PUT /styling/rules`, `GET /outfits` | Rules and recommendations |
 | `GET /methods` | Every analyzer, version, parameters, last run |
+| `GET/POST /storyboards`, `GET/PATCH/DELETE /storyboards/{id}`, `POST /storyboards/{id}/duplicate` | Storyboards and their scenes |
+| `POST /storyboards/default?experiment=e001` | Build the default Experiment 001 storyboard from current data |
+| `POST /studio/resolve` | Resolve bindings and tokens → values + provenance, or *missing* / *stale* |
+| `POST /studio/media` (multipart), `GET /studio/media/{id}/{proxy\|poster\|audio}` | Your clips, photos, voiceover |
+| `POST /studio/exports`, `GET /studio/exports/{id}`, `GET /studio/exports/{id}/download` | Render jobs and bundles |
 
-## Exports
+## Content Studio
 
-Exports are rendered in the browser: each template is a React component that renders an SVG at the target size using the same D3 figure code, then is rasterised through an offscreen canvas into PNG. Fonts are bundled locally and embedded in the SVG so rendering is identical offline. A provenance footer (date, *n*, analyzer versions, statement kind) is added by the template frame, not by each figure, so it cannot be left out.
+```
+storyboard (scenes, order, durations, text, bindings pinned to result versions)
+   │  resolve bindings ──▶ stored results / findings / records   (missing → "Not measured yet", export blocked)
+   ▼
+scene templates: render(sceneData, t, format, ground) → SVG     (pure: same inputs, same frame)
+   │
+   ├─ preview: requestAnimationFrame drives t; <video> elements for your clips
+   ├─ PNG / SVG / transparent overlay: one t, rasterised via OffscreenCanvas
+   └─ MP4: every frame at 30 fps → encoder ─▶ mux with clip audio + voiceover ─▶ data/studio/exports/
+```
+
+**Bindings, not copies.** A scene stores references, e.g. `{"item": 14, "result": 203, "analyzer": "colour.kmeans_lab", "version": "1.0.0"}`. The server resolves them for each preview and export, returning the values plus their provenance. Caption tokens (`{coverage}`, `{hex.1}`, `{n}`) resolve through the same path. A linter flags any digits typed outside a token. A binding whose result has a newer version is *stale*; one whose result is gone is *broken*, and blocks export.
+
+**What analyzers must keep for the studio.** Templates animate real intermediate data, so analyzers store it alongside their values:
+- `colour.kmeans_lab` (M4): a label map at ≤ 160 px and the sampled pixel coordinates;
+- `print.structure` (M5): the edge map and motif centroids and radii;
+- `texture.glcm_fft` (M5): tile-wise metric grids.
+
+Nothing in Studio recomputes a measurement.
+
+**Templates** live in `frontend/src/studio/templates/`, one component per template. Each declares the bindings it needs, its supported formats and the time-functions for its entrances. Shared parts are the frame, provenance line and safe-zone guard. Fonts are bundled and embedded in the SVG, so rendering is identical offline. The provenance line is added by the frame, not by each template, so it can't be left out.
+
+**Video pipeline (proposal; open decision).** The browser renders graphics frames from the same SVG templates. The local backend uses **ffmpeg** (a system dependency checked by `make setup`) for:
+- ingesting your clips: an H.264 proxy at 1080 px wide, metadata including location stripped (`-map_metadata -1`, no `udta`/`©xyz` atoms), and audio extracted;
+- compositing graphics over clips;
+- mixing voiceover;
+- encoding the final MP4.
+
+Frames go from browser to backend over loopback as a lossless WebCodecs-encoded intermediate stream, rather than thousands of PNGs. The alternative is all-in-browser WebCodecs plus an MP4 muxer: no system dependency, but iPhone HEVC/MOV decoding and AAC encoding vary by browser. The MP4 is deterministic in its frames, but encoder output bytes can differ between machines; the manifest records the inputs, not a file hash.
+
+**Storage.** Your clips, photos and voiceover go in `data/studio/media/<sha256>/`: `original.*`, `proxy.mp4`, `poster.jpg`, `audio.m4a`. Renders go in `data/studio/exports/<export_id>/`, and bundles are zips of an export folder. Everything is git-ignored, nothing is served except proxies, posters and exports, and no file leaves the machine.
 
 ## Testing
 
@@ -269,5 +308,5 @@ Exports are rendered in the browser: each template is a React component that ren
 - New analyzer: add a module in `analysis/`, register it, add synthetic tests.
 - New segmentation method: register as `segmentation.<name>`; owner selects per item or globally.
 - New experiment: add `experiments/eNNN_<slug>/` on both sides and a section in `EXPERIMENTS.md`.
-- New export template: add a component in `exports/templates/` using the shared frame.
+- New Studio template: add a component in `studio/templates/` using the shared frame, declare its bindings, add a snapshot test per format.
 - Later storage (cloud, multi-user) goes behind `storage/files.py` and `storage/db.py`; no analyzer touches storage.

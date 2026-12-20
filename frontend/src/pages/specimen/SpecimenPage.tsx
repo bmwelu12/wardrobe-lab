@@ -10,7 +10,7 @@ import { RecordForm } from "./RecordForm";
 
 const UPCOMING: Array<[string, string, string]> = [
   ["§ 3", "Colour", "M4: dominant colours, HEX codes and distribution"],
-  ["§ 4", "Print structure", "M5: density, contrast and complexity"],
+  ["§ 4", "Print structure", "M6: density, contrast and complexity"],
 ];
 
 export function SpecimenPage() {

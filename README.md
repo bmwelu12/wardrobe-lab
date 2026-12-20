@@ -15,7 +15,7 @@ The first experiment studies an animal-print collection. Each garment or accesso
 - **Similarity:** how close each piece is to every other piece, and which pieces are near-duplicates.
 - **Collection findings:** what the collection looks like as a whole, and how concentrated it is.
 - **Outfits:** combinations proposed by configurable styling rules, each one showing the rules that produced it.
-- **Exports:** editorial graphics sized for TikTok and Instagram, with the method printed on every graphic.
+- **Content Studio:** stills, transparent overlays and 30–60 s Reels for TikTok and Instagram, built only from stored analysis results, with the source of every number shipped alongside.
 
 The full question and its metrics are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
 

@@ -145,7 +145,7 @@ export function StyleSheet() {
           title="Edge density across a collection"
           kind="example"
           caption="Each dot is one specimen. The highlighted dot is the specimen on this page."
-          method="print.structure · Canny edges ÷ mask pixels (method arrives in M5)"
+          method="print.structure · Canny edges ÷ mask pixels (method arrives in M6)"
           data={
             <DataTable
               columns={[
