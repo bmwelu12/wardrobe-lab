@@ -2,6 +2,22 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.5.0 — M5: Content Studio I (stills)
+
+No analyzer output changed.
+
+- Experiments registry with Experiment 001. Migration `0004`: `storyboards` and `scenes`.
+- Scenes pin their sources (specimen, mask version, colour result, archive counts) and are resolved on every read:
+  - `stale` when a newer mask or result exists, with an action to update;
+  - `missing` before analysis, and `broken` when a source is deleted; both block export.
+- API under `/api/studio`: templates, storyboards (format, ground, safe zones per format), scenes (add, reorder, edit text, entrance and duration, update bindings, delete).
+- Studio page:
+  - Board settings: three formats (1080 × 1920, 1080 × 1350, 1080 × 1080) and ivory or espresso grounds.
+  - Safe-area presets (TikTok, Reels, feed, square), approximate and editable, with preview guides. Elements outside the safe area are flagged.
+  - Scene list with reordering, a preview with play and scrub, and text fields with value insertion and the typed-number check.
+- Templates: title card, specimen card (cutout, palette strip, colour rows, coverage, k, pixels, owner's note marked as opinion), colour extraction (the stored sample pixels move from where they were measured into a strip drawn at the exact shares), closing card. A provenance line is in every frame.
+- Export: PNG, transparent overlay PNG and SVG per scene, with fonts and photographs embedded; a bundle with every scene, captions, `sources.json` and `sources.txt`.
+
 ## 0.4.0 — M4: colour analysis
 
 - Colour science: exact sRGB ↔ CIELAB (D65) and CIEDE2000, tested against all 34 Sharma et al. pairs; fixed colour-name table (CSS Color 4, 139 names).

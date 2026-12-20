@@ -9,9 +9,10 @@ import { MethodsPage } from "./pages/methods/MethodsPage";
 import { Placeholder } from "./pages/Placeholder";
 
 /** Sections with a real page; the rest show their milestone. */
-const BUILT = new Set(["/", "/specimens", "/methods"]);
+const BUILT = new Set(["/", "/specimens", "/methods", "/studio"]);
 import { SpecimenPage } from "./pages/specimen/SpecimenPage";
 import { StyleSheet } from "./pages/StyleSheet";
+import { StudioPage } from "./pages/studio/StudioPage";
 
 function ApiStatusLine() {
   const status = useApiStatus();
@@ -62,6 +63,7 @@ export function App() {
         <Route path="/specimens/:id" element={<SpecimenPage />} />
         <Route path="/style" element={<StyleSheet />} />
         <Route path="/methods" element={<MethodsPage />} />
+        <Route path="/studio" element={<StudioPage />} />
         {sections
           .filter((s) => s.milestone && !BUILT.has(s.to))
           .map((s) => (

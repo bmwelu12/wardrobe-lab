@@ -253,3 +253,150 @@ export function coloured(item: Item, result: ColourResult): Item {
     },
   };
 }
+
+// ---- Studio ----
+
+import type { Scene, Storyboard } from "../api/client";
+
+const RESULT_SRC = "colour.kmeans_lab v1.0.0 · result 11";
+
+/** A colour-measured specimen scene, shaped like the API's (values from the M4 leopard run). */
+export function makeScene(id: number, template: string, over: Partial<Scene> = {}): Scene {
+  const base: Scene = {
+    id,
+    position: 0,
+    template,
+    text: {},
+    bindings: {},
+    duration_ms: template === "colour" ? 6000 : 4000,
+    entrance: "rise",
+    status: "ok",
+    issues: [],
+    tokens: {},
+    sources: [],
+    data: {},
+  };
+  if (template === "title") {
+    base.text = { kicker: "Experiment {number}", title: "{title}", subtitle: "{question}" };
+    base.bindings = { experiment: "e001", specimens: 7, colour_measured: 7 };
+    base.tokens = {
+      number: { value: "001", kind: "recorded", source: "experiment e001" },
+      title: {
+        value: "Can you quantify an obsession?",
+        kind: "recorded",
+        source: "experiment e001",
+      },
+      question: {
+        value:
+          "How concentrated, repetitive and distinctive is the owner's animal-print collection?",
+        kind: "recorded",
+        source: "experiment e001",
+      },
+      specimens: { value: "7", kind: "recorded", source: "archive" },
+      measured: { value: "7", kind: "measured", source: "archive" },
+    };
+    base.sources = [
+      { kind: "experiment", label: "Experiment 001" },
+      { kind: "count", label: "7 specimens, 7 colour-measured, when pinned" },
+    ];
+    base.data = {
+      experiment: {
+        id: "e001",
+        number: "001",
+        title: "Can you quantify an obsession?",
+        question: "How?",
+      },
+      counts: { specimens: 7, colour_measured: 7 },
+    };
+  } else if (template === "closing") {
+    base.text = { headline: "Next: Experiment 002", signoff: "The Wardrobe Lab" };
+  } else {
+    base.text =
+      template === "colour"
+        ? {
+            headline: "Colour extraction",
+            caption: "{k} colours. The ground, {colour.1}, covers {share.1}.",
+          }
+        : { annotation: "" };
+    base.bindings = { item: 3, mask_version: 2, colour_result: 11 };
+    base.tokens = {
+      name: { value: "Leopard coat", kind: "recorded", source: "record" },
+      coverage: {
+        value: "41.2%",
+        kind: "measured",
+        source: "segmentation.grabcut v1.0.0 · mask v2",
+      },
+      k: { value: "3", kind: "measured", source: RESULT_SRC },
+      pixels: { value: "182,334", kind: "measured", source: RESULT_SRC },
+      "hex.1": { value: "#C39A6D", kind: "measured", source: RESULT_SRC },
+      "share.1": { value: "76.4%", kind: "measured", source: RESULT_SRC },
+      "colour.1": { value: "tan", kind: "measured", source: `${RESULT_SRC} · nearest CSS name` },
+    };
+    base.sources = [
+      { kind: "mask", label: "segmentation.grabcut v1.0.0 · mask v2", mask_version: 2 },
+      {
+        kind: "result",
+        label: RESULT_SRC,
+        result_id: 11,
+        params_hash: "f".repeat(64),
+        created_at: "2026-12-20T07:02:00Z",
+      },
+    ];
+    const samples: number[][] = [];
+    for (let i = 0; i < 60; i++)
+      samples.push([200 + (i % 10) * 30, 150 + Math.floor(i / 10) * 100, i % 3]);
+    base.data = {
+      experiment: {
+        id: "e001",
+        number: "001",
+        title: "Can you quantify an obsession?",
+        question: "How?",
+      },
+      item: {
+        id: 3,
+        catalogue_number: 3,
+        name: "Leopard coat",
+        category: "coat",
+        print_family: "leopard",
+        type: "garment",
+      },
+      mask: {
+        version: 2,
+        coverage: 0.412,
+        warnings: 0,
+        cutout: "/api/items/3/masks/2/files/cutout",
+        working: "/api/items/3/files/working",
+        width: 768,
+        height: 1024,
+      },
+      colour: {
+        result_id: 11,
+        version: "1.0.0",
+        k: 3,
+        n_pixels: 182334,
+        clusters: [
+          { hex: "#C39A6D", share: 0.764, name: "tan", lab: [66, 9, 26] },
+          { hex: "#20130B", share: 0.194, name: "black", lab: [7, 3, 6] },
+          { hex: "#77502F", share: 0.042, name: "sienna", lab: [38, 10, 23] },
+        ],
+        samples,
+      },
+    };
+  }
+  return { ...base, ...over };
+}
+
+export function makeBoard(scenes: Scene[], over: Partial<Storyboard> = {}): Storyboard {
+  return {
+    id: 1,
+    experiment_id: "e001",
+    title: "Experiment 001 · Can you quantify an obsession?",
+    format: "9:16",
+    ground: "ivory",
+    safe_zones: {},
+    created_at: "2026-12-20T08:00:00Z",
+    updated_at: "2026-12-20T08:00:00Z",
+    scenes: scenes.map((s, i) => ({ ...s, position: i })),
+    ...over,
+  };
+}

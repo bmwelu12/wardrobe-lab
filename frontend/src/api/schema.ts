@@ -257,6 +257,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/studio/scenes/{scene_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Scene */
+        delete: operations["delete_scene_api_studio_scenes__scene_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Scene */
+        patch: operations["update_scene_api_studio_scenes__scene_id__patch"];
+        trace?: never;
+    };
+    "/api/studio/scenes/{scene_id}/update-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh Bindings */
+        post: operations["refresh_bindings_api_studio_scenes__scene_id__update_bindings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/storyboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Boards */
+        get: operations["list_boards_api_studio_storyboards_get"];
+        put?: never;
+        /** Create Board */
+        post: operations["create_board_api_studio_storyboards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/storyboards/{board_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Board */
+        get: operations["read_board_api_studio_storyboards__board_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Board */
+        delete: operations["delete_board_api_studio_storyboards__board_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Board */
+        patch: operations["update_board_api_studio_storyboards__board_id__patch"];
+        trace?: never;
+    };
+    "/api/studio/storyboards/{board_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder */
+        put: operations["reorder_api_studio_storyboards__board_id__order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/storyboards/{board_id}/scenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Scene */
+        post: operations["add_scene_api_studio_storyboards__board_id__scenes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_api_studio_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vocabulary": {
         parameters: {
             query?: never;
@@ -849,6 +972,192 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** SafeZone */
+        SafeZone: {
+            /** Bottom */
+            bottom: number;
+            /** Left */
+            left: number;
+            /** Preset */
+            preset: string;
+            /** Right */
+            right: number;
+            /** Top */
+            top: number;
+        };
+        /** SceneCluster */
+        SceneCluster: {
+            /** Hex */
+            hex: string;
+            /** Lab */
+            lab: number[];
+            /** Name */
+            name: string;
+            /** Share */
+            share: number;
+        };
+        /** SceneColour */
+        SceneColour: {
+            /** Clusters */
+            clusters: components["schemas"]["SceneCluster"][];
+            /** K */
+            k: number;
+            /** N Pixels */
+            n_pixels: number;
+            /** Result Id */
+            result_id: number;
+            /** Samples */
+            samples: number[][];
+            /** Version */
+            version: string;
+        };
+        /** SceneCounts */
+        SceneCounts: {
+            /** Colour Measured */
+            colour_measured: number;
+            /** Specimens */
+            specimens: number;
+        };
+        /** SceneCreate */
+        SceneCreate: {
+            /** Item Id */
+            item_id?: number | null;
+            /** Template */
+            template: string;
+        };
+        /** SceneData */
+        SceneData: {
+            colour?: components["schemas"]["SceneColour"] | null;
+            counts?: components["schemas"]["SceneCounts"] | null;
+            experiment?: components["schemas"]["SceneExperiment"] | null;
+            item?: components["schemas"]["SceneItem"] | null;
+            mask?: components["schemas"]["SceneMask"] | null;
+        };
+        /** SceneExperiment */
+        SceneExperiment: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Question */
+            question: string;
+            /** Title */
+            title: string;
+        };
+        /** SceneIssue */
+        SceneIssue: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "block" | "warn";
+            /** Message */
+            message: string;
+        };
+        /** SceneItem */
+        SceneItem: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Category */
+            category: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            /** Print Family */
+            print_family: string | null;
+            /** Type */
+            type: string | null;
+        };
+        /** SceneMask */
+        SceneMask: {
+            /** Coverage */
+            coverage: number;
+            /** Cutout */
+            cutout: string;
+            /** Height */
+            height: number;
+            /** Version */
+            version: number;
+            /** Warnings */
+            warnings: number;
+            /** Width */
+            width: number;
+            /** Working */
+            working: string;
+        };
+        /** SceneOrder */
+        SceneOrder: {
+            /** Scene Ids */
+            scene_ids: number[];
+        };
+        /** SceneOut */
+        SceneOut: {
+            /** Bindings */
+            bindings: {
+                [key: string]: unknown;
+            };
+            data: components["schemas"]["SceneData"];
+            /** Duration Ms */
+            duration_ms: number;
+            /** Entrance */
+            entrance: string;
+            /** Id */
+            id: number;
+            /** Issues */
+            issues: components["schemas"]["SceneIssue"][];
+            /** Position */
+            position: number;
+            /** Sources */
+            sources: components["schemas"]["SceneSource"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "stale" | "missing" | "broken";
+            /** Template */
+            template: string;
+            /** Text */
+            text: {
+                [key: string]: string;
+            };
+            /** Tokens */
+            tokens: {
+                [key: string]: components["schemas"]["TokenValue"];
+            };
+        };
+        /** SceneSource */
+        SceneSource: {
+            /** Analyzer */
+            analyzer?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Input Hash */
+            input_hash?: string | null;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Mask Version */
+            mask_version?: number | null;
+            /** Params Hash */
+            params_hash?: string | null;
+            /** Result Id */
+            result_id?: number | null;
+            /** Version */
+            version?: string | null;
+        };
+        /** SceneUpdate */
+        SceneUpdate: {
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Entrance */
+            entrance?: ("none" | "fade" | "rise" | "draw" | "type") | null;
+            /** Text */
+            text?: {
+                [key: string]: string;
+            } | null;
+        };
         /**
          * StatementKind
          * @enum {string}
@@ -859,6 +1168,65 @@ export interface components {
             /** Description */
             description: string;
             kind: components["schemas"]["StatementKind"];
+        };
+        /** StoryboardCreate */
+        StoryboardCreate: {
+            /**
+             * Experiment Id
+             * @default e001
+             * @constant
+             */
+            experiment_id: "e001";
+            /** Title */
+            title: string;
+        };
+        /** StoryboardOut */
+        StoryboardOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Experiment Id */
+            experiment_id: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "9:16" | "4:5" | "1:1";
+            /**
+             * Ground
+             * @enum {string}
+             */
+            ground: "ivory" | "espresso";
+            /** Id */
+            id: number;
+            /** Safe Zones */
+            safe_zones: {
+                [key: string]: components["schemas"]["SafeZone"];
+            };
+            /** Scenes */
+            scenes: components["schemas"]["SceneOut"][];
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** StoryboardUpdate */
+        StoryboardUpdate: {
+            /** Format */
+            format?: ("9:16" | "4:5" | "1:1") | null;
+            /** Ground */
+            ground?: ("ivory" | "espresso") | null;
+            /** Safe Zones */
+            safe_zones?: {
+                [key: string]: components["schemas"]["SafeZone"];
+            } | null;
+            /** Title */
+            title?: string | null;
         };
         /** StrokeIn */
         StrokeIn: {
@@ -874,6 +1242,35 @@ export interface components {
             ][];
             /** Width */
             width: number;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Animated */
+            animated: boolean;
+            /** Default Text */
+            default_text: {
+                [key: string]: string;
+            };
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Needs Colour */
+            needs_colour: boolean;
+            /** Needs Item */
+            needs_item: boolean;
+        };
+        /** TokenValue */
+        TokenValue: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "measured" | "recorded";
+            /** Source */
+            source: string;
+            /** Value */
+            value: string;
         };
         /** UploadResult */
         UploadResult: {
@@ -1472,6 +1869,339 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatementKindInfo"][];
+                };
+            };
+        };
+    };
+    delete_scene_api_studio_scenes__scene_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_scene_api_studio_scenes__scene_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_bindings_api_studio_scenes__scene_id__update_bindings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_boards_api_studio_storyboards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"][];
+                };
+            };
+        };
+    };
+    create_board_api_studio_storyboards_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryboardCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_board_api_studio_storyboards__board_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_board_api_studio_storyboards__board_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_board_api_studio_storyboards__board_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryboardUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_api_studio_storyboards__board_id__order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_scene_api_studio_storyboards__board_id__scenes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SceneCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_studio_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
                 };
             };
         };

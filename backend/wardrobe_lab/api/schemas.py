@@ -331,3 +331,164 @@ class Vocabulary(BaseModel):
     types: list[ItemType]
     print_families: list[PrintFamily]
     category_suggestions: dict[ItemType, list[str]]
+
+
+# --- Content Studio -------------------------------------------------------------------
+
+Format = Literal["9:16", "4:5", "1:1"]
+Ground = Literal["ivory", "espresso"]
+
+
+class TemplateOut(BaseModel):
+    name: str
+    label: str
+    needs_item: bool
+    needs_colour: bool
+    animated: bool
+    default_text: dict[str, str]
+
+
+class TokenValue(BaseModel):
+    value: str
+    kind: Literal["measured", "recorded"]
+    source: str
+
+
+class SceneIssue(BaseModel):
+    level: Literal["block", "warn"]
+    message: str
+
+
+class SceneSource(BaseModel):
+    kind: str
+    label: str
+    analyzer: str | None = None
+    version: str | None = None
+    result_id: int | None = None
+    mask_version: int | None = None
+    params_hash: str | None = None
+    input_hash: str | None = None
+    created_at: str | None = None
+
+
+class SceneExperiment(BaseModel):
+    id: str
+    number: str
+    title: str
+    question: str
+
+
+class SceneCounts(BaseModel):
+    specimens: int
+    colour_measured: int
+
+
+class SceneItem(BaseModel):
+    id: int
+    catalogue_number: int
+    name: str | None
+    category: str | None
+    type: str | None
+    print_family: str | None
+
+
+class SceneMask(BaseModel):
+    version: int
+    coverage: float
+    warnings: int
+    cutout: str
+    working: str
+    width: int
+    height: int
+
+
+class SceneCluster(BaseModel):
+    hex: str
+    share: float
+    name: str
+    lab: list[float]
+
+
+class SceneColour(BaseModel):
+    result_id: int
+    version: str
+    k: int
+    n_pixels: int
+    clusters: list[SceneCluster]
+    samples: list[list[int]]
+
+
+class SceneData(BaseModel):
+    experiment: SceneExperiment | None = None
+    counts: SceneCounts | None = None
+    item: SceneItem | None = None
+    mask: SceneMask | None = None
+    colour: SceneColour | None = None
+
+
+class SceneOut(BaseModel):
+    id: int
+    position: int
+    template: str
+    text: dict[str, str]
+    bindings: dict[str, object]
+    duration_ms: int
+    entrance: str
+    status: Literal["ok", "stale", "missing", "broken"]
+    issues: list[SceneIssue]
+    data: SceneData
+    tokens: dict[str, TokenValue]
+    sources: list[SceneSource]
+
+
+class SafeZone(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    preset: Annotated[str, Field(max_length=32)]
+    top: Annotated[int, Field(ge=0, le=900)]
+    right: Annotated[int, Field(ge=0, le=500)]
+    bottom: Annotated[int, Field(ge=0, le=900)]
+    left: Annotated[int, Field(ge=0, le=500)]
+
+
+class StoryboardOut(BaseModel):
+    id: int
+    experiment_id: str
+    title: str
+    format: Format
+    ground: Ground
+    safe_zones: dict[Format, SafeZone]
+    created_at: datetime
+    updated_at: datetime
+    scenes: list[SceneOut]
+
+
+class StoryboardCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: Annotated[str, Field(min_length=1, max_length=200)]
+    experiment_id: Literal["e001"] = "e001"
+
+
+class StoryboardUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: Annotated[str | None, Field(min_length=1, max_length=200)] = None
+    format: Format | None = None
+    ground: Ground | None = None
+    safe_zones: dict[Format, SafeZone] | None = None
+
+
+class SceneCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    template: str
+    item_id: int | None = None
+
+
+class SceneUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: dict[str, Annotated[str, Field(max_length=600)]] | None = None
+    entrance: Literal["none", "fade", "rise", "draw", "type"] | None = None
+    duration_ms: Annotated[int | None, Field(ge=500, le=15000)] = None
+
+
+class SceneOrder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scene_ids: list[int]

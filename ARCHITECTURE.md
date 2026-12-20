@@ -286,12 +286,18 @@ scene templates: render(sceneData, t, format, ground) → SVG     (pure: same in
 
 **What analyzers must keep for the studio.** Templates animate real intermediate data, so analyzers store it alongside their values:
 - `colour.kmeans_lab` (M4): a label map at ≤ 160 px and the sampled pixel coordinates;
-- `print.structure` (M5): the edge map and motif centroids and radii;
-- `texture.glcm_fft` (M5): tile-wise metric grids.
+- `print.structure` (M6): the edge map and motif centroids and radii;
+- `texture.glcm_fft` (M6): tile-wise metric grids.
 
 Nothing in Studio recomputes a measurement.
 
 **Templates** live in `frontend/src/studio/templates/`, one component per template. Each declares the bindings it needs, its supported formats and the time-functions for its entrances. Shared parts are the frame, provenance line and safe-zone guard. Fonts are bundled and embedded in the SVG, so rendering is identical offline. The provenance line is added by the frame, not by each template, so it can't be left out.
+
+**As built in M5 (stills).**
+- Backend: `experiments/` registry (E001), `storyboards` and `scenes` tables (migration `0004`), `services/studio.py` (templates, pinned bindings, resolver), `api/studio.py`. Every scene response is already resolved: `status` (ok / stale / missing / broken), `issues`, `tokens` (value, kind, source), `sources` and the `data` the template draws. "Update to the current measurements" re-pins the bindings.
+- Frontend: `src/studio/` holds formats and safe-zone presets, the token filler and linter, the manifest, motion functions, text layout and `SceneSvg.tsx`, which renders a scene as a pure function of (scene, format, ground, safe zone, t). Templates (`templates/`) return their element boxes too, so the safe-zone guard checks layout rather than pixels.
+- Export runs in the browser: the SVG is rendered with `react-dom/server`, the photographs and the bundled fonts are inlined as data URLs, and it is rasterised on a canvas at the exact format size. Overlays omit the ground layer. The bundle (fflate zip) holds `png/`, `overlay/`, `svg/`, `captions.txt`, `sources.json` and `sources.txt`. Stills are downloaded rather than stored under `data/studio/exports/`; MP4 exports (M10) will use that folder.
+- Text you type is checked: an unknown `{token}` blocks export, and a digit typed outside a token is flagged. Scenes with a missing or broken source cannot be exported, alone or in a bundle; stale scenes can, with a note in the manifest.
 
 **Video pipeline (proposal; open decision).** The browser renders graphics frames from the same SVG templates. The local backend uses **ffmpeg** (a system dependency checked by `make setup`) for:
 - ingesting your clips: an H.264 proxy at 1080 px wide, metadata including location stripped (`-map_metadata -1`, no `udta`/`©xyz` atoms), and audio extracted;

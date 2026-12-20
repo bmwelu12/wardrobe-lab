@@ -190,3 +190,56 @@ class AnalysisResult(Base):
 
     item: Mapped[Item] = relationship(back_populates="results")
     mask: Mapped[ItemMask] = relationship()
+
+
+class Storyboard(Base):
+    """A Content Studio board: an ordered set of scenes for one experiment."""
+
+    __tablename__ = "storyboards"
+    __table_args__ = (
+        CheckConstraint("format IN ('9:16', '4:5', '1:1')", name="storyboard_format"),
+        CheckConstraint("ground IN ('ivory', 'espresso')", name="storyboard_ground"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    experiment_id: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(200))
+    format: Mapped[str] = mapped_column(String(8), default="9:16")
+    ground: Mapped[str] = mapped_column(String(16), default="ivory")
+    # Owner-edited safe-zone margins per format: {"9:16": {"preset": "tiktok", "top": …}}.
+    safe_zones: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    scenes: Mapped[list[Scene]] = relationship(
+        back_populates="storyboard",
+        cascade="all, delete-orphan",
+        order_by="Scene.position",
+        lazy="selectin",
+    )
+
+
+class Scene(Base):
+    """One scene of a board. `text` is the owner's words; `bindings` are references to
+    stored records and results, pinned to the versions current when they were set."""
+
+    __tablename__ = "scenes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    storyboard_id: Mapped[int] = mapped_column(
+        ForeignKey("storyboards.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    template: Mapped[str] = mapped_column(String(32))
+    text: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    bindings: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=4000)
+    entrance: Mapped[str] = mapped_column(String(16), default="rise")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    storyboard: Mapped[Storyboard] = relationship(back_populates="scenes")

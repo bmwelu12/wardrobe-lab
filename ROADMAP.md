@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M3 and the Content Studio plan approved. M4 built, awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M4 and the Content Studio plan approved. M5 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -29,16 +29,16 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Synthetic fixtures with known masks; IoU ≥ 0.95 test.
 - **Checkpoint:** try on 5–10 of your real photos to tune the photographing protocol before you shoot the whole collection.
 
-### M4 — Colour analysis ✔ (awaiting review)
+### M4 — Colour analysis ✔
 - Colour science module (sRGB↔Lab, CIEDE2000 with the Sharma test pairs), colour-name table.
 - `colour.kmeans_lab v1`: silhouette k, merging, shares, HEX, histogram; also stores the low-res label map and sampled pixel positions the Studio animation needs.
 - Pipeline service with the analyzer registry, provenance and result caching.
 - Figures: palette strip, a*–b* plot, palette table. Methods page (first version).
 - Tests: known-proportion fixtures, determinism.
 
-### M5 — Content Studio I: stills *(new)*
+### M5 — Content Studio I: stills ✔ (awaiting review)
 - Studio nav section; scene frame with provenance line; safe-zone presets and overlay; ivory and espresso grounds; three formats.
-- Binding resolver (`/studio/resolve`), pinned versions, stale/broken states, caption tokens and the typed-number linter.
+- Binding resolver (scenes come back resolved from `/api/studio/…`), pinned versions, stale/broken states, caption tokens and the typed-number linter.
 - Templates with data available by then: experiment title card, specimen card (isolation, palette), colour extraction (static and animated, previewed in the browser), closing card.
 - Export: PNG, SVG, transparent PNG overlay, zip bundle with `sources.json`/`sources.txt`.
 - Tests: exact sizes, alpha in overlays, the linter, the manifest covering every token, blocked export on missing data, the safe-zone guard.

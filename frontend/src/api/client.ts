@@ -1,6 +1,6 @@
 import type { components } from "./schema";
 
-type Schemas = components["schemas"];
+export type Schemas = components["schemas"];
 export type Health = Schemas["Health"];
 export type Item = Schemas["ItemOut"];
 export type ItemRecord = Schemas["RecordOut"];
@@ -18,6 +18,11 @@ export type ColourValues = Schemas["ColourValues"];
 export type ColourCluster = Schemas["ColourCluster"];
 export type ColourSummary = Schemas["ColourSummary"];
 export type Method = Schemas["MethodOut"];
+export type Storyboard = Schemas["StoryboardOut"];
+export type StoryboardUpdate = Schemas["StoryboardUpdate"];
+export type Scene = Schemas["SceneOut"];
+export type SceneUpdate = Schemas["SceneUpdate"];
+export type Template = Schemas["TemplateOut"];
 
 export interface ItemFilters {
   type?: ItemType;
@@ -74,6 +79,12 @@ function query(filters: ItemFilters): string {
   return s ? `?${s}` : "";
 }
 
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
 export const api = {
   health: (signal?: AbortSignal) => request<Health>("/health", { signal }),
   vocabulary: (signal?: AbortSignal) => request<Vocabulary>("/vocabulary", { signal }),
@@ -117,4 +128,30 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ version }),
     }),
+  templates: (signal?: AbortSignal) => request<Template[]>("/studio/templates", { signal }),
+  listStoryboards: (signal?: AbortSignal) =>
+    request<Storyboard[]>("/studio/storyboards", { signal }),
+  getStoryboard: (id: number, signal?: AbortSignal) =>
+    request<Storyboard>(`/studio/storyboards/${id}`, { signal }),
+  createStoryboard: (title: string) =>
+    request<Storyboard>("/studio/storyboards", json("POST", { title, experiment_id: "e001" })),
+  updateStoryboard: (id: number, update: StoryboardUpdate) =>
+    request<Storyboard>(`/studio/storyboards/${id}`, json("PATCH", update)),
+  deleteStoryboard: (id: number) =>
+    request<void>(`/studio/storyboards/${id}`, { method: "DELETE" }),
+  addScene: (boardId: number, template: string, itemId: number | null = null) =>
+    request<Storyboard>(
+      `/studio/storyboards/${boardId}/scenes`,
+      json("POST", { template, item_id: itemId }),
+    ),
+  orderScenes: (boardId: number, sceneIds: number[]) =>
+    request<Storyboard>(
+      `/studio/storyboards/${boardId}/order`,
+      json("PUT", { scene_ids: sceneIds }),
+    ),
+  updateScene: (id: number, update: SceneUpdate) =>
+    request<Scene>(`/studio/scenes/${id}`, json("PATCH", update)),
+  updateBindings: (id: number) =>
+    request<Scene>(`/studio/scenes/${id}/update-bindings`, { method: "POST" }),
+  deleteScene: (id: number) => request<void>(`/studio/scenes/${id}`, { method: "DELETE" }),
 };

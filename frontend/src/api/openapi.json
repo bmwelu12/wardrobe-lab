@@ -1615,6 +1615,636 @@
         "title": "ResultProvenance",
         "type": "object"
       },
+      "SafeZone": {
+        "additionalProperties": false,
+        "properties": {
+          "bottom": {
+            "maximum": 900.0,
+            "minimum": 0.0,
+            "title": "Bottom",
+            "type": "integer"
+          },
+          "left": {
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Left",
+            "type": "integer"
+          },
+          "preset": {
+            "maxLength": 32,
+            "title": "Preset",
+            "type": "string"
+          },
+          "right": {
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Right",
+            "type": "integer"
+          },
+          "top": {
+            "maximum": 900.0,
+            "minimum": 0.0,
+            "title": "Top",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "preset",
+          "top",
+          "right",
+          "bottom",
+          "left"
+        ],
+        "title": "SafeZone",
+        "type": "object"
+      },
+      "SceneCluster": {
+        "properties": {
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "lab": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Lab",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hex",
+          "share",
+          "name",
+          "lab"
+        ],
+        "title": "SceneCluster",
+        "type": "object"
+      },
+      "SceneColour": {
+        "properties": {
+          "clusters": {
+            "items": {
+              "$ref": "#/components/schemas/SceneCluster"
+            },
+            "title": "Clusters",
+            "type": "array"
+          },
+          "k": {
+            "title": "K",
+            "type": "integer"
+          },
+          "n_pixels": {
+            "title": "N Pixels",
+            "type": "integer"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "integer"
+          },
+          "samples": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "version",
+          "k",
+          "n_pixels",
+          "clusters",
+          "samples"
+        ],
+        "title": "SceneColour",
+        "type": "object"
+      },
+      "SceneCounts": {
+        "properties": {
+          "colour_measured": {
+            "title": "Colour Measured",
+            "type": "integer"
+          },
+          "specimens": {
+            "title": "Specimens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "specimens",
+          "colour_measured"
+        ],
+        "title": "SceneCounts",
+        "type": "object"
+      },
+      "SceneCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "title": "SceneCreate",
+        "type": "object"
+      },
+      "SceneData": {
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experiment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneExperiment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneMask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "SceneData",
+        "type": "object"
+      },
+      "SceneExperiment": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "question"
+        ],
+        "title": "SceneExperiment",
+        "type": "object"
+      },
+      "SceneIssue": {
+        "properties": {
+          "level": {
+            "enum": [
+              "block",
+              "warn"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "message"
+        ],
+        "title": "SceneIssue",
+        "type": "object"
+      },
+      "SceneItem": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Family"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "catalogue_number",
+          "name",
+          "category",
+          "type",
+          "print_family"
+        ],
+        "title": "SceneItem",
+        "type": "object"
+      },
+      "SceneMask": {
+        "properties": {
+          "coverage": {
+            "title": "Coverage",
+            "type": "number"
+          },
+          "cutout": {
+            "title": "Cutout",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          },
+          "working": {
+            "title": "Working",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "coverage",
+          "warnings",
+          "cutout",
+          "working",
+          "width",
+          "height"
+        ],
+        "title": "SceneMask",
+        "type": "object"
+      },
+      "SceneOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "scene_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Scene Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scene_ids"
+        ],
+        "title": "SceneOrder",
+        "type": "object"
+      },
+      "SceneOut": {
+        "properties": {
+          "bindings": {
+            "additionalProperties": true,
+            "title": "Bindings",
+            "type": "object"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SceneData"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "entrance": {
+            "title": "Entrance",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/SceneIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SceneSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "stale",
+              "missing",
+              "broken"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          },
+          "text": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Text",
+            "type": "object"
+          },
+          "tokens": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TokenValue"
+            },
+            "title": "Tokens",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "template",
+          "text",
+          "bindings",
+          "duration_ms",
+          "entrance",
+          "status",
+          "issues",
+          "data",
+          "tokens",
+          "sources"
+        ],
+        "title": "SceneOut",
+        "type": "object"
+      },
+      "SceneSource": {
+        "properties": {
+          "analyzer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyzer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "input_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Hash"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mask_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Version"
+          },
+          "params_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params Hash"
+          },
+          "result_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "SceneSource",
+        "type": "object"
+      },
+      "SceneUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_ms": {
+            "anyOf": [
+              {
+                "maximum": 15000.0,
+                "minimum": 500.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "entrance": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "fade",
+                  "rise",
+                  "draw",
+                  "type"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrance"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 600,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "SceneUpdate",
+        "type": "object"
+      },
       "StatementKind": {
         "enum": [
           "measured",
@@ -1639,6 +2269,177 @@
           "description"
         ],
         "title": "StatementKindInfo",
+        "type": "object"
+      },
+      "StoryboardCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "const": "e001",
+            "default": "e001",
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "StoryboardCreate",
+        "type": "object"
+      },
+      "StoryboardOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "9:16",
+              "4:5",
+              "1:1"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "ground": {
+            "enum": [
+              "ivory",
+              "espresso"
+            ],
+            "title": "Ground",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "safe_zones": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SafeZone"
+            },
+            "propertyNames": {
+              "enum": [
+                "9:16",
+                "4:5",
+                "1:1"
+              ]
+            },
+            "title": "Safe Zones",
+            "type": "object"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/SceneOut"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "experiment_id",
+          "title",
+          "format",
+          "ground",
+          "safe_zones",
+          "created_at",
+          "updated_at",
+          "scenes"
+        ],
+        "title": "StoryboardOut",
+        "type": "object"
+      },
+      "StoryboardUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "9:16",
+                  "4:5",
+                  "1:1"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "ground": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ivory",
+                  "espresso"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground"
+          },
+          "safe_zones": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/SafeZone"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "9:16",
+                    "4:5",
+                    "1:1"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safe Zones"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "StoryboardUpdate",
         "type": "object"
       },
       "StrokeIn": {
@@ -1683,6 +2484,74 @@
           "points"
         ],
         "title": "StrokeIn",
+        "type": "object"
+      },
+      "TemplateOut": {
+        "properties": {
+          "animated": {
+            "title": "Animated",
+            "type": "boolean"
+          },
+          "default_text": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Default Text",
+            "type": "object"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs_colour": {
+            "title": "Needs Colour",
+            "type": "boolean"
+          },
+          "needs_item": {
+            "title": "Needs Item",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "needs_item",
+          "needs_colour",
+          "animated",
+          "default_text"
+        ],
+        "title": "TemplateOut",
+        "type": "object"
+      },
+      "TokenValue": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "measured",
+              "recorded"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "kind",
+          "source"
+        ],
+        "title": "TokenValue",
         "type": "object"
       },
       "UploadResult": {
@@ -1800,7 +2669,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2623,6 +3492,451 @@
         "summary": "Statement Kinds",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/api/studio/scenes/{scene_id}": {
+      "delete": {
+        "operationId": "delete_scene_api_studio_scenes__scene_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Scene",
+        "tags": [
+          "studio"
+        ]
+      },
+      "patch": {
+        "operationId": "update_scene_api_studio_scenes__scene_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Scene",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/scenes/{scene_id}/update-bindings": {
+      "post": {
+        "operationId": "refresh_bindings_api_studio_scenes__scene_id__update_bindings_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Bindings",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/storyboards": {
+      "get": {
+        "operationId": "list_boards_api_studio_storyboards_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoryboardOut"
+                  },
+                  "title": "Response List Boards Api Studio Storyboards Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Boards",
+        "tags": [
+          "studio"
+        ]
+      },
+      "post": {
+        "operationId": "create_board_api_studio_storyboards_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoryboardCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Board",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/storyboards/{board_id}": {
+      "delete": {
+        "operationId": "delete_board_api_studio_storyboards__board_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "board_id",
+            "required": true,
+            "schema": {
+              "title": "Board Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Board",
+        "tags": [
+          "studio"
+        ]
+      },
+      "get": {
+        "operationId": "read_board_api_studio_storyboards__board_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "board_id",
+            "required": true,
+            "schema": {
+              "title": "Board Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Board",
+        "tags": [
+          "studio"
+        ]
+      },
+      "patch": {
+        "operationId": "update_board_api_studio_storyboards__board_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "board_id",
+            "required": true,
+            "schema": {
+              "title": "Board Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoryboardUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Board",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/storyboards/{board_id}/order": {
+      "put": {
+        "operationId": "reorder_api_studio_storyboards__board_id__order_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "board_id",
+            "required": true,
+            "schema": {
+              "title": "Board Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/storyboards/{board_id}/scenes": {
+      "post": {
+        "operationId": "add_scene_api_studio_storyboards__board_id__scenes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "board_id",
+            "required": true,
+            "schema": {
+              "title": "Board Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Scene",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/templates": {
+      "get": {
+        "operationId": "list_templates_api_studio_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateOut"
+                  },
+                  "title": "Response List Templates Api Studio Templates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Templates",
+        "tags": [
+          "studio"
         ]
       }
     },
