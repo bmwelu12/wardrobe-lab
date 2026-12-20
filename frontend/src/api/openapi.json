@@ -1,6 +1,69 @@
 {
   "components": {
     "schemas": {
+      "Body_upload_items_api_items_post": {
+        "properties": {
+          "files": {
+            "description": "One or more photographs",
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "format": "binary",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "Body_upload_items_api_items_post",
+        "type": "object"
+      },
+      "DuplicateOut": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "existing_id": {
+            "title": "Existing Id",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "existing_id",
+          "catalogue_number"
+        ],
+        "title": "DuplicateOut",
+        "type": "object"
+      },
+      "FileKind": {
+        "enum": [
+          "working",
+          "thumb"
+        ],
+        "title": "FileKind",
+        "type": "string"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -13,12 +76,439 @@
             "type": "string"
           }
         },
-        "required": ["status", "version"],
+        "required": [
+          "status",
+          "version"
+        ],
         "title": "Health",
         "type": "object"
       },
+      "ItemFiles": {
+        "properties": {
+          "thumb": {
+            "title": "Thumb",
+            "type": "string"
+          },
+          "working": {
+            "title": "Working",
+            "type": "string"
+          }
+        },
+        "required": [
+          "working",
+          "thumb"
+        ],
+        "title": "ItemFiles",
+        "type": "object"
+      },
+      "ItemOut": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "files": {
+            "$ref": "#/components/schemas/ItemFiles"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ItemProvenance"
+          },
+          "record": {
+            "$ref": "#/components/schemas/RecordOut"
+          }
+        },
+        "required": [
+          "id",
+          "catalogue_number",
+          "created_at",
+          "record",
+          "provenance",
+          "files"
+        ],
+        "title": "ItemOut",
+        "type": "object"
+      },
+      "ItemProvenance": {
+        "description": "How the working image was produced. Facts about the file, not measurements.",
+        "properties": {
+          "byte_size": {
+            "title": "Byte Size",
+            "type": "integer"
+          },
+          "exif_orientation": {
+            "title": "Exif Orientation",
+            "type": "integer"
+          },
+          "had_alpha": {
+            "title": "Had Alpha",
+            "type": "boolean"
+          },
+          "had_icc_profile": {
+            "title": "Had Icc Profile",
+            "type": "boolean"
+          },
+          "low_resolution": {
+            "title": "Low Resolution",
+            "type": "boolean"
+          },
+          "normalise_version": {
+            "title": "Normalise Version",
+            "type": "string"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "scale_factor": {
+            "title": "Scale Factor",
+            "type": "number"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source_format": {
+            "title": "Source Format",
+            "type": "string"
+          },
+          "source_height": {
+            "title": "Source Height",
+            "type": "integer"
+          },
+          "source_width": {
+            "title": "Source Width",
+            "type": "integer"
+          },
+          "working_height": {
+            "title": "Working Height",
+            "type": "integer"
+          },
+          "working_width": {
+            "title": "Working Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sha256",
+          "original_filename",
+          "source_format",
+          "byte_size",
+          "source_width",
+          "source_height",
+          "working_width",
+          "working_height",
+          "scale_factor",
+          "exif_orientation",
+          "had_icc_profile",
+          "had_alpha",
+          "low_resolution",
+          "normalise_version"
+        ],
+        "title": "ItemProvenance",
+        "type": "object"
+      },
+      "ItemType": {
+        "enum": [
+          "garment",
+          "accessory",
+          "shoe",
+          "bag"
+        ],
+        "title": "ItemType",
+        "type": "string"
+      },
+      "PrintFamily": {
+        "enum": [
+          "leopard",
+          "cheetah",
+          "jaguar",
+          "zebra",
+          "tiger",
+          "snake",
+          "giraffe",
+          "cow",
+          "other",
+          "none"
+        ],
+        "title": "PrintFamily",
+        "type": "string"
+      },
+      "RecordOut": {
+        "properties": {
+          "acquired_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquired On"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "kind": {
+            "const": "recorded",
+            "default": "recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintFamily"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "times_worn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Times Worn"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "category",
+          "print_family",
+          "brand",
+          "acquired_on",
+          "price",
+          "times_worn",
+          "notes",
+          "updated_at"
+        ],
+        "title": "RecordOut",
+        "type": "object"
+      },
+      "RecordUpdate": {
+        "additionalProperties": false,
+        "description": "Partial update of the owner's record. Only fields sent are changed;\nsending null or an empty string clears a field.",
+        "properties": {
+          "acquired_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquired On"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintFamily"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "times_worn": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Times Worn"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RecordUpdate",
+        "type": "object"
+      },
+      "RejectedOut": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "reason"
+        ],
+        "title": "RejectedOut",
+        "type": "object"
+      },
       "StatementKind": {
-        "enum": ["measured", "recorded", "opinion"],
+        "enum": [
+          "measured",
+          "recorded",
+          "opinion"
+        ],
         "title": "StatementKind",
         "type": "string"
       },
@@ -32,8 +522,121 @@
             "$ref": "#/components/schemas/StatementKind"
           }
         },
-        "required": ["kind", "description"],
+        "required": [
+          "kind",
+          "description"
+        ],
         "title": "StatementKindInfo",
+        "type": "object"
+      },
+      "UploadResult": {
+        "properties": {
+          "created": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "title": "Created",
+            "type": "array"
+          },
+          "duplicates": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateOut"
+            },
+            "title": "Duplicates",
+            "type": "array"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedOut"
+            },
+            "title": "Rejected",
+            "type": "array"
+          }
+        },
+        "required": [
+          "created",
+          "duplicates",
+          "rejected"
+        ],
+        "title": "UploadResult",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "Vocabulary": {
+        "properties": {
+          "category_suggestions": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ItemType"
+            },
+            "title": "Category Suggestions",
+            "type": "object"
+          },
+          "print_families": {
+            "items": {
+              "$ref": "#/components/schemas/PrintFamily"
+            },
+            "title": "Print Families",
+            "type": "array"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/ItemType"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "types",
+          "print_families",
+          "category_suggestions"
+        ],
+        "title": "Vocabulary",
         "type": "object"
       }
     }
@@ -41,7 +644,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -61,7 +664,322 @@
           }
         },
         "summary": "Health",
-        "tags": ["meta"]
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/api/items": {
+      "get": {
+        "operationId": "list_items_api_items_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ItemType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "print_family",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PrintFamily"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Print Family"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ItemOut"
+                  },
+                  "title": "Response List Items Api Items Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Items",
+        "tags": [
+          "items"
+        ]
+      },
+      "post": {
+        "operationId": "upload_items_api_items_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_items_api_items_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Items",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/items/{item_id}": {
+      "delete": {
+        "operationId": "delete_item_api_items__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Item",
+        "tags": [
+          "items"
+        ]
+      },
+      "get": {
+        "operationId": "get_item_api_items__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Item",
+        "tags": [
+          "items"
+        ]
+      },
+      "patch": {
+        "operationId": "update_record_api_items__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Record",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/items/{item_id}/files/{kind}": {
+      "get": {
+        "operationId": "get_file_api_items__item_id__files__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FileKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {},
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get File",
+        "tags": [
+          "items"
+        ]
       }
     },
     "/api/statement-kinds": {
@@ -84,7 +1002,30 @@
           }
         },
         "summary": "Statement Kinds",
-        "tags": ["meta"]
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/api/vocabulary": {
+      "get": {
+        "operationId": "vocabulary_api_vocabulary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vocabulary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Vocabulary",
+        "tags": [
+          "items"
+        ]
       }
     }
   }

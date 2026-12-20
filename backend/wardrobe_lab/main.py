@@ -6,12 +6,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from wardrobe_lab import __version__
-from wardrobe_lab.api import meta
+from wardrobe_lab.api import items, meta
 from wardrobe_lab.config import Settings, get_settings
+from wardrobe_lab.storage.db import database_url, make_engine, migrate, session_factory
+from wardrobe_lab.storage.files import FileStore
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    url = database_url(settings.data_dir)
+    migrate(url)
+    engine = make_engine(url)
     app = FastAPI(
         title="The Wardrobe Lab",
         version=__version__,
@@ -24,7 +30,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(meta.router, prefix="/api")
+    app.include_router(items.router, prefix="/api")
     app.state.settings = settings
+    app.state.engine = engine
+    app.state.session_factory = session_factory(engine)
+    app.state.store = FileStore(settings.data_dir)
     return app
 
 
@@ -33,7 +43,6 @@ def run() -> None:
     import uvicorn
 
     settings = get_settings()
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
 
 

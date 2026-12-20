@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { mockApi, vocabulary } from "./test/mockApi";
 
 function renderAt(path: string) {
   return render(
@@ -11,16 +12,17 @@ function renderAt(path: string) {
   );
 }
 
+const baseRoutes = {
+  "GET /api/health": { status: "ok", version: "0.1.0" },
+  "GET /api/items": [],
+  "GET /api/vocabulary": vocabulary,
+};
+
 describe("App", () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ status: "ok", version: "0.1.0" }))),
-    );
-  });
   afterEach(() => vi.unstubAllGlobals());
 
   it("shows the masthead, navigation and API status", async () => {
+    mockApi(baseRoutes);
     renderAt("/");
     expect(screen.getByText("The Wardrobe Lab")).toBeInTheDocument();
     expect(screen.getByText(/No specimens analysed · Analysis not yet run/)).toBeInTheDocument();
@@ -34,15 +36,18 @@ describe("App", () => {
       vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))),
     );
     renderAt("/");
-    expect(await screen.findByText(/not running/)).toBeInTheDocument();
+    expect(await screen.findByText(/API · not running/)).toBeInTheDocument();
+    expect(await screen.findByText(/Could not load the archive/)).toBeInTheDocument();
   });
 
   it("marks unbuilt sections with their milestone", () => {
+    mockApi(baseRoutes);
     renderAt("/similarity");
     expect(screen.getByText(/arrives in milestone M6/)).toBeInTheDocument();
   });
 
   it("labels every figure and finding on the style sheet as example data", () => {
+    mockApi(baseRoutes);
     renderAt("/style");
     expect(screen.getByRole("note")).toHaveTextContent(/example data for layout only/);
     for (const fig of screen.getAllByRole("figure")) {

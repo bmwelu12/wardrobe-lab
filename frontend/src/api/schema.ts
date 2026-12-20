@@ -4,112 +4,584 @@
  */
 
 export interface paths {
-  "/api/health": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health */
+        get: operations["health_api_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Health */
-    get: operations["health_api_health_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/statement-kinds": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/api/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items */
+        get: operations["list_items_api_items_get"];
+        put?: never;
+        /** Upload Items */
+        post: operations["upload_items_api_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Statement Kinds */
-    get: operations["statement_kinds_api_statement_kinds_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
+    "/api/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Item */
+        get: operations["get_item_api_items__item_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Item */
+        delete: operations["delete_item_api_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Record */
+        patch: operations["update_record_api_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/items/{item_id}/files/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File */
+        get: operations["get_file_api_items__item_id__files__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/statement-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statement Kinds */
+        get: operations["statement_kinds_api_statement_kinds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vocabulary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vocabulary */
+        get: operations["vocabulary_api_vocabulary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    /** Health */
-    Health: {
-      /**
-       * Status
-       * @constant
-       */
-      status: "ok";
-      /** Version */
-      version: string;
+    schemas: {
+        /** Body_upload_items_api_items_post */
+        Body_upload_items_api_items_post: {
+            /**
+             * Files
+             * @description One or more photographs
+             */
+            files: string[];
+        };
+        /** DuplicateOut */
+        DuplicateOut: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Existing Id */
+            existing_id: number;
+            /** Filename */
+            filename: string;
+        };
+        /**
+         * FileKind
+         * @enum {string}
+         */
+        FileKind: "working" | "thumb";
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Health */
+        Health: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "ok";
+            /** Version */
+            version: string;
+        };
+        /** ItemFiles */
+        ItemFiles: {
+            /** Thumb */
+            thumb: string;
+            /** Working */
+            working: string;
+        };
+        /** ItemOut */
+        ItemOut: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            files: components["schemas"]["ItemFiles"];
+            /** Id */
+            id: number;
+            provenance: components["schemas"]["ItemProvenance"];
+            record: components["schemas"]["RecordOut"];
+        };
+        /**
+         * ItemProvenance
+         * @description How the working image was produced. Facts about the file, not measurements.
+         */
+        ItemProvenance: {
+            /** Byte Size */
+            byte_size: number;
+            /** Exif Orientation */
+            exif_orientation: number;
+            /** Had Alpha */
+            had_alpha: boolean;
+            /** Had Icc Profile */
+            had_icc_profile: boolean;
+            /** Low Resolution */
+            low_resolution: boolean;
+            /** Normalise Version */
+            normalise_version: string;
+            /** Original Filename */
+            original_filename: string;
+            /** Scale Factor */
+            scale_factor: number;
+            /** Sha256 */
+            sha256: string;
+            /** Source Format */
+            source_format: string;
+            /** Source Height */
+            source_height: number;
+            /** Source Width */
+            source_width: number;
+            /** Working Height */
+            working_height: number;
+            /** Working Width */
+            working_width: number;
+        };
+        /**
+         * ItemType
+         * @enum {string}
+         */
+        ItemType: "garment" | "accessory" | "shoe" | "bag";
+        /**
+         * PrintFamily
+         * @enum {string}
+         */
+        PrintFamily: "leopard" | "cheetah" | "jaguar" | "zebra" | "tiger" | "snake" | "giraffe" | "cow" | "other" | "none";
+        /** RecordOut */
+        RecordOut: {
+            /** Acquired On */
+            acquired_on: string | null;
+            /** Brand */
+            brand: string | null;
+            /** Category */
+            category: string | null;
+            /**
+             * Kind
+             * @default recorded
+             * @constant
+             */
+            kind: "recorded";
+            /** Name */
+            name: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Price */
+            price: string | null;
+            print_family: components["schemas"]["PrintFamily"] | null;
+            /** Times Worn */
+            times_worn: number | null;
+            type: components["schemas"]["ItemType"] | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * RecordUpdate
+         * @description Partial update of the owner's record. Only fields sent are changed;
+         *     sending null or an empty string clears a field.
+         */
+        RecordUpdate: {
+            /** Acquired On */
+            acquired_on?: string | null;
+            /** Brand */
+            brand?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Price */
+            price?: number | string | null;
+            print_family?: components["schemas"]["PrintFamily"] | null;
+            /** Times Worn */
+            times_worn?: number | null;
+            type?: components["schemas"]["ItemType"] | null;
+        };
+        /** RejectedOut */
+        RejectedOut: {
+            /** Filename */
+            filename: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * StatementKind
+         * @enum {string}
+         */
+        StatementKind: "measured" | "recorded" | "opinion";
+        /** StatementKindInfo */
+        StatementKindInfo: {
+            /** Description */
+            description: string;
+            kind: components["schemas"]["StatementKind"];
+        };
+        /** UploadResult */
+        UploadResult: {
+            /** Created */
+            created: components["schemas"]["ItemOut"][];
+            /** Duplicates */
+            duplicates: components["schemas"]["DuplicateOut"][];
+            /** Rejected */
+            rejected: components["schemas"]["RejectedOut"][];
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /** Vocabulary */
+        Vocabulary: {
+            /** Category Suggestions */
+            category_suggestions: {
+                [key: string]: string[];
+            };
+            /** Print Families */
+            print_families: components["schemas"]["PrintFamily"][];
+            /** Types */
+            types: components["schemas"]["ItemType"][];
+        };
     };
-    /**
-     * StatementKind
-     * @enum {string}
-     */
-    StatementKind: "measured" | "recorded" | "opinion";
-    /** StatementKindInfo */
-    StatementKindInfo: {
-      /** Description */
-      description: string;
-      kind: components["schemas"]["StatementKind"];
-    };
-  };
-  responses: never;
-  parameters: never;
-  requestBodies: never;
-  headers: never;
-  pathItems: never;
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  health_api_health_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    health_api_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          "application/json": components["schemas"]["Health"];
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
         };
-      };
     };
-  };
-  statement_kinds_api_statement_kinds_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    list_items_api_items_get: {
+        parameters: {
+            query?: {
+                type?: components["schemas"]["ItemType"] | null;
+                print_family?: components["schemas"]["PrintFamily"] | null;
+                category?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          "application/json": components["schemas"]["StatementKindInfo"][];
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
-      };
     };
-  };
+    upload_items_api_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_items_api_items_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_api_items__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_api_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_record_api_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_api_items__item_id__files__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+                kind: components["schemas"]["FileKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    statement_kinds_api_statement_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementKindInfo"][];
+                };
+            };
+        };
+    };
+    vocabulary_api_vocabulary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vocabulary"];
+                };
+            };
+        };
+    };
 }

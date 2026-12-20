@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wardrobe-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "The Wardrobe Lab: computational experiments on a personal wardrobe"
 requires-python = ">=3.11"
 dependencies = [
@@ -35,6 +35,9 @@ dev = [
 [project.scripts]
 wardrobe-lab = "wardrobe_lab.main:run"
 
+[tool.setuptools.package-data]
+"wardrobe_lab.storage.migrations" = ["script.py.mako"]
+
 [tool.setuptools.packages.find]
 include = ["wardrobe_lab*"]
 
@@ -44,6 +47,8 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+# Typographic characters (×, ÷, –, ΔE) are deliberate in docs and labels.
+ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.mypy]
 python_version = "3.11"

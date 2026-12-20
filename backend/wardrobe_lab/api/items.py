@@ -1,0 +1,159 @@
+"""Collection routes: upload, list, read, update, delete, serve images."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy import func, or_, select
+
+from wardrobe_lab.api.deps import SessionDep, SettingsDep, StoreDep
+from wardrobe_lab.api.schemas import (
+    DuplicateOut,
+    ItemFiles,
+    ItemOut,
+    ItemProvenance,
+    RecordOut,
+    RecordUpdate,
+    RejectedOut,
+    UploadResult,
+    Vocabulary,
+)
+from wardrobe_lab.services.ingest import Created, Duplicate, ingest
+from wardrobe_lab.storage.files import SERVED_FILES, FileKind
+from wardrobe_lab.storage.models import Item, ItemRecord
+from wardrobe_lab.vocab import CATEGORY_SUGGESTIONS, ItemType, PrintFamily
+
+router = APIRouter(tags=["items"])
+
+
+def to_out(item: Item) -> ItemOut:
+    base = f"/api/items/{item.id}/files"
+    return ItemOut(
+        id=item.id,
+        catalogue_number=item.catalogue_number,
+        created_at=item.created_at,
+        record=RecordOut.model_validate(item.record),
+        provenance=ItemProvenance.model_validate(item, from_attributes=True),
+        files=ItemFiles(working=f"{base}/working", thumb=f"{base}/thumb"),
+    )
+
+
+def get_item_or_404(session: SessionDep, item_id: int) -> Item:
+    item = session.get(Item, item_id)
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no specimen with id {item_id}")
+    return item
+
+
+@router.get("/vocabulary", response_model=Vocabulary)
+def vocabulary() -> Vocabulary:
+    return Vocabulary(
+        types=list(ItemType),
+        print_families=list(PrintFamily),
+        category_suggestions=CATEGORY_SUGGESTIONS,
+    )
+
+
+@router.post("/items", response_model=UploadResult)
+async def upload_items(
+    session: SessionDep,
+    store: StoreDep,
+    settings: SettingsDep,
+    files: Annotated[list[UploadFile], File(description="One or more photographs")],
+) -> UploadResult:
+    result = UploadResult(created=[], duplicates=[], rejected=[])
+    for upload in files:
+        data = await upload.read(settings.max_upload_bytes + 1)
+        if len(data) > settings.max_upload_bytes:
+            limit_mb = settings.max_upload_bytes // 1_000_000
+            result.rejected.append(
+                RejectedOut(
+                    filename=upload.filename or "upload", reason=f"larger than {limit_mb} MB"
+                )
+            )
+            continue
+        outcome = ingest(
+            session, store, upload.filename, data, long_side=settings.working_long_side
+        )
+        if isinstance(outcome, Created):
+            result.created.append(to_out(outcome.item))
+        elif isinstance(outcome, Duplicate):
+            result.duplicates.append(
+                DuplicateOut(
+                    filename=outcome.filename,
+                    existing_id=outcome.existing.id,
+                    catalogue_number=outcome.existing.catalogue_number,
+                )
+            )
+        else:
+            result.rejected.append(RejectedOut(filename=outcome.filename, reason=outcome.reason))
+    return result
+
+
+@router.get("/items", response_model=list[ItemOut])
+def list_items(
+    session: SessionDep,
+    type: ItemType | None = None,
+    print_family: PrintFamily | None = None,
+    category: str | None = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+) -> list[ItemOut]:
+    stmt = select(Item).join(Item.record).order_by(Item.id)
+    if type is not None:
+        stmt = stmt.where(ItemRecord.type == type)
+    if print_family is not None:
+        stmt = stmt.where(ItemRecord.print_family == print_family)
+    if category:
+        stmt = stmt.where(func.lower(ItemRecord.category) == category.strip().lower())
+    if q and q.strip():
+        pattern = f"%{q.strip().lower()}%"
+        stmt = stmt.where(
+            or_(
+                func.lower(ItemRecord.name).like(pattern),
+                func.lower(ItemRecord.brand).like(pattern),
+                func.lower(ItemRecord.category).like(pattern),
+                func.lower(ItemRecord.notes).like(pattern),
+                func.lower(Item.original_filename).like(pattern),
+            )
+        )
+    return [to_out(i) for i in session.scalars(stmt).unique()]
+
+
+@router.get("/items/{item_id}", response_model=ItemOut)
+def get_item(session: SessionDep, item_id: int) -> ItemOut:
+    return to_out(get_item_or_404(session, item_id))
+
+
+@router.patch("/items/{item_id}", response_model=ItemOut)
+def update_record(session: SessionDep, item_id: int, update: RecordUpdate) -> ItemOut:
+    item = get_item_or_404(session, item_id)
+    for field in update.model_fields_set:
+        setattr(item.record, field, getattr(update, field))
+    session.commit()
+    session.refresh(item)
+    return to_out(item)
+
+
+@router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_item(session: SessionDep, store: StoreDep, item_id: int) -> Response:
+    item = get_item_or_404(session, item_id)
+    session.delete(item)
+    session.commit()
+    store.delete_item(item_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/items/{item_id}/files/{kind}",
+    response_class=FileResponse,
+    responses={200: {"content": {"image/png": {}, "image/jpeg": {}}}},
+)
+def get_file(session: SessionDep, store: StoreDep, item_id: int, kind: FileKind) -> FileResponse:
+    get_item_or_404(session, item_id)
+    path = store.served_path(item_id, kind)
+    if not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{kind.value} image missing on disk")
+    _, media_type = SERVED_FILES[kind]
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, no-cache"})

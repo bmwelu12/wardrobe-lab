@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
     # Seed used by every stochastic analysis step (K-means, sampling, permutations).
     random_seed: int = 42
+    # Uploads: per-file size limit and the long side of the normalised working image.
+    max_upload_bytes: int = 50_000_000
+    working_long_side: int = 1024
 
     @field_validator("host")
     @classmethod

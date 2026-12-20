@@ -24,7 +24,7 @@
                                        │
                     data/  (git-ignored)
                     ├── lab.sqlite3
-                    └── items/<item_id>/original.<ext>, working.png, mask_v<n>.png, cutout.png
+                    └── items/<item_id>/original.<ext>, working.png, thumb.jpg, mask_v<n>.png, cutout.png
 ```
 
 Analysis runs on the backend because OpenCV and scikit-learn live in Python. The frontend never computes a measurement; it only displays them and evaluates nothing but layout. The one exception is the styling rules preview, which calls the backend.
@@ -112,7 +112,7 @@ class Analyzer(Protocol):
 So that measurements are comparable across photos taken at different distances and resolutions:
 
 1. Apply EXIF orientation; convert to sRGB (embedded ICC profile honoured via Pillow `ImageCms`, otherwise assumed sRGB); drop alpha onto white.
-2. Resize so the long side is **1024 px** (`INTER_AREA`). Record the scale factor.
+2. Resize so the long side is **1024 px** (`INTER_AREA`). Record the scale factor. Smaller images are never upscaled; they are flagged `low_resolution`.
 3. Optional grey-world white balance, **off by default** (it would distort the colours the experiment measures). If the owner photographs a grey card, a card-based correction can be enabled per session (later phase).
 
 Scale-dependent metrics (motif size, motif density) are also reported relative to the item's bounding box, since a scarf photographed close up and a coat photographed whole differ in physical scale. This limitation is stated on the Methods page.
@@ -208,8 +208,8 @@ rules:
 
 | Table | Key columns |
 |---|---|
-| `items` | id, created_at, sha256, original_path, working_path, width, height, scale_factor |
-| `item_records` (recorded) | item_id, name, type, category, print_family, brand, acquired_on, price, times_worn, notes |
+| `items` | id (AUTOINCREMENT, = catalogue number, never reused), created_at, sha256, original_filename, source_format, byte_size, source/working size, scale_factor, exif_orientation, had_icc_profile, had_alpha, low_resolution, normalise_version |
+| `item_records` (recorded) | item_id, name, type, category, print_family, brand, acquired_on, price, times_worn, notes, updated_at |
 | `masks` | id, item_id, version, method, path, coverage, flags_json, is_current, created_by (`auto`/`owner`) |
 | `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params_json, params_hash, input_hash, status, failure_reason, values_json, duration_ms, created_at |
 | `collection_snapshots` | id, created_at, item_ids_json, scaler_json, similarity_path |
@@ -226,7 +226,8 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 |---|---|
 | `POST /items` (multipart) | Upload one or more photos |
 | `GET /items`, `GET /items/{id}`, `PATCH /items/{id}`, `DELETE /items/{id}` | Collection CRUD and recorded fields |
-| `GET /items/{id}/files/{kind}` | Serve original / working / mask / cutout (localhost only) |
+| `GET /items/{id}/files/{kind}` | Serve working / thumb (later mask / cutout). The original is never served: it may contain location data |
+| `GET /vocabulary` | Types, print families and category suggestions for recorded fields |
 | `POST /items/{id}/mask` | Submit corrections (rectangle, strokes) → new mask version |
 | `POST /items/{id}/analyse` | Run or refresh the pipeline |
 | `GET /collection/summary` | Collection-level distributions |

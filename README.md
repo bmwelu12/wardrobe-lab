@@ -4,7 +4,7 @@
 
 The Wardrobe Lab is a fashion technology platform that applies computer vision, data analysis and plain, readable styling rules to a real wardrobe. It also runs an original TikTok series: each episode is one **experiment** on the author's own clothes, with methods anyone can repeat.
 
-> **Status:** M1 (skeleton and design system) built; the style sheet at `/style` is ready for design review. No analysis runs yet. Plan and progress: [`ROADMAP.md`](ROADMAP.md).
+> **Status:** M2 built: upload, catalogue and record photographs (archive at `/`, one page per specimen). No analysis runs yet; background isolation is next (M3). Plan and progress: [`ROADMAP.md`](ROADMAP.md).
 
 ## Experiment 001: Can you quantify an obsession?
 
@@ -37,7 +37,7 @@ Photographs stay on the machine that runs the Lab:
 
 - The backend listens on `127.0.0.1` only.
 - Originals, masks, derived images and the SQLite database live in `data/`, which git ignores. The repository holds code and methods only, never photographs or results.
-- Location data (GPS) and other EXIF metadata are stripped from every derived image and export.
+- Location data (GPS) and other EXIF metadata are stripped from every derived image and export. The original upload is kept byte for byte, for reproducibility, and is never served to the browser or exported.
 - The Lab makes no network calls at runtime. Fonts are bundled.
 - The Lab is not deployed anywhere: it runs only on your own machine.
 

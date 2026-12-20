@@ -2,7 +2,9 @@ import { Outlet, Route, Routes } from "react-router-dom";
 import { useApiStatus } from "./api/useApiStatus";
 import { Masthead, Nav, Rule } from "./design";
 import { sections } from "./pages/navigation";
+import { ArchivePage } from "./pages/archive/ArchivePage";
 import { Placeholder } from "./pages/Placeholder";
+import { SpecimenPage } from "./pages/specimen/SpecimenPage";
 import { StyleSheet } from "./pages/StyleSheet";
 
 function ApiStatusLine() {
@@ -41,6 +43,9 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        <Route path="/" element={<ArchivePage />} />
+        <Route path="/specimens" element={<ArchivePage key="index" initialView="index" />} />
+        <Route path="/specimens/:id" element={<SpecimenPage />} />
         <Route path="/style" element={<StyleSheet />} />
         {sections
           .filter((s) => s.milestone)

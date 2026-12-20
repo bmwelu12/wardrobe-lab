@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1 built, awaiting design review of the style sheet page.
+> **Status:** Phase 1 approved on 2026-12-20. M1 approved; M2 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -10,14 +10,14 @@ AGENTS, README, REQUIREMENTS, DESIGN, ARCHITECTURE, ROADMAP, EXPERIMENTS. ✔
 
 Each milestone ends with passing tests and something visible. They are in build order; each depends on the one before.
 
-### M1 — Skeleton and design system ✔ (awaiting design review)
+### M1 — Skeleton and design system ✔
 - Monorepo layout (`backend/`, `frontend/`, `Makefile`), `pyproject.toml` (FastAPI, SQLAlchemy, Alembic, OpenCV-headless, Pillow, NumPy, scikit-learn, PyYAML, pytest, ruff, mypy), Vite + React + TS + Tailwind + D3 + Vitest.
 - `.gitignore` for `data/`; API bound to `127.0.0.1`; health route; OpenAPI → TS client generation.
 - Design tokens in Tailwind, bundled fonts, primitives: Masthead, Nav, Rule, Figure, Table, Annotation, Finding, StatementMarker, Button, Input.
 - A static "style sheet" page showing every primitive, for design review before any feature work.
 - **Checkpoint:** design review of the style sheet page.
 
-### M2 — Collection: upload, storage, records
+### M2 — Collection: upload, storage, records ✔ (awaiting review)
 - Upload (multi-file), SHA-256 dedupe, EXIF orientation + stripping, normalised working copy (1024 px long side, sRGB).
 - SQLite schema + Alembic migration; items and recorded fields CRUD; delete removes files.
 - Archive page (catalogue list, filters by type/category/print family) and Specimen page (photo, recorded fields).
