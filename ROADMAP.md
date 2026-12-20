@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M4 and the Content Studio plan approved. M5 built, awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M5 and the Content Studio plan approved. M6 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -36,7 +36,7 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Figures: palette strip, a*–b* plot, palette table. Methods page (first version).
 - Tests: known-proportion fixtures, determinism.
 
-### M5 — Content Studio I: stills ✔ (awaiting review)
+### M5 — Content Studio I: stills ✔
 - Studio nav section; scene frame with provenance line; safe-zone presets and overlay; ivory and espresso grounds; three formats.
 - Binding resolver (scenes come back resolved from `/api/studio/…`), pinned versions, stale/broken states, caption tokens and the typed-number linter.
 - Templates with data available by then: experiment title card, specimen card (isolation, palette), colour extraction (static and animated, previewed in the browser), closing card.
@@ -44,7 +44,7 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Tests: exact sizes, alpha in overlays, the linter, the manifest covering every token, blocked export on missing data, the safe-zone guard.
 - **Checkpoint:** you make the first real Experiment 001 stills (title, specimen cards, colour extraction) from your own collection.
 
-### M6 — Print structure and complexity
+### M6 — Print structure and complexity ✔ (awaiting review)
 - `print.structure v1` (edge density, motif density/size, contrast) and `texture.glcm_fft v1` (GLCM, entropy, FFT), storing edge maps, motif positions and tile grids.
 - Specimen page "Print" section with annotated figures; collection strip plots per metric; Print Intensity Index with editable weights.
 - Studio: pattern-analysis template (magnified sections, measured overlays); print measurements on specimen cards.

@@ -18,6 +18,11 @@ export type ColourValues = Schemas["ColourValues"];
 export type ColourCluster = Schemas["ColourCluster"];
 export type ColourSummary = Schemas["ColourSummary"];
 export type Method = Schemas["MethodOut"];
+export type PrintSummary = Schemas["PrintSummary"];
+export type PrintResult = Schemas["PrintResult"];
+export type PrintValues = Schemas["PrintValues"];
+export type TextureValues = Schemas["TextureValues"];
+export type PrintIndex = Schemas["PrintIndex"];
 export type Storyboard = Schemas["StoryboardOut"];
 export type StoryboardUpdate = Schemas["StoryboardUpdate"];
 export type Scene = Schemas["SceneOut"];
@@ -112,6 +117,14 @@ export const api = {
       body: JSON.stringify({ k }),
     }),
   methods: (signal?: AbortSignal) => request<Method[]>("/methods", { signal }),
+  getPrint: (id: number, signal?: AbortSignal) =>
+    request<PrintResult>(`/items/${id}/print`, { signal }),
+  printIndex: (weights: Record<string, number> = {}, signal?: AbortSignal) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(weights)) q.append("weights", `${k}:${v}`);
+    const s = q.toString();
+    return request<PrintIndex>(`/collection/print${s ? `?${s}` : ""}`, { signal });
+  },
   listMasks: (id: number, signal?: AbortSignal) =>
     request<MaskDetail[]>(`/items/${id}/masks`, { signal }),
   rerunIsolation: (id: number) =>

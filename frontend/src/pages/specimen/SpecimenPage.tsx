@@ -6,6 +6,7 @@ import { catalogueLabel, displayName } from "../labels";
 import { DeleteSpecimen } from "./DeleteSpecimen";
 import { ColourSection } from "./colour/ColourSection";
 import { IsolationSection } from "./isolation/IsolationSection";
+import { PrintSection } from "./print/PrintSection";
 import { Provenance } from "./Provenance";
 import { RecordForm } from "./RecordForm";
 
@@ -77,6 +78,7 @@ export function SpecimenPage() {
 
       <IsolationSection item={data} onChanged={reload} />
       <ColourSection item={data} onChanged={reload} />
+      <PrintSection item={data} onChanged={reload} />
 
       <section aria-label="Analysis" className="flex flex-col">
         {UPCOMING.map(([n, title, note]) => (

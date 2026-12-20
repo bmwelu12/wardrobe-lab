@@ -89,7 +89,10 @@ export function makeItem(id: number, record: Partial<Item["record"]> = {}): Item
     },
     files: { working: `/api/items/${id}/files/working`, thumb: `/api/items/${id}/files/thumb` },
     isolation: { state: "pending", current: null },
-    analysis: { colour: { kind: "measured", state: "waiting" } },
+    analysis: {
+      colour: { kind: "measured", state: "waiting" },
+      print: { kind: "measured", state: "waiting" },
+    },
   };
 }
 
@@ -240,6 +243,7 @@ export function coloured(item: Item, result: ColourResult): Item {
   return {
     ...item,
     analysis: {
+      ...item.analysis,
       colour: {
         kind: "measured",
         state: result.status === "ok" ? "ok" : "failed",
@@ -317,7 +321,12 @@ export function makeScene(id: number, template: string, over: Partial<Scene> = {
             headline: "Colour extraction",
             caption: "{k} colours. The ground, {colour.1}, covers {share.1}.",
           }
-        : { annotation: "" };
+        : template === "pattern"
+          ? {
+              headline: "Pattern analysis",
+              caption: "{motifs} motifs. Edges cover {edge_density}.",
+            }
+          : { annotation: "" };
     base.bindings = { item: 3, mask_version: 2, colour_result: 11 };
     base.tokens = {
       name: { value: "Leopard coat", kind: "recorded", source: "record" },
@@ -381,7 +390,46 @@ export function makeScene(id: number, template: string, over: Partial<Scene> = {
         ],
         samples,
       },
+      print: {
+        result_id: 12,
+        version: "1.0.0",
+        edges: "/api/items/3/results/12/files/edges",
+        print_layer: "/api/items/3/results/12/files/print_layer",
+        print_share: 0.236,
+        motif_count: 182,
+        motif_density: 9.982,
+        motif_area_median: 314,
+        motif_diameter: 20,
+        edge_density: 0.1234,
+        contrast_rms: 0.2134,
+        michelson: 0.5521,
+        ground_darkest_delta_e: 48.2,
+        motifs: [
+          [300, 400, 900],
+          [420, 520, 400],
+          [250, 700, 314],
+        ],
+      },
+      texture: {
+        result_id: 13,
+        version: "1.0.0",
+        entropy_bits: 4.87,
+        glcm_contrast: 3.41,
+        glcm_homogeneity: 0.612,
+        high_freq_share: 0.181,
+        period_px: 38.5,
+        peak_prominence: 6.2,
+        patch: { x: 260, y: 300, side: 240 },
+        spectrum: "/api/items/3/results/13/files/spectrum",
+      },
     };
+    const psrc = "print.structure v1.0.0 · result 12";
+    base.tokens.motifs = { value: "182", kind: "measured", source: psrc };
+    base.tokens.edge_density = { value: "12.3%", kind: "measured", source: psrc };
+    base.sources.push(
+      { kind: "result", label: psrc, result_id: 12 },
+      { kind: "result", label: "texture.glcm_fft v1.0.0 · result 13", result_id: 13 },
+    );
   }
   return { ...base, ...over };
 }

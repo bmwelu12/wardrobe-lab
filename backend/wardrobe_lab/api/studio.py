@@ -80,6 +80,7 @@ def list_templates() -> list[TemplateOut]:
             label=t.label,
             needs_item=t.needs_item,
             needs_colour=t.needs_colour,
+            needs_print=t.needs_print,
             animated=t.animated,
             default_text=t.default_text,
         )

@@ -28,6 +28,7 @@ from wardrobe_lab.api.schemas import (
     ItemOut,
     ItemProvenance,
     PaletteEntry,
+    PrintSummary,
     RecordOut,
     RecordUpdate,
     RejectedOut,
@@ -70,6 +71,47 @@ def colour_summary(item: Item) -> ColourSummary:
     )
 
 
+PRINT_KEYS = (
+    "edge_density",
+    "motif_count",
+    "motif_density",
+    "motif_area_median",
+    "contrast_rms",
+    "michelson",
+    "entropy_bits",
+    "glcm_contrast",
+    "glcm_homogeneity",
+    "high_freq_share",
+    "period_px",
+)
+
+
+def print_summary(item: Item) -> PrintSummary:
+    mask = item.current_mask
+    colour = item.current_result("colour.kmeans_lab")
+    if mask is None or mask.status != "ok" or colour is None or colour.mask_id != mask.id:
+        return PrintSummary(state="waiting")
+    s = item.current_result("print.structure")
+    t = item.current_result("texture.glcm_fft")
+    ids = {"structure_id": s.id if s else None, "texture_id": t.id if t else None}
+    current = [
+        r is not None
+        and r.mask_id == mask.id
+        and (
+            r.analyzer != "print.structure"
+            or (r.summary or {}).get("inputs") == {colour.analyzer: colour.id}
+        )
+        for r in (s, t)
+    ]
+    failed = [r for r in (s, t) if r is not None and r.status != "ok" and r.mask_id == mask.id]
+    if failed:
+        return PrintSummary(state="failed", failure_reason=failed[0].failure_reason, **ids)
+    if not all(current):
+        return PrintSummary(state="pending", **ids)
+    merged: dict[str, Any] = {**(s.summary or {}), **(t.summary or {})}  # type: ignore[union-attr]
+    return PrintSummary(state="ok", **ids, **{k: merged.get(k) for k in PRINT_KEYS})
+
+
 def to_out(item: Item) -> ItemOut:
     base = f"/api/items/{item.id}/files"
     return ItemOut(
@@ -80,7 +122,7 @@ def to_out(item: Item) -> ItemOut:
         provenance=ItemProvenance.model_validate(item, from_attributes=True),
         files=ItemFiles(working=f"{base}/working", thumb=f"{base}/thumb"),
         isolation=isolation_summary(item),
-        analysis=ItemAnalysis(colour=colour_summary(item)),
+        analysis=ItemAnalysis(colour=colour_summary(item), print=print_summary(item)),
     )
 
 

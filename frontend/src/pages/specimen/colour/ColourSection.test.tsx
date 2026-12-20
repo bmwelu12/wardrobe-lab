@@ -18,7 +18,10 @@ describe("ColourSection", () => {
     mockApi({});
     const item = {
       ...base,
-      analysis: { colour: { kind: "measured" as const, state: "pending" as const } },
+      analysis: {
+        ...base.analysis,
+        colour: { kind: "measured" as const, state: "pending" as const },
+      },
     };
     render(<ColourSection item={item} onChanged={() => {}} />);
     expect(screen.getByText("Measuring colour…")).toBeInTheDocument();

@@ -9,8 +9,8 @@ export const DEFAULT_TITLE = "Experiment 001 · Can you quantify an obsession?";
 
 /**
  * Builds the starting board from what is measured now: a title card, the colour
- * extraction of the first measured specimen, a card per measured specimen (up to three),
- * and a closing card. Later milestones add pattern, similarity and findings scenes.
+ * extraction and (once its print is measured) the pattern analysis of the first measured specimen, a card per measured specimen (up to three),
+ * and a closing card. Later milestones add similarity and findings scenes.
  */
 export async function startDefaultBoard(items: Item[]): Promise<Storyboard> {
   let board = await api.createStoryboard(DEFAULT_TITLE);
@@ -20,6 +20,8 @@ export async function startDefaultBoard(items: Item[]): Promise<Storyboard> {
     .slice(0, 3);
   board = await api.addScene(board.id, "title");
   if (measured[0]) board = await api.addScene(board.id, "colour", measured[0].id);
+  if (measured[0]?.analysis.print.state === "ok")
+    board = await api.addScene(board.id, "pattern", measured[0].id);
   for (const item of measured) board = await api.addScene(board.id, "specimen", item.id);
   board = await api.addScene(board.id, "closing");
   return board;
@@ -77,9 +79,9 @@ export function StudioPage() {
       {boards.state === "ready" && !current && (
         <div className="flex flex-col items-start gap-4 border-t border-black pt-6">
           <p className="max-w-measure text-body text-espresso">
-            No storyboard yet. The starting board has a title card, the colour extraction of the
-            first measured specimen, a card for each of up to three measured specimens, and a
-            closing card. Every scene can be edited, reordered or removed.
+            No storyboard yet. The starting board has a title card, the colour extraction and
+            pattern analysis of the first measured specimen, a card for each of up to three measured
+            specimens, and a closing card. Every scene can be edited, reordered or removed.
           </p>
           <Button onClick={() => void start()} disabled={busy || items.state !== "ready"}>
             {busy ? "Building…" : "Start the Experiment 001 board"}

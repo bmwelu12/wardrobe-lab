@@ -155,18 +155,34 @@ Why GrabCut and not a neural model: it needs no model download, runs offline, is
 
 ### Print structure (`print.structure`, v1)
 
-On the L* channel inside the mask:
+Requires `colour.kmeans_lab` on the same mask (see "Dependent analyzers" below). On the mask eroded by 3 px:
 
-- **Edge density:** Canny with thresholds from the median L* (σ = 0.33 rule), edges ÷ mask pixels.
-- **Print layer:** pixels assigned to non-ground colour clusters. Connected components (8-connectivity), components below 0.01 % of the mask area discarded as noise.
-- **Motif density:** components per 10,000 mask pixels; **motif size:** median and IQR of component areas.
-- **Contrast:** RMS contrast of L* (std ÷ 100), Michelson between P5 and P95 L*, ΔE₀₀ ground ↔ darkest print colour.
+- **Print layer:** each pixel is assigned to the nearest stored colour centre in CIELAB (the rule K-means uses); pixels not assigned to the ground cluster form the print layer.
+- **Motifs:** connected components of the print layer (8-connectivity); components below 0.01 % of the item's pixels are discarded as noise. **Motif density:** components per 10,000 item pixels. **Motif size:** median and IQR of component areas, and the diameter of a circle of the median area.
+- **Edge density:** Canny on L* scaled to 0–255, Gaussian σ = 1, L2 gradient, **fixed thresholds 30 / 60**; edge pixels ÷ pixels of the mask eroded by 5 px, so the outline never counts.
+- **Contrast:** RMS contrast of L* (sd ÷ 100), Michelson between the 5th and 95th percentiles of L*, ΔE₀₀ between the ground and the darkest print colour.
+- Stored for figures and the Studio: the edge map and the print layer (PNG), and up to 1,500 motifs as centroid and area.
+
+*Changed while building (M6):* the plan said Canny thresholds from each item's median L* (the σ = 0.33 rule). That makes edge density incomparable across items, because a dark item gets much lower thresholds than a light one, and its fabric noise starts counting as print. Fixed thresholds mean the same thing for every item. Calibrated on synthetic steps: a sharp L* step of about 10 or more is an edge, steps of 8 or less are not, and noise up to σ = 3 L* adds no edges, on black fabric too (tested).
 
 ### Texture and complexity (`texture.glcm_fft`, v1)
 
 - Grey-level co-occurrence matrix on L* quantised to 32 levels, distances {1, 4}, angles {0°, 45°, 90°, 135°}, masked pixel pairs only. Contrast, homogeneity, energy, correlation. Implemented in NumPy (no extra dependency) and tested against hand-computed matrices.
 - Shannon entropy of the L* histogram (64 bins), in bits.
-- FFT of the masked, windowed L* patch: share of spectral energy above 0.1 cycles/px; dominant period from the radial power peak.
+- FFT of an L* patch: **the largest square that fits entirely inside the item** (chessboard distance transform), mean removed, 2-D Hann window. Share of spectral energy above 0.1 cycles/px; dominant period from the peak of the radially averaged power spectrum (rings ≥ 2), with its prominence (peak ÷ median ring). Periods with prominence below 3 are shown as "no clear repeat".
+- Stored: the GLCM table (8 matrices' statistics), the radial profile, the patch position and a 128 px log-power spectrum image.
+
+*Changed while building (M6):* the plan said a "masked, windowed patch". Masking inside the patch puts a hard edge (the item's outline) into the transform and adds energy at every frequency, so the patch is now a square fully inside the item.
+
+### Dependent analyzers
+
+An analyzer can `require` others. The pipeline runs them in dependency order and gives each the current result of what it requires on the same mask (`ItemContext.upstream`). The input result ids are part of the reuse key and are stored in the result's summary as `inputs`, so a dependent re-runs whenever its input changes: setting k in § 3 re-measures the print, and going back to automatic k reuses the earlier print result. If the input failed, the dependent stores a failed result that says why.
+
+### Print Intensity Index
+
+Computed on request from stored results (`GET /api/collection/print`), never stored: six metrics (edge density, motif density, RMS contrast, L* entropy, GLCM contrast, high-frequency energy) become z-scores within the collection (population sd); the index is Σ wᵢ·zᵢ ÷ Σ wᵢ, equal weights by default, set per request. It needs at least 3 specimens with every weighted metric, and a metric with no spread contributes z = 0. It is relative to the collection and changes when the collection does.
+
+Known limitation, seen in the M6 end-to-end run: high-frequency energy is a *share*, so on a plain item, where the print contributes almost no power, sensor noise and weave make up most of what is left. The two plain test items scored 0.93 and 0.94, against about 0.23 for the leopard prints. Their period values (15 px, 24.5 px) are noise too, which is why the UI shows "no clear repeat" when prominence is below 3. With equal weights the other five metrics still put plain items last, but anyone raising the weight on high-frequency energy should know this. A fix (such as weighting the share by total AC power) would be a method version bump, planned for later.
 
 ### Features and similarity (`features.v1`, `similarity.v1`)
 

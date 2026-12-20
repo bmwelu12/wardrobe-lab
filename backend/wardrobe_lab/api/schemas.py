@@ -131,8 +131,31 @@ class ColourSummary(BaseModel):
     failure_reason: str | None = None
 
 
+class PrintSummary(BaseModel):
+    """Where an item's print analysis (print.structure + texture.glcm_fft) stands, with
+    the headline numbers. `waiting`: colour not measured yet."""
+
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    state: Literal["waiting", "pending", "ok", "failed"]
+    structure_id: int | None = None
+    texture_id: int | None = None
+    edge_density: float | None = None
+    motif_count: int | None = None
+    motif_density: float | None = None
+    motif_area_median: float | None = None
+    contrast_rms: float | None = None
+    michelson: float | None = None
+    entropy_bits: float | None = None
+    glcm_contrast: float | None = None
+    glcm_homogeneity: float | None = None
+    high_freq_share: float | None = None
+    period_px: float | None = None
+    failure_reason: str | None = None
+
+
 class ItemAnalysis(BaseModel):
     colour: ColourSummary
+    print: PrintSummary
 
 
 class ItemOut(BaseModel):
@@ -344,6 +367,7 @@ class TemplateOut(BaseModel):
     label: str
     needs_item: bool
     needs_colour: bool
+    needs_print: bool
     animated: bool
     default_text: dict[str, str]
 
@@ -418,12 +442,50 @@ class SceneColour(BaseModel):
     samples: list[list[int]]
 
 
+class ScenePatch(BaseModel):
+    x: int
+    y: int
+    side: int
+
+
+class ScenePrint(BaseModel):
+    result_id: int
+    version: str
+    edges: str
+    print_layer: str
+    print_share: float
+    motif_count: int
+    motif_density: float
+    motif_area_median: float | None
+    motif_diameter: float | None
+    edge_density: float
+    contrast_rms: float
+    michelson: float
+    ground_darkest_delta_e: float | None
+    motifs: list[list[float]]
+
+
+class SceneTexture(BaseModel):
+    result_id: int
+    version: str
+    entropy_bits: float
+    glcm_contrast: float
+    glcm_homogeneity: float
+    high_freq_share: float | None
+    period_px: float | None
+    peak_prominence: float | None
+    patch: ScenePatch | None
+    spectrum: str | None
+
+
 class SceneData(BaseModel):
     experiment: SceneExperiment | None = None
     counts: SceneCounts | None = None
     item: SceneItem | None = None
     mask: SceneMask | None = None
     colour: SceneColour | None = None
+    print: ScenePrint | None = None
+    texture: SceneTexture | None = None
 
 
 class SceneOut(BaseModel):
@@ -492,3 +554,163 @@ class SceneUpdate(BaseModel):
 class SceneOrder(BaseModel):
     model_config = ConfigDict(extra="forbid")
     scene_ids: list[int]
+
+
+# ---- Print structure and texture (M6) ----
+
+
+class Motifs(BaseModel):
+    count: int
+    density_per_10k: float
+    min_area_px: int
+    discarded: int
+    area_median_px: float | None
+    area_q25_px: float | None
+    area_q75_px: float | None
+    diameter_median_px: float | None
+    columns: list[str]
+    rows: list[list[float]]
+
+
+class Edges(BaseModel):
+    pixels: int
+    area_px: int
+    density: float
+
+
+class DarkestPrint(BaseModel):
+    cluster: int
+    hex: str
+    delta_e00: float
+
+
+class Contrast(BaseModel):
+    rms: float
+    michelson: float
+    l_p5: float
+    l_p95: float
+    ground_darkest_print: DarkestPrint | None
+
+
+class GroundRef(BaseModel):
+    cluster: int
+    hex: str
+
+
+class PrintValues(BaseModel):
+    n_pixels: int
+    ground: GroundRef
+    print_share: float
+    motifs: Motifs
+    edges: Edges
+    contrast: Contrast
+
+
+class GlcmRow(BaseModel):
+    distance: int
+    angle: int
+    contrast: float
+    homogeneity: float
+    energy: float
+    correlation: float
+
+
+class GlcmStats(BaseModel):
+    contrast: float
+    homogeneity: float
+    energy: float
+    correlation: float
+
+
+class Glcm(BaseModel):
+    levels: int
+    table: list[GlcmRow]
+    mean: GlcmStats
+    by_distance: dict[str, GlcmStats]
+
+
+class Patch(BaseModel):
+    x: int
+    y: int
+    side: int
+
+
+class Fft(BaseModel):
+    patch: Patch | None
+    high_freq_share: float | None
+    period_px: float | None
+    peak_prominence: float | None
+    profile: list[float] | None
+    note: str | None
+
+
+class TextureValues(BaseModel):
+    n_pixels: int
+    glcm: Glcm
+    entropy_bits: float
+    fft: Fft
+
+
+class PrintFiles(BaseModel):
+    edges: str | None = None
+    print_layer: str | None = None
+    spectrum: str | None = None
+
+
+class AnalysisOut(BaseModel):
+    """One stored analysis result: provenance plus failure reason; values per analyzer."""
+
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    id: int
+    status: Literal["ok", "failed"]
+    failure_reason: str | None
+    is_current: bool
+    provenance: ResultProvenance
+    inputs: dict[str, int] = {}
+
+
+class PrintStructureOut(AnalysisOut):
+    values: PrintValues | None
+
+
+class TextureOut(AnalysisOut):
+    values: TextureValues | None
+
+
+class PrintResult(BaseModel):
+    structure: PrintStructureOut | None
+    texture: TextureOut | None
+    files: PrintFiles
+
+
+class IndexMetric(BaseModel):
+    key: str
+    label: str
+    unit: str
+    analyzer: str
+    n: int
+    mean: float | None
+    sd: float | None
+
+
+class IndexRow(BaseModel):
+    item_id: int
+    catalogue_number: int
+    name: str | None
+    print_family: str | None
+    values: dict[str, float | None]
+    z: dict[str, float | None]
+    index: float | None
+    rank: int | None = None
+
+
+class PrintIndex(BaseModel):
+    """Print Intensity Index: relative to this collection (z-scores), weights shown."""
+
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    weights: dict[str, float]
+    metrics: list[IndexMetric]
+    n: int
+    min_n: int
+    formula: str
+    rows: list[IndexRow]

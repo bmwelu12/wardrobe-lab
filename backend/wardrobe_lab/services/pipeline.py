@@ -2,7 +2,11 @@
 
 A stored result is reused when analyzer, version, params and mask version all match
 (a mask version's file never changes); otherwise the analyzer runs again. The SHA-256
-of the working image + mask file is stored with every result as provenance. Owner
+of the working image + mask file is stored with every result as provenance. An analyzer
+that requires another (e.g. print structure needs the colour clusters) gets that
+analyzer's current result on the same mask; the input result ids are part of the reuse
+key and stored in the result's summary as `inputs`, so it re-runs whenever its input
+changes (for instance after the owner sets k). Owner
 overrides (e.g. a chosen k) are carried to re-analysis after a mask change, until the
 owner resets them.
 """
@@ -21,7 +25,9 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-import wardrobe_lab.analysis.colour  # noqa: F401  (registers colour.kmeans_lab)
+import wardrobe_lab.analysis.colour
+import wardrobe_lab.analysis.print_structure
+import wardrobe_lab.analysis.texture  # noqa: F401  (registers texture.glcm_fft)
 from wardrobe_lab.analysis import base
 from wardrobe_lab.services import isolation
 from wardrobe_lab.storage.files import FileStore, MaskFileKind
@@ -74,8 +80,8 @@ def analyse_item(
         pixels, _ = isolation.load_working(store, item.id)
         mask_arr = isolation.load_mask(store, item.id, mask.version)
         ihash = input_hash(store, item)
-        ctx = base.ItemContext(pixels, mask_arr)
-        for analyzer in base.ordered(names):
+        wanted = None if names is None else base.with_dependents(names)
+        for analyzer in base.ordered(wanted):
             previous = item.current_result(analyzer.name)
             given = (overrides or {}).get(analyzer.name, KEEP)
             if given is KEEP:
@@ -87,6 +93,9 @@ def analyse_item(
             except ValueError as exc:
                 raise AnalysisError(str(exc)) from exc
             phash = base.params_hash(params)
+            upstream, missing = _upstream(item, analyzer, mask.id)
+            inputs = {name: u.result_id for name, u in upstream.items()}
+            # Reuse needs the same input results too; params_hash stays the parameters' hash.
             cached = next(
                 (
                     r
@@ -95,6 +104,7 @@ def analyse_item(
                     and r.version == analyzer.version
                     and r.params_hash == phash
                     and r.mask_id == mask.id
+                    and (r.summary or {}).get("inputs", {}) == inputs
                 ),
                 None,
             )
@@ -103,10 +113,22 @@ def analyse_item(
                 session.commit()
                 out.append(cached)
                 continue
-            try:
-                measured = analyzer.run(ctx, params)
-            except ValueError as exc:
-                raise AnalysisError(str(exc)) from exc
+            if missing:
+                measured = base.Measured(
+                    status="failed",
+                    params=params,
+                    duration_ms=0,
+                    failure_reason=missing,
+                )
+            else:
+                ctx = base.ItemContext(pixels, mask_arr, upstream)
+                try:
+                    measured = analyzer.run(ctx, params)
+                except ValueError as exc:
+                    raise AnalysisError(str(exc)) from exc
+            summary = None if measured.values is None else analyzer.summarise(measured.values)
+            if analyzer.requires:
+                summary = {**(summary or {}), "inputs": inputs}
             result = AnalysisResult(
                 item_id=item.id,
                 mask_id=mask.id,
@@ -119,7 +141,7 @@ def analyse_item(
                 status=measured.status,
                 failure_reason=measured.failure_reason,
                 values=measured.values,
-                summary=None if measured.values is None else analyzer.summarise(measured.values),
+                summary=summary,
                 artefacts=sorted(measured.artefacts),
                 duration_ms=measured.duration_ms,
                 is_current=False,
@@ -135,14 +157,37 @@ def analyse_item(
     return out
 
 
+def _upstream(
+    item: Item, analyzer: base.Analyzer, mask_id: int
+) -> tuple[dict[str, base.Upstream], str | None]:
+    """Current results this analyzer requires, or the reason it cannot run."""
+    out: dict[str, base.Upstream] = {}
+    for dep in analyzer.requires:
+        r = item.current_result(dep)
+        if r is None or r.mask_id != mask_id:
+            return out, f"needs a {dep} result for this mask first"
+        if r.status != "ok" or r.values is None:
+            return out, f"needs a {dep} result, which failed: {r.failure_reason}"
+        out[dep] = base.Upstream(r.id, r.version, r.values)
+    return out, None
+
+
 def needs_analysis(item: Item) -> bool:
     mask = item.current_mask
     if mask is None or mask.status != "ok":
         return False
-    for name in base.REGISTRY:
-        r = item.current_result(name)
+    for analyzer in base.ordered():
+        r = item.current_result(analyzer.name)
         if r is None or r.mask_id != mask.id:
             return True
+        if analyzer.requires:
+            current = {
+                dep: d.id
+                for dep in analyzer.requires
+                if (d := item.current_result(dep)) is not None
+            }
+            if (r.summary or {}).get("inputs", {}) != current:
+                return True
     return False
 
 

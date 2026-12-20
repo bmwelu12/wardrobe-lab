@@ -1,4 +1,6 @@
 import type { Schemas } from "../api/client";
+import { patternRows } from "./templates/pattern";
+import { specimenPrintLine } from "./templates/specimen";
 import { fillTokens, lintText } from "./tokens";
 
 type Board = Schemas["StoryboardOut"];
@@ -67,6 +69,11 @@ function shownValues(s: Scene): Record<string, string> {
   s.data.colour?.clusters.forEach((c, i) => {
     out[`colour ${i + 1}`] = `${c.hex} ${(c.share * 100).toFixed(1)}% ${c.name}`;
   });
+  const { print: pr, texture: tx } = s.data;
+  if (s.template === "pattern")
+    for (const [k, v] of patternRows({ scene: s })) out[k.toLowerCase()] = v;
+  else if (s.template === "specimen" && pr && tx)
+    out.print = specimenPrintLine(pr.motif_count, pr.edge_density, tx.entropy_bits);
   if (s.data.counts) {
     out.specimens = String(s.data.counts.specimens);
     out["colour-measured"] = String(s.data.counts.colour_measured);

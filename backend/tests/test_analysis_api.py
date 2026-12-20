@@ -106,7 +106,15 @@ def test_result_files_are_scoped_to_their_item(client: TestClient) -> None:
 def test_methods_lists_every_method_with_run_counts(client: TestClient) -> None:
     upload_scene(client, S.scenes()[4])
     methods = {m["name"]: m for m in client.get("/api/methods").json()}
-    assert list(methods) == ["normalise", "segmentation.grabcut", "colour.kmeans_lab"]
+    assert list(methods) == [
+        "normalise",
+        "segmentation.grabcut",
+        "colour.kmeans_lab",
+        "print.structure",
+        "texture.glcm_fft",
+    ]
+    assert methods["print.structure"]["runs"] == 1
+    assert methods["texture.glcm_fft"]["runs"] == 1
     assert methods["normalise"]["runs"] == 1
     assert methods["segmentation.grabcut"]["runs"] == 1
     assert methods["colour.kmeans_lab"]["runs"] == 1

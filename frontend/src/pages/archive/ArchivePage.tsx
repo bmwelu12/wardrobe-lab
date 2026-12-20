@@ -7,6 +7,7 @@ import { PaletteStrip } from "../../figures/PaletteStrip";
 import { catalogueLabel, displayName, plateRecords } from "../labels";
 import { Filters } from "./Filters";
 import { ItemIndex } from "./ItemIndex";
+import { PrintIndexSection } from "./PrintIndexSection";
 import { UploadReport } from "./UploadReport";
 import { UploadZone } from "./UploadZone";
 import { useFilters } from "./useFilters";
@@ -150,7 +151,16 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
             ))}
           </ul>
         ) : (
-          <ItemIndex items={items.data} />
+          <>
+            <ItemIndex items={items.data} />
+            <PrintIndexSection
+              refreshKey={items.data
+                .map(
+                  (i) => `${i.id}:${i.analysis.print.structure_id}:${i.analysis.print.texture_id}`,
+                )
+                .join(",")}
+            />
+          </>
         ))}
     </div>
   );

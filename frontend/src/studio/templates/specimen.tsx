@@ -93,6 +93,29 @@ export function specimenCard(ctx: Ctx): Composed {
   ]
     .filter(Boolean)
     .join(" · ");
+  const pr = ctx.scene.data.print;
+  const tx = ctx.scene.data.texture;
+  const printLine =
+    pr && tx ? specimenPrintLine(pr.motif_count, pr.edge_density, tx.entropy_bits) : "";
+  const printL = printLine
+    ? layoutText({
+        label: "print measurements",
+        text: printLine,
+        x: c.x,
+        y: 0,
+        width: c.width,
+        family: "mono",
+        size: 22,
+        letterSpacing: 1,
+        fill: soft,
+      })
+    : null;
+  let printY = 0;
+  if (printL) {
+    y -= printL.rect.height;
+    printY = y;
+    y -= 8;
+  }
   const measureL = measures
     ? layoutText({
         label: "measurements",
@@ -155,6 +178,7 @@ export function specimenCard(ctx: Ctx): Composed {
   const name = at(nameProbe, nameY);
   const rows = colour ? layoutRows(ctx, colour.clusters, c.x, rowsY, c.width, maxRows) : null;
   const measurePlaced = measureL ? at(measureL, measureY) : null;
+  const printPlaced = printL ? at(printL, printY) : null;
   const labelPlaced = noteLabel ? at(noteLabel, noteY) : null;
   const notePlaced =
     noteText && noteLabel ? at(noteText, noteY + noteLabel.rect.height + 10) : null;
@@ -199,7 +223,7 @@ export function specimenCard(ctx: Ctx): Composed {
   boxes.push(box(name));
   if (strip) boxes.push({ label: "palette strip", rect: strip });
   if (rows) boxes.push(...rows.boxes);
-  for (const l of [measurePlaced, labelPlaced, notePlaced]) if (l) boxes.push(box(l));
+  for (const l of [measurePlaced, printPlaced, labelPlaced, notePlaced]) if (l) boxes.push(box(l));
 
   return {
     node: (
@@ -228,6 +252,7 @@ export function specimenCard(ctx: Ctx): Composed {
           </Enter>
         )}
         {measurePlaced && <Label ctx={ctx} layout={measurePlaced} start={1.5} />}
+        {printPlaced && <Label ctx={ctx} layout={printPlaced} start={1.6} />}
         {labelPlaced && <Label ctx={ctx} layout={labelPlaced} start={1.7} />}
         {notePlaced && (
           <Enter ctx={ctx} start={1.8}>
@@ -238,4 +263,9 @@ export function specimenCard(ctx: Ctx): Composed {
     ),
     boxes,
   };
+}
+
+/** The print line on a specimen card; the same text is listed in the manifest. */
+export function specimenPrintLine(motifs: number, edgeDensity: number, entropy: number): string {
+  return `${motifs.toLocaleString("en-GB")} motifs · edge density ${(edgeDensity * 100).toFixed(1)}% · entropy ${entropy.toFixed(2)} bits`;
 }

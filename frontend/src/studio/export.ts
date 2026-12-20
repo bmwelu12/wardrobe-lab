@@ -37,7 +37,9 @@ export function embeddedFontCss(): Promise<string> {
 
 /** Images a scene draws, by API URL. */
 export function sceneImages(scene: Scene): string[] {
-  return scene.data.mask ? [scene.data.mask.cutout] : [];
+  const urls = scene.data.mask ? [scene.data.mask.cutout] : [];
+  if (scene.template === "pattern" && scene.data.print) urls.push(scene.data.print.edges);
+  return urls;
 }
 
 export interface ExportOptions {

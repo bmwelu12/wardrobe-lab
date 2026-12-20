@@ -17,9 +17,19 @@ from numpy.typing import NDArray
 
 
 @dataclass(frozen=True)
+class Upstream:
+    """The current result of an analyzer this one `requires`, on the same mask."""
+
+    result_id: int
+    version: str
+    values: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
 class ItemContext:
     pixels: NDArray[np.uint8]  # working image, sRGB, H×W×3
     mask: NDArray[np.uint8]  # current mask, 1 = item
+    upstream: Mapping[str, Upstream] = field(default_factory=dict)
 
 
 @dataclass
@@ -67,6 +77,19 @@ def resolve_params(analyzer: Analyzer, overrides: Mapping[str, Any] | None) -> d
 
 def params_hash(params: Mapping[str, Any]) -> str:
     return hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
+
+
+def with_dependents(names: list[str]) -> list[str]:
+    """`names` plus every analyzer that requires one of them, directly or not."""
+    out = set(names)
+    grew = True
+    while grew:
+        grew = False
+        for a in REGISTRY.values():
+            if a.name not in out and out.intersection(a.requires):
+                out.add(a.name)
+                grew = True
+    return sorted(out)
 
 
 def ordered(names: list[str] | None = None) -> list[Analyzer]:

@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/collection/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collection Print
+         * @description Every specimen's print metrics, their z-scores and the Print Intensity Index.
+         */
+        get: operations["collection_print_api_collection_print_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -198,6 +218,26 @@ export interface paths {
         };
         /** Mask File */
         get: operations["mask_file_api_items__item_id__masks__version__files__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Print
+         * @description Print structure and texture of the item's current mask. 404 until both exist.
+         */
+        get: operations["get_print_api_items__item_id__print_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -561,10 +601,31 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** Contrast */
+        Contrast: {
+            ground_darkest_print: components["schemas"]["DarkestPrint"] | null;
+            /** L P5 */
+            l_p5: number;
+            /** L P95 */
+            l_p95: number;
+            /** Michelson */
+            michelson: number;
+            /** Rms */
+            rms: number;
+        };
         /** CurrentMask */
         CurrentMask: {
             /** Version */
             version: number;
+        };
+        /** DarkestPrint */
+        DarkestPrint: {
+            /** Cluster */
+            cluster: number;
+            /** Delta E00 */
+            delta_e00: number;
+            /** Hex */
+            hex: string;
         };
         /** DuplicateOut */
         DuplicateOut: {
@@ -575,11 +636,79 @@ export interface components {
             /** Filename */
             filename: string;
         };
+        /** Edges */
+        Edges: {
+            /** Area Px */
+            area_px: number;
+            /** Density */
+            density: number;
+            /** Pixels */
+            pixels: number;
+        };
+        /** Fft */
+        Fft: {
+            /** High Freq Share */
+            high_freq_share: number | null;
+            /** Note */
+            note: string | null;
+            patch: components["schemas"]["Patch"] | null;
+            /** Peak Prominence */
+            peak_prominence: number | null;
+            /** Period Px */
+            period_px: number | null;
+            /** Profile */
+            profile: number[] | null;
+        };
         /**
          * FileKind
          * @enum {string}
          */
         FileKind: "working" | "thumb";
+        /** Glcm */
+        Glcm: {
+            /** By Distance */
+            by_distance: {
+                [key: string]: components["schemas"]["GlcmStats"];
+            };
+            /** Levels */
+            levels: number;
+            mean: components["schemas"]["GlcmStats"];
+            /** Table */
+            table: components["schemas"]["GlcmRow"][];
+        };
+        /** GlcmRow */
+        GlcmRow: {
+            /** Angle */
+            angle: number;
+            /** Contrast */
+            contrast: number;
+            /** Correlation */
+            correlation: number;
+            /** Distance */
+            distance: number;
+            /** Energy */
+            energy: number;
+            /** Homogeneity */
+            homogeneity: number;
+        };
+        /** GlcmStats */
+        GlcmStats: {
+            /** Contrast */
+            contrast: number;
+            /** Correlation */
+            correlation: number;
+            /** Energy */
+            energy: number;
+            /** Homogeneity */
+            homogeneity: number;
+        };
+        /** GroundRef */
+        GroundRef: {
+            /** Cluster */
+            cluster: number;
+            /** Hex */
+            hex: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -595,6 +724,46 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** IndexMetric */
+        IndexMetric: {
+            /** Analyzer */
+            analyzer: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Mean */
+            mean: number | null;
+            /** N */
+            n: number;
+            /** Sd */
+            sd: number | null;
+            /** Unit */
+            unit: string;
+        };
+        /** IndexRow */
+        IndexRow: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Index */
+            index: number | null;
+            /** Item Id */
+            item_id: number;
+            /** Name */
+            name: string | null;
+            /** Print Family */
+            print_family: string | null;
+            /** Rank */
+            rank?: number | null;
+            /** Values */
+            values: {
+                [key: string]: number | null;
+            };
+            /** Z */
+            z: {
+                [key: string]: number | null;
+            };
+        };
         /** Isolation */
         Isolation: {
             current: components["schemas"]["MaskOut"] | null;
@@ -607,6 +776,7 @@ export interface components {
         /** ItemAnalysis */
         ItemAnalysis: {
             colour: components["schemas"]["ColourSummary"];
+            print: components["schemas"]["PrintSummary"];
         };
         /** ItemFiles */
         ItemFiles: {
@@ -854,6 +1024,29 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** Motifs */
+        Motifs: {
+            /** Area Median Px */
+            area_median_px: number | null;
+            /** Area Q25 Px */
+            area_q25_px: number | null;
+            /** Area Q75 Px */
+            area_q75_px: number | null;
+            /** Columns */
+            columns: string[];
+            /** Count */
+            count: number;
+            /** Density Per 10K */
+            density_per_10k: number;
+            /** Diameter Median Px */
+            diameter_median_px: number | null;
+            /** Discarded */
+            discarded: number;
+            /** Min Area Px */
+            min_area_px: number;
+            /** Rows */
+            rows: number[][];
+        };
         /** PaletteEntry */
         PaletteEntry: {
             /** Hex */
@@ -862,6 +1055,15 @@ export interface components {
             name: string;
             /** Share */
             share: number;
+        };
+        /** Patch */
+        Patch: {
+            /** Side */
+            side: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** PendingResult */
         PendingResult: {
@@ -873,6 +1075,133 @@ export interface components {
          * @enum {string}
          */
         PrintFamily: "leopard" | "cheetah" | "jaguar" | "zebra" | "tiger" | "snake" | "giraffe" | "cow" | "other" | "none";
+        /** PrintFiles */
+        PrintFiles: {
+            /** Edges */
+            edges?: string | null;
+            /** Print Layer */
+            print_layer?: string | null;
+            /** Spectrum */
+            spectrum?: string | null;
+        };
+        /**
+         * PrintIndex
+         * @description Print Intensity Index: relative to this collection (z-scores), weights shown.
+         */
+        PrintIndex: {
+            /** Formula */
+            formula: string;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** Metrics */
+            metrics: components["schemas"]["IndexMetric"][];
+            /** Min N */
+            min_n: number;
+            /** N */
+            n: number;
+            /** Rows */
+            rows: components["schemas"]["IndexRow"][];
+            /** Weights */
+            weights: {
+                [key: string]: number;
+            };
+        };
+        /** PrintResult */
+        PrintResult: {
+            files: components["schemas"]["PrintFiles"];
+            structure: components["schemas"]["PrintStructureOut"] | null;
+            texture: components["schemas"]["TextureOut"] | null;
+        };
+        /** PrintStructureOut */
+        PrintStructureOut: {
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Inputs
+             * @default {}
+             */
+            inputs: {
+                [key: string]: number;
+            };
+            /** Is Current */
+            is_current: boolean;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            provenance: components["schemas"]["ResultProvenance"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed";
+            values: components["schemas"]["PrintValues"] | null;
+        };
+        /**
+         * PrintSummary
+         * @description Where an item's print analysis (print.structure + texture.glcm_fft) stands, with
+         *     the headline numbers. `waiting`: colour not measured yet.
+         */
+        PrintSummary: {
+            /** Contrast Rms */
+            contrast_rms?: number | null;
+            /** Edge Density */
+            edge_density?: number | null;
+            /** Entropy Bits */
+            entropy_bits?: number | null;
+            /** Failure Reason */
+            failure_reason?: string | null;
+            /** Glcm Contrast */
+            glcm_contrast?: number | null;
+            /** Glcm Homogeneity */
+            glcm_homogeneity?: number | null;
+            /** High Freq Share */
+            high_freq_share?: number | null;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** Michelson */
+            michelson?: number | null;
+            /** Motif Area Median */
+            motif_area_median?: number | null;
+            /** Motif Count */
+            motif_count?: number | null;
+            /** Motif Density */
+            motif_density?: number | null;
+            /** Period Px */
+            period_px?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "pending" | "ok" | "failed";
+            /** Structure Id */
+            structure_id?: number | null;
+            /** Texture Id */
+            texture_id?: number | null;
+        };
+        /** PrintValues */
+        PrintValues: {
+            contrast: components["schemas"]["Contrast"];
+            edges: components["schemas"]["Edges"];
+            ground: components["schemas"]["GroundRef"];
+            motifs: components["schemas"]["Motifs"];
+            /** N Pixels */
+            n_pixels: number;
+            /** Print Share */
+            print_share: number;
+        };
         /** RecordOut */
         RecordOut: {
             /** Acquired On */
@@ -1032,6 +1361,8 @@ export interface components {
             experiment?: components["schemas"]["SceneExperiment"] | null;
             item?: components["schemas"]["SceneItem"] | null;
             mask?: components["schemas"]["SceneMask"] | null;
+            print?: components["schemas"]["ScenePrint"] | null;
+            texture?: components["schemas"]["SceneTexture"] | null;
         };
         /** SceneExperiment */
         SceneExperiment: {
@@ -1126,6 +1457,46 @@ export interface components {
                 [key: string]: components["schemas"]["TokenValue"];
             };
         };
+        /** ScenePatch */
+        ScenePatch: {
+            /** Side */
+            side: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** ScenePrint */
+        ScenePrint: {
+            /** Contrast Rms */
+            contrast_rms: number;
+            /** Edge Density */
+            edge_density: number;
+            /** Edges */
+            edges: string;
+            /** Ground Darkest Delta E */
+            ground_darkest_delta_e: number | null;
+            /** Michelson */
+            michelson: number;
+            /** Motif Area Median */
+            motif_area_median: number | null;
+            /** Motif Count */
+            motif_count: number;
+            /** Motif Density */
+            motif_density: number;
+            /** Motif Diameter */
+            motif_diameter: number | null;
+            /** Motifs */
+            motifs: number[][];
+            /** Print Layer */
+            print_layer: string;
+            /** Print Share */
+            print_share: number;
+            /** Result Id */
+            result_id: number;
+            /** Version */
+            version: string;
+        };
         /** SceneSource */
         SceneSource: {
             /** Analyzer */
@@ -1146,6 +1517,28 @@ export interface components {
             result_id?: number | null;
             /** Version */
             version?: string | null;
+        };
+        /** SceneTexture */
+        SceneTexture: {
+            /** Entropy Bits */
+            entropy_bits: number;
+            /** Glcm Contrast */
+            glcm_contrast: number;
+            /** Glcm Homogeneity */
+            glcm_homogeneity: number;
+            /** High Freq Share */
+            high_freq_share: number | null;
+            patch: components["schemas"]["ScenePatch"] | null;
+            /** Peak Prominence */
+            peak_prominence: number | null;
+            /** Period Px */
+            period_px: number | null;
+            /** Result Id */
+            result_id: number;
+            /** Spectrum */
+            spectrum: string | null;
+            /** Version */
+            version: string;
         };
         /** SceneUpdate */
         SceneUpdate: {
@@ -1259,6 +1652,46 @@ export interface components {
             needs_colour: boolean;
             /** Needs Item */
             needs_item: boolean;
+            /** Needs Print */
+            needs_print: boolean;
+        };
+        /** TextureOut */
+        TextureOut: {
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Inputs
+             * @default {}
+             */
+            inputs: {
+                [key: string]: number;
+            };
+            /** Is Current */
+            is_current: boolean;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            provenance: components["schemas"]["ResultProvenance"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed";
+            values: components["schemas"]["TextureValues"] | null;
+        };
+        /** TextureValues */
+        TextureValues: {
+            /** Entropy Bits */
+            entropy_bits: number;
+            fft: components["schemas"]["Fft"];
+            glcm: components["schemas"]["Glcm"];
+            /** N Pixels */
+            n_pixels: number;
         };
         /** TokenValue */
         TokenValue: {
@@ -1330,6 +1763,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PendingResult"];
+                };
+            };
+        };
+    };
+    collection_print_api_collection_print_get: {
+        parameters: {
+            query?: {
+                /** @description metric:weight pairs, e.g. edge_density:2; missing metrics weigh 1 */
+                weights?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1787,6 +2252,37 @@ export interface operations {
                 };
                 content: {
                     "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_print_api_items__item_id__print_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintResult"];
                 };
             };
             /** @description Validation Error */

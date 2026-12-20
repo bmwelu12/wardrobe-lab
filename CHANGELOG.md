@@ -2,6 +2,33 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.6.0 — M6: print structure and complexity
+
+New analyzers; `colour.kmeans_lab` is unchanged.
+
+- `print.structure` **v1.0.0** (ARCHITECTURE.md), which requires the colour result:
+  - print layer (pixels not in the ground colour) and motifs as its connected pieces: count, density per 10,000 px, median size and IQR;
+  - edge density from Canny with fixed thresholds (changed from the planned per-item median rule, so items are comparable);
+  - RMS and Michelson contrast of L*, and ΔE₀₀ between ground and darkest print colour;
+  - edge map, print layer and motif positions stored.
+- `texture.glcm_fft` **v1.0.0**:
+  - GLCM statistics in NumPy (32 levels, distances 1 and 4, four directions, masked pairs);
+  - L* entropy;
+  - FFT on the largest square inside the item (changed from a masked patch, whose outline polluted the spectrum): high-frequency share, dominant period with prominence, spectrum image.
+- Dependent analyzers: input result ids are part of the reuse key, so setting k re-measures the print and resetting it reuses the earlier result.
+- API: `GET /api/items/{id}/print`, and `GET /api/collection/print` (Print Intensity Index with `weights=metric:w`). Items carry a print summary.
+- Specimen page § 4 Print:
+  - Fig. 3: edges, print layer or motifs over the cutout, with the analysed patch marked.
+  - Fig. 4: the patch, its power spectrum and the radial profile.
+  - Fig. 5: this specimen against the collection, as strip plots.
+  - A table of every measurement with its method.
+- Specimens index: the Print Intensity Index, with its formula, editable weights (kept in the browser) and the ranking. No index below 3 specimens.
+- Studio:
+  - Pattern-analysis template: the edge map wipes in, motifs ring in, then a magnified loupe on the analysed patch and the measurements.
+  - Specimen cards gain a print line.
+  - The starting board includes a pattern scene.
+  - The provenance line and manifest list the print results.
+
 ## 0.5.0 — M5: Content Studio I (stills)
 
 No analyzer output changed.

@@ -26,6 +26,9 @@ from wardrobe_lab.storage.models import AnalysisResult, Item, Scene, Storyboard
 
 Status = Literal["ok", "stale", "missing", "broken"]
 COLOUR = "colour.kmeans_lab"
+STRUCTURE = "print.structure"
+TEXTURE = "texture.glcm_fft"
+MOTIFS_IN_SCENE = 400  # largest motifs passed to templates (the full list stays in the result)
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,7 @@ class Template:
     needs_colour: bool
     default_text: dict[str, str]
     animated: bool = False
+    needs_print: bool = False
 
 
 TEMPLATES: dict[str, Template] = {
@@ -67,6 +71,19 @@ TEMPLATES: dict[str, Template] = {
             default_text={
                 "headline": "Colour extraction",
                 "caption": "{k} colours. The ground, {colour.1}, covers {share.1}.",
+            },
+            animated=True,
+        ),
+        Template(
+            "pattern",
+            "Pattern analysis",
+            needs_item=True,
+            needs_colour=True,
+            needs_print=True,
+            default_text={
+                "headline": "Pattern analysis",
+                "caption": "{motifs} motifs, a median {motif_size} each. "
+                "Edges cover {edge_density} of the surface.",
             },
             animated=True,
         ),
@@ -134,12 +151,31 @@ def current_bindings(session: Session, template: Template, item: Item | None) ->
     if item is None:
         raise StudioError(f"the {template.label.lower()} needs a specimen")
     mask = item.current_mask
-    bindings: dict[str, Any] = {"item": item.id, "mask_version": None, "colour_result": None}
-    if mask is not None and mask.status == "ok":
-        bindings["mask_version"] = mask.version
-        r = item.current_result(COLOUR)
-        if r is not None and r.mask_id == mask.id and r.status == "ok":
-            bindings["colour_result"] = r.id
+    bindings: dict[str, Any] = {
+        "item": item.id,
+        "mask_version": None,
+        "colour_result": None,
+        "print_result": None,
+        "texture_result": None,
+    }
+    if mask is None or mask.status != "ok":
+        return bindings
+    bindings["mask_version"] = mask.version
+    r = item.current_result(COLOUR)
+    if r is None or r.mask_id != mask.id or r.status != "ok":
+        return bindings
+    bindings["colour_result"] = r.id
+    s = item.current_result(STRUCTURE)
+    if (
+        s is not None
+        and s.mask_id == mask.id
+        and s.status == "ok"
+        and (s.summary or {}).get("inputs") == {COLOUR: r.id}
+    ):
+        bindings["print_result"] = s.id
+    t = item.current_result(TEXTURE)
+    if t is not None and t.mask_id == mask.id and t.status == "ok":
+        bindings["texture_result"] = t.id
     return bindings
 
 
@@ -339,3 +375,120 @@ def _resolve_item(session: Session, template: Template, b: dict[str, Any], out: 
     latest = item.current_result(COLOUR)
     if latest is not None and latest.id != r.id and latest.status == "ok":
         out.flag("stale", f"{label} has a newer colour measurement (result {latest.id})")
+    _resolve_print(session, template, b, item, label, mask.version, out)
+
+
+def _fmt(x: float | None, nd: int, suffix: str = "") -> str:
+    return "—" if x is None else f"{x:,.{nd}f}{suffix}"
+
+
+def _result_source(r: AnalysisResult, mask_version: int) -> dict[str, Any]:
+    return {
+        "kind": "result",
+        "label": f"{r.analyzer} v{r.version} · result {r.id}",
+        "analyzer": r.analyzer,
+        "version": r.version,
+        "result_id": r.id,
+        "mask_version": mask_version,
+        "params_hash": r.params_hash,
+        "input_hash": r.input_hash,
+        "created_at": r.created_at.isoformat(),
+    }
+
+
+def _pinned(
+    session: Session, item: Item, rid: Any, analyzer: str, label: str, out: Resolved
+) -> AnalysisResult | None:
+    r = session.get(AnalysisResult, int(rid))
+    if r is None or r.item_id != item.id or r.analyzer != analyzer or r.status != "ok":
+        out.flag("broken", f"{analyzer} result {rid} of {label} no longer exists")
+        return None
+    latest = item.current_result(analyzer)
+    if latest is not None and latest.id != r.id and latest.status == "ok":
+        out.flag("stale", f"{label} has a newer {analyzer} measurement (result {latest.id})")
+    return r
+
+
+def _resolve_print(
+    session: Session,
+    template: Template,
+    b: dict[str, Any],
+    item: Item,
+    label: str,
+    mask_version: int,
+    out: Resolved,
+) -> None:
+    """Print structure and texture: required by the pattern template, optional elsewhere."""
+    base = f"/api/items/{item.id}/results"
+    sid, tid = b.get("print_result"), b.get("texture_result")
+    if sid is None or tid is None:
+        if template.needs_print:
+            out.flag("missing", f"the print of {label} is not measured yet (§ 4)")
+        return
+    s = _pinned(session, item, sid, STRUCTURE, label, out)
+    t = _pinned(session, item, tid, TEXTURE, label, out)
+    if s is None or t is None or s.values is None or t.values is None:
+        return
+    sv: dict[str, Any] = dict(s.values)
+    tv: dict[str, Any] = dict(t.values)
+    motifs, edges, contrast = sv["motifs"], sv["edges"], sv["contrast"]
+    darkest = contrast.get("ground_darkest_print")
+    fft = tv["fft"]
+    out.data["print"] = {
+        "result_id": s.id,
+        "version": s.version,
+        "edges": f"{base}/{s.id}/files/edges",
+        "print_layer": f"{base}/{s.id}/files/print_layer",
+        "print_share": sv["print_share"],
+        "motif_count": motifs["count"],
+        "motif_density": motifs["density_per_10k"],
+        "motif_area_median": motifs["area_median_px"],
+        "motif_diameter": motifs["diameter_median_px"],
+        "edge_density": edges["density"],
+        "contrast_rms": contrast["rms"],
+        "michelson": contrast["michelson"],
+        "ground_darkest_delta_e": None if darkest is None else darkest["delta_e00"],
+        "motifs": motifs["rows"][:MOTIFS_IN_SCENE],
+    }
+    out.data["texture"] = {
+        "result_id": t.id,
+        "version": t.version,
+        "entropy_bits": tv["entropy_bits"],
+        "glcm_contrast": tv["glcm"]["mean"]["contrast"],
+        "glcm_homogeneity": tv["glcm"]["mean"]["homogeneity"],
+        "high_freq_share": fft["high_freq_share"],
+        "period_px": fft["period_px"],
+        "peak_prominence": fft["peak_prominence"],
+        "patch": fft["patch"],
+        "spectrum": f"{base}/{t.id}/files/spectrum" if "spectrum" in t.artefacts else None,
+    }
+    ssrc = f"{s.analyzer} v{s.version} · result {s.id}"
+    tsrc = f"{t.analyzer} v{t.version} · result {t.id}"
+    out.token("motifs", f"{motifs['count']:,}", "measured", ssrc)
+    out.token(
+        "motif_density", _fmt(motifs["density_per_10k"], 2), "measured", f"{ssrc} · per 10,000 px"
+    )
+    out.token(
+        "motif_size", _fmt(motifs["area_median_px"], 0, " px"), "measured", f"{ssrc} · median area"
+    )
+    out.token("motif_diameter", _fmt(motifs["diameter_median_px"], 0, " px"), "measured", ssrc)
+    out.token("edge_density", _pct(edges["density"]), "measured", ssrc)
+    out.token("contrast", _fmt(contrast["rms"], 2), "measured", f"{ssrc} · RMS contrast of L*")
+    out.token("michelson", _fmt(contrast["michelson"], 2), "measured", ssrc)
+    if darkest is not None:
+        out.token(
+            "delta_e",
+            _fmt(darkest["delta_e00"], 1),
+            "measured",
+            f"{ssrc} · ΔE00 ground ↔ darkest print",
+        )
+    out.token("entropy", _fmt(tv["entropy_bits"], 2, " bits"), "measured", tsrc)
+    out.token("glcm_contrast", _fmt(tv["glcm"]["mean"]["contrast"], 2), "measured", tsrc)
+    if fft["high_freq_share"] is not None:
+        out.token(
+            "hf_share", _pct(fft["high_freq_share"]), "measured", f"{tsrc} · above 0.1 cycles/px"
+        )
+    if fft["period_px"] is not None:
+        out.token("period", _fmt(fft["period_px"], 1, " px"), "measured", f"{tsrc} · FFT peak")
+    out.sources.append(_result_source(s, mask_version))
+    out.sources.append(_result_source(t, mask_version))

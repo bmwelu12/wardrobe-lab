@@ -27,7 +27,7 @@ def scene(client: TestClient, board_id: int, scene_id: int) -> dict:
 
 def test_templates(client: TestClient) -> None:
     names = [t["name"] for t in client.get("/api/studio/templates").json()]
-    assert names == ["title", "specimen", "colour", "closing"]
+    assert names == ["title", "specimen", "colour", "pattern", "closing"]
 
 
 def test_new_board_defaults(client: TestClient) -> None:
@@ -66,7 +66,16 @@ def test_specimen_card_reads_real_measurements(client: TestClient) -> None:
     b = board(client)
     s = add(client, b["id"], "specimen", item["id"])
     assert s["status"] == "ok", s["issues"]
-    assert s["bindings"] == {"item": item["id"], "mask_version": 1, "colour_result": colour["id"]}
+    pr = client.get(f"/api/items/{item['id']}/print").json()
+    assert s["bindings"] == {
+        "item": item["id"],
+        "mask_version": 1,
+        "colour_result": colour["id"],
+        "print_result": pr["structure"]["id"],
+        "texture_result": pr["texture"]["id"],
+    }
+    # Print measurements are available to the card too.
+    assert s["data"]["print"]["motif_count"] == pr["structure"]["values"]["motifs"]["count"]
     clusters = colour["values"]["clusters"]
     assert [c["hex"] for c in s["data"]["colour"]["clusters"]] == [c["hex"] for c in clusters]
     assert s["tokens"]["hex.1"]["value"] == clusters[0]["hex"]
@@ -181,3 +190,38 @@ def test_board_settings_and_safe_zones(client: TestClient) -> None:
     )
     assert client.delete(f"/api/studio/storyboards/{b['id']}").status_code == 204
     assert client.get(f"/api/studio/storyboards/{b['id']}").status_code == 404
+
+
+def test_pattern_scene_reads_print_and_texture(client: TestClient) -> None:
+    item = upload_scene(client, S.scenes()[0])
+    pr = client.get(f"/api/items/{item['id']}/print").json()
+    b = board(client)
+    s = add(client, b["id"], "pattern", item["id"])
+    assert s["status"] == "ok", s["issues"]
+    sv, tv = pr["structure"]["values"], pr["texture"]["values"]
+    assert s["tokens"]["motifs"]["value"] == f"{sv['motifs']['count']:,}"
+    assert s["tokens"]["edge_density"]["value"] == f"{sv['edges']['density'] * 100:.1f}%"
+    assert s["tokens"]["motifs"]["source"].startswith("print.structure v1.0.0")
+    assert s["tokens"]["entropy"]["source"].startswith("texture.glcm_fft v1.0.0")
+    assert s["data"]["print"]["edges"].endswith(f"/results/{pr['structure']['id']}/files/edges")
+    assert s["data"]["texture"]["patch"] == tv["fft"]["patch"]
+    assert len(s["data"]["print"]["motifs"]) <= 400
+    kinds = [x["analyzer"] for x in s["sources"] if x["kind"] == "result"]
+    assert kinds == ["colour.kmeans_lab", "print.structure", "texture.glcm_fft"]
+
+    # A new colour measurement re-measures the print, so the scene goes stale.
+    client.post(f"/api/items/{item['id']}/colour", json={"k": 2})
+    stale = scene(client, b["id"], s["id"])
+    assert stale["status"] == "stale"
+    assert any("newer print.structure measurement" in i["message"] for i in stale["issues"])
+    fresh = client.post(f"/api/studio/scenes/{s['id']}/update-bindings").json()
+    assert fresh["status"] == "ok" and fresh["data"]["colour"]["k"] == 2
+
+
+def test_pattern_scene_needs_print(client: TestClient) -> None:
+    flat = np.full((S.H, S.W, 3), 128, np.uint8)
+    res = client.post("/api/items", files=[("files", ("flat.png", png(flat), "image/png"))])
+    item_id = res.json()["created"][0]["id"]
+    b = board(client)
+    s = add(client, b["id"], "pattern", item_id)
+    assert s["status"] == "missing"

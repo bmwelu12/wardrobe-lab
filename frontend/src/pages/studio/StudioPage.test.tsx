@@ -10,6 +10,7 @@ const templates: Template[] = [
     label: "Title card",
     needs_item: false,
     needs_colour: false,
+    needs_print: false,
     animated: false,
     default_text: {},
   },
@@ -18,6 +19,7 @@ const templates: Template[] = [
     label: "Specimen card",
     needs_item: true,
     needs_colour: false,
+    needs_print: false,
     animated: false,
     default_text: {},
   },
@@ -26,6 +28,7 @@ const templates: Template[] = [
     label: "Colour extraction",
     needs_item: true,
     needs_colour: true,
+    needs_print: false,
     animated: true,
     default_text: {},
   },
@@ -34,16 +37,20 @@ const templates: Template[] = [
     label: "Closing card",
     needs_item: false,
     needs_colour: false,
+    needs_print: false,
     animated: false,
     default_text: {},
   },
 ];
 
-const measured = (id: number, n: number): Item => ({
+const measured = (id: number, n: number, print = true): Item => ({
   ...makeItem(id),
   catalogue_number: n,
   isolation: { state: "ok", current: null },
-  analysis: { colour: { kind: "measured", state: "ok", result_id: id, k: 3, palette: [] } },
+  analysis: {
+    colour: { kind: "measured", state: "ok", result_id: id, k: 3, palette: [] },
+    print: { kind: "measured", state: print ? "ok" : "waiting" },
+  },
 });
 
 describe("StudioPage", () => {
@@ -73,6 +80,7 @@ describe("StudioPage", () => {
     expect(added).toEqual([
       { template: "title", item_id: null },
       { template: "colour", item_id: 2 },
+      { template: "pattern", item_id: 2 },
       { template: "specimen", item_id: 2 },
       { template: "specimen", item_id: 4 },
       { template: "specimen", item_id: 5 },

@@ -451,6 +451,45 @@
         "title": "ColourValues",
         "type": "object"
       },
+      "Contrast": {
+        "properties": {
+          "ground_darkest_print": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DarkestPrint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "l_p5": {
+            "title": "L P5",
+            "type": "number"
+          },
+          "l_p95": {
+            "title": "L P95",
+            "type": "number"
+          },
+          "michelson": {
+            "title": "Michelson",
+            "type": "number"
+          },
+          "rms": {
+            "title": "Rms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rms",
+          "michelson",
+          "l_p5",
+          "l_p95",
+          "ground_darkest_print"
+        ],
+        "title": "Contrast",
+        "type": "object"
+      },
       "CurrentMask": {
         "properties": {
           "version": {
@@ -462,6 +501,29 @@
           "version"
         ],
         "title": "CurrentMask",
+        "type": "object"
+      },
+      "DarkestPrint": {
+        "properties": {
+          "cluster": {
+            "title": "Cluster",
+            "type": "integer"
+          },
+          "delta_e00": {
+            "title": "Delta E00",
+            "type": "number"
+          },
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster",
+          "hex",
+          "delta_e00"
+        ],
+        "title": "DarkestPrint",
         "type": "object"
       },
       "DuplicateOut": {
@@ -487,6 +549,111 @@
         "title": "DuplicateOut",
         "type": "object"
       },
+      "Edges": {
+        "properties": {
+          "area_px": {
+            "title": "Area Px",
+            "type": "integer"
+          },
+          "density": {
+            "title": "Density",
+            "type": "number"
+          },
+          "pixels": {
+            "title": "Pixels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pixels",
+          "area_px",
+          "density"
+        ],
+        "title": "Edges",
+        "type": "object"
+      },
+      "Fft": {
+        "properties": {
+          "high_freq_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Share"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "patch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Patch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "peak_prominence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Prominence"
+          },
+          "period_px": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Px"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          }
+        },
+        "required": [
+          "patch",
+          "high_freq_share",
+          "period_px",
+          "peak_prominence",
+          "profile",
+          "note"
+        ],
+        "title": "Fft",
+        "type": "object"
+      },
       "FileKind": {
         "enum": [
           "working",
@@ -494,6 +661,123 @@
         ],
         "title": "FileKind",
         "type": "string"
+      },
+      "Glcm": {
+        "properties": {
+          "by_distance": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/GlcmStats"
+            },
+            "title": "By Distance",
+            "type": "object"
+          },
+          "levels": {
+            "title": "Levels",
+            "type": "integer"
+          },
+          "mean": {
+            "$ref": "#/components/schemas/GlcmStats"
+          },
+          "table": {
+            "items": {
+              "$ref": "#/components/schemas/GlcmRow"
+            },
+            "title": "Table",
+            "type": "array"
+          }
+        },
+        "required": [
+          "levels",
+          "table",
+          "mean",
+          "by_distance"
+        ],
+        "title": "Glcm",
+        "type": "object"
+      },
+      "GlcmRow": {
+        "properties": {
+          "angle": {
+            "title": "Angle",
+            "type": "integer"
+          },
+          "contrast": {
+            "title": "Contrast",
+            "type": "number"
+          },
+          "correlation": {
+            "title": "Correlation",
+            "type": "number"
+          },
+          "distance": {
+            "title": "Distance",
+            "type": "integer"
+          },
+          "energy": {
+            "title": "Energy",
+            "type": "number"
+          },
+          "homogeneity": {
+            "title": "Homogeneity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "distance",
+          "angle",
+          "contrast",
+          "homogeneity",
+          "energy",
+          "correlation"
+        ],
+        "title": "GlcmRow",
+        "type": "object"
+      },
+      "GlcmStats": {
+        "properties": {
+          "contrast": {
+            "title": "Contrast",
+            "type": "number"
+          },
+          "correlation": {
+            "title": "Correlation",
+            "type": "number"
+          },
+          "energy": {
+            "title": "Energy",
+            "type": "number"
+          },
+          "homogeneity": {
+            "title": "Homogeneity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "contrast",
+          "homogeneity",
+          "energy",
+          "correlation"
+        ],
+        "title": "GlcmStats",
+        "type": "object"
+      },
+      "GroundRef": {
+        "properties": {
+          "cluster": {
+            "title": "Cluster",
+            "type": "integer"
+          },
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster",
+          "hex"
+        ],
+        "title": "GroundRef",
+        "type": "object"
       },
       "HTTPValidationError": {
         "properties": {
@@ -525,6 +809,158 @@
           "version"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "IndexMetric": {
+        "properties": {
+          "analyzer": {
+            "title": "Analyzer",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "sd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sd"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "analyzer",
+          "n",
+          "mean",
+          "sd"
+        ],
+        "title": "IndexMetric",
+        "type": "object"
+      },
+      "IndexRow": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Family"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "z": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Z",
+            "type": "object"
+          }
+        },
+        "required": [
+          "item_id",
+          "catalogue_number",
+          "name",
+          "print_family",
+          "values",
+          "z",
+          "index"
+        ],
+        "title": "IndexRow",
         "type": "object"
       },
       "Isolation": {
@@ -560,10 +996,14 @@
         "properties": {
           "colour": {
             "$ref": "#/components/schemas/ColourSummary"
+          },
+          "print": {
+            "$ref": "#/components/schemas/PrintSummary"
           }
         },
         "required": [
-          "colour"
+          "colour",
+          "print"
         ],
         "title": "ItemAnalysis",
         "type": "object"
@@ -1207,6 +1647,101 @@
         "title": "MethodOut",
         "type": "object"
       },
+      "Motifs": {
+        "properties": {
+          "area_median_px": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Median Px"
+          },
+          "area_q25_px": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Q25 Px"
+          },
+          "area_q75_px": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Q75 Px"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "density_per_10k": {
+            "title": "Density Per 10K",
+            "type": "number"
+          },
+          "diameter_median_px": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diameter Median Px"
+          },
+          "discarded": {
+            "title": "Discarded",
+            "type": "integer"
+          },
+          "min_area_px": {
+            "title": "Min Area Px",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "density_per_10k",
+          "min_area_px",
+          "discarded",
+          "area_median_px",
+          "area_q25_px",
+          "area_q75_px",
+          "diameter_median_px",
+          "columns",
+          "rows"
+        ],
+        "title": "Motifs",
+        "type": "object"
+      },
       "PaletteEntry": {
         "properties": {
           "hex": {
@@ -1228,6 +1763,29 @@
           "name"
         ],
         "title": "PaletteEntry",
+        "type": "object"
+      },
+      "Patch": {
+        "properties": {
+          "side": {
+            "title": "Side",
+            "type": "integer"
+          },
+          "x": {
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "side"
+        ],
+        "title": "Patch",
         "type": "object"
       },
       "PendingResult": {
@@ -1258,6 +1816,415 @@
         ],
         "title": "PrintFamily",
         "type": "string"
+      },
+      "PrintFiles": {
+        "properties": {
+          "edges": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edges"
+          },
+          "print_layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Layer"
+          },
+          "spectrum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectrum"
+          }
+        },
+        "title": "PrintFiles",
+        "type": "object"
+      },
+      "PrintIndex": {
+        "description": "Print Intensity Index: relative to this collection (z-scores), weights shown.",
+        "properties": {
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/IndexMetric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "min_n": {
+            "title": "Min N",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/IndexRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "required": [
+          "weights",
+          "metrics",
+          "n",
+          "min_n",
+          "formula",
+          "rows"
+        ],
+        "title": "PrintIndex",
+        "type": "object"
+      },
+      "PrintResult": {
+        "properties": {
+          "files": {
+            "$ref": "#/components/schemas/PrintFiles"
+          },
+          "structure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintStructureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "texture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "structure",
+          "texture",
+          "files"
+        ],
+        "title": "PrintResult",
+        "type": "object"
+      },
+      "PrintStructureOut": {
+        "properties": {
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Inputs",
+            "type": "object"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ResultProvenance"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintValues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure_reason",
+          "is_current",
+          "provenance",
+          "values"
+        ],
+        "title": "PrintStructureOut",
+        "type": "object"
+      },
+      "PrintSummary": {
+        "description": "Where an item's print analysis (print.structure + texture.glcm_fft) stands, with\nthe headline numbers. `waiting`: colour not measured yet.",
+        "properties": {
+          "contrast_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Rms"
+          },
+          "edge_density": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edge Density"
+          },
+          "entropy_bits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entropy Bits"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "glcm_contrast": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glcm Contrast"
+          },
+          "glcm_homogeneity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glcm Homogeneity"
+          },
+          "high_freq_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Share"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "michelson": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Michelson"
+          },
+          "motif_area_median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Area Median"
+          },
+          "motif_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Count"
+          },
+          "motif_density": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Density"
+          },
+          "period_px": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Px"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "pending",
+              "ok",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "structure_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure Id"
+          },
+          "texture_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texture Id"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "PrintSummary",
+        "type": "object"
+      },
+      "PrintValues": {
+        "properties": {
+          "contrast": {
+            "$ref": "#/components/schemas/Contrast"
+          },
+          "edges": {
+            "$ref": "#/components/schemas/Edges"
+          },
+          "ground": {
+            "$ref": "#/components/schemas/GroundRef"
+          },
+          "motifs": {
+            "$ref": "#/components/schemas/Motifs"
+          },
+          "n_pixels": {
+            "title": "N Pixels",
+            "type": "integer"
+          },
+          "print_share": {
+            "title": "Print Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "n_pixels",
+          "ground",
+          "print_share",
+          "motifs",
+          "edges",
+          "contrast"
+        ],
+        "title": "PrintValues",
+        "type": "object"
       },
       "RecordOut": {
         "properties": {
@@ -1830,6 +2797,26 @@
                 "type": "null"
               }
             ]
+          },
+          "print": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenePrint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "texture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneTexture"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "SceneData",
@@ -2097,6 +3084,134 @@
         "title": "SceneOut",
         "type": "object"
       },
+      "ScenePatch": {
+        "properties": {
+          "side": {
+            "title": "Side",
+            "type": "integer"
+          },
+          "x": {
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "side"
+        ],
+        "title": "ScenePatch",
+        "type": "object"
+      },
+      "ScenePrint": {
+        "properties": {
+          "contrast_rms": {
+            "title": "Contrast Rms",
+            "type": "number"
+          },
+          "edge_density": {
+            "title": "Edge Density",
+            "type": "number"
+          },
+          "edges": {
+            "title": "Edges",
+            "type": "string"
+          },
+          "ground_darkest_delta_e": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground Darkest Delta E"
+          },
+          "michelson": {
+            "title": "Michelson",
+            "type": "number"
+          },
+          "motif_area_median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Area Median"
+          },
+          "motif_count": {
+            "title": "Motif Count",
+            "type": "integer"
+          },
+          "motif_density": {
+            "title": "Motif Density",
+            "type": "number"
+          },
+          "motif_diameter": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif Diameter"
+          },
+          "motifs": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Motifs",
+            "type": "array"
+          },
+          "print_layer": {
+            "title": "Print Layer",
+            "type": "string"
+          },
+          "print_share": {
+            "title": "Print Share",
+            "type": "number"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "version",
+          "edges",
+          "print_layer",
+          "print_share",
+          "motif_count",
+          "motif_density",
+          "motif_area_median",
+          "motif_diameter",
+          "edge_density",
+          "contrast_rms",
+          "michelson",
+          "ground_darkest_delta_e",
+          "motifs"
+        ],
+        "title": "ScenePrint",
+        "type": "object"
+      },
       "SceneSource": {
         "properties": {
           "analyzer": {
@@ -2190,6 +3305,98 @@
           "label"
         ],
         "title": "SceneSource",
+        "type": "object"
+      },
+      "SceneTexture": {
+        "properties": {
+          "entropy_bits": {
+            "title": "Entropy Bits",
+            "type": "number"
+          },
+          "glcm_contrast": {
+            "title": "Glcm Contrast",
+            "type": "number"
+          },
+          "glcm_homogeneity": {
+            "title": "Glcm Homogeneity",
+            "type": "number"
+          },
+          "high_freq_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Share"
+          },
+          "patch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenePatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "peak_prominence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Prominence"
+          },
+          "period_px": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Px"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "integer"
+          },
+          "spectrum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectrum"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result_id",
+          "version",
+          "entropy_bits",
+          "glcm_contrast",
+          "glcm_homogeneity",
+          "high_freq_share",
+          "period_px",
+          "peak_prominence",
+          "patch",
+          "spectrum"
+        ],
+        "title": "SceneTexture",
         "type": "object"
       },
       "SceneUpdate": {
@@ -2514,6 +3721,10 @@
           "needs_item": {
             "title": "Needs Item",
             "type": "boolean"
+          },
+          "needs_print": {
+            "title": "Needs Print",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2521,10 +3732,105 @@
           "label",
           "needs_item",
           "needs_colour",
+          "needs_print",
           "animated",
           "default_text"
         ],
         "title": "TemplateOut",
+        "type": "object"
+      },
+      "TextureOut": {
+        "properties": {
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Inputs",
+            "type": "object"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ResultProvenance"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextureValues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure_reason",
+          "is_current",
+          "provenance",
+          "values"
+        ],
+        "title": "TextureOut",
+        "type": "object"
+      },
+      "TextureValues": {
+        "properties": {
+          "entropy_bits": {
+            "title": "Entropy Bits",
+            "type": "number"
+          },
+          "fft": {
+            "$ref": "#/components/schemas/Fft"
+          },
+          "glcm": {
+            "$ref": "#/components/schemas/Glcm"
+          },
+          "n_pixels": {
+            "title": "N Pixels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n_pixels",
+          "glcm",
+          "entropy_bits",
+          "fft"
+        ],
+        "title": "TextureValues",
         "type": "object"
       },
       "TokenValue": {
@@ -2669,7 +3975,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2690,6 +3996,61 @@
           }
         },
         "summary": "Analyse Pending",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/collection/print": {
+      "get": {
+        "description": "Every specimen's print metrics, their z-scores and the Print Intensity Index.",
+        "operationId": "collection_print_api_collection_print_get",
+        "parameters": [
+          {
+            "description": "metric:weight pairs, e.g. edge_density:2; missing metrics weigh 1",
+            "in": "query",
+            "name": "weights",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "metric:weight pairs, e.g. edge_density:2; missing metrics weigh 1",
+              "title": "Weights"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Collection Print",
         "tags": [
           "analysis"
         ]
@@ -3386,6 +4747,49 @@
         "summary": "Mask File",
         "tags": [
           "isolation"
+        ]
+      }
+    },
+    "/api/items/{item_id}/print": {
+      "get": {
+        "description": "Print structure and texture of the item's current mask. 404 until both exist.",
+        "operationId": "get_print_api_items__item_id__print_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Print",
+        "tags": [
+          "analysis"
         ]
       }
     },

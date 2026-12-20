@@ -5,6 +5,7 @@ import { defaultZone, FORMATS, inside, safeRect, type Format } from "./formats";
 import { buildManifest, checkScene, sourcesText } from "./manifest";
 import { renderScene } from "./SceneSvg";
 import { stripSegments } from "./templates/swatches";
+import { sceneImages } from "./export";
 import { fillTokens, lintText } from "./tokens";
 
 const date = "2026-12-20";
@@ -115,7 +116,7 @@ describe("scene rendering", () => {
   it.each(formats)(
     "renders %s at its exact size with every element inside the safe area",
     (format) => {
-      for (const template of ["title", "specimen", "colour", "closing"]) {
+      for (const template of ["title", "specimen", "colour", "pattern", "closing"]) {
         const r = renderScene({
           scene: makeScene(1, template),
           format,
@@ -195,9 +196,12 @@ describe("scene rendering", () => {
       }).node,
     );
     const tspans = r.container.querySelectorAll('[data-label="provenance"] tspan');
-    const text = [...tspans].map((t) => t.textContent).join(" ");
+    const text = [...tspans]
+      .map((t) => t.textContent)
+      .join(" ")
+      .replace(/\s+/g, " ");
     expect(text).toContain(
-      "No. 003 · Measured · segmentation.grabcut v1.0.0 · mask v2 · colour.kmeans_lab v1.0.0 · result 11 · 2026-12-20",
+      "No. 003 · Measured · segmentation.grabcut v1.0.0 · mask v2 · colour.kmeans_lab v1.0.0 · result 11 · print.structure v1.0.0 · result 12 · texture.glcm_fft v1.0.0 · result 13 · 2026-12-20",
     );
   });
 
@@ -207,5 +211,63 @@ describe("scene rendering", () => {
       renderScene({ scene, format: "9:16", ground: "ivory", zone: defaultZone("9:16"), date }).node,
     );
     expect(r.container.textContent).toContain("OWNER'S NOTE · OPINION");
+  });
+});
+
+describe("pattern analysis", () => {
+  const opts = (t?: number) => ({
+    scene: makeScene(1, "pattern"),
+    format: "9:16" as const,
+    ground: "ivory" as const,
+    zone: defaultZone("9:16"),
+    date,
+    t,
+  });
+
+  it("wipes the edge map in, rings the motifs, then settles with every value complete", () => {
+    const early = render(renderScene(opts(0.3)).node);
+    expect(early.container.querySelector('[data-part="edges"]')).toBeNull();
+    early.unmount();
+    const mid = render(renderScene(opts(1.8)).node);
+    expect(mid.container.querySelector('[data-part="edges"]')).not.toBeNull();
+    mid.unmount();
+    const end = render(renderScene(opts()).node);
+    expect(end.container.querySelectorAll('[data-part="motifs"] circle')).toHaveLength(3);
+    expect(end.container.querySelector('[data-part="loupe"]')).not.toBeNull();
+    const text = end.container.textContent!;
+    expect(text).toContain("182 · 9.98 per 10k px");
+    expect(text).toContain("12.3%");
+    expect(text).toContain("4.87 bits");
+    expect(text).toContain("38.5 px");
+    expect(text).toContain("182 motifs. Edges cover 12.3%.");
+  });
+
+  it("says when there is no clear repeat instead of printing a weak period", () => {
+    const s = makeScene(1, "pattern");
+    s.data.texture!.peak_prominence = 1.4;
+    const r = render(renderScene({ ...opts(), scene: s }).node);
+    expect(r.container.textContent).toContain("no clear repeat");
+    expect(r.container.textContent).not.toContain("38.5 px");
+  });
+
+  it("lists the drawn measurements in the manifest and embeds the edge map on export", () => {
+    const board = makeBoard([makeScene(1, "pattern"), makeScene(2, "specimen")]);
+    const m = buildManifest(board, board.scenes, "9:16", "x");
+    expect(m.scenes[0]!.values_shown["edge density"]).toBe("12.3%");
+    expect(m.scenes[0]!.values_shown.period).toBe("38.5 px");
+    expect(m.scenes[1]!.values_shown.print).toBe(
+      "182 motifs · edge density 12.3% · entropy 4.87 bits",
+    );
+    expect(sceneImages(board.scenes[0]!)).toEqual([
+      "/api/items/3/masks/2/files/cutout",
+      "/api/items/3/results/12/files/edges",
+    ]);
+  });
+
+  it("puts the print line on specimen cards", () => {
+    const r = render(renderScene({ ...opts(), scene: makeScene(1, "specimen") }).node);
+    expect(r.container.textContent).toContain(
+      "182 motifs · edge density 12.3% · entropy 4.87 bits",
+    );
   });
 });

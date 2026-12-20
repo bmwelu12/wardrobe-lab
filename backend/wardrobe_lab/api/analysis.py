@@ -1,28 +1,159 @@
-"""Measurement routes: colour results, result files, methods, pending analysis."""
+"""Measurement routes: colour and print results, the collection print index, result files,
+methods, pending analysis."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
+from typing import Annotated, Any
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 
 from wardrobe_lab.analysis.methods import methods
 from wardrobe_lab.api.deps import SessionDep, SettingsDep, StoreDep
-from wardrobe_lab.api.items import get_item_or_404
+from wardrobe_lab.api.items import get_item_or_404, print_summary
 from wardrobe_lab.api.schemas import (
     ColourFiles,
     ColourResult,
     ColourRun,
     ColourValues,
+    IndexRow,
     MethodOut,
     PendingResult,
+    PrintFiles,
+    PrintIndex,
+    PrintResult,
+    PrintStructureOut,
+    PrintValues,
     ResultProvenance,
+    TextureOut,
+    TextureValues,
 )
-from wardrobe_lab.services import pipeline
+from wardrobe_lab.services import collection, pipeline
 from wardrobe_lab.storage.models import AnalysisResult, Item, ItemMask
 
 router = APIRouter(tags=["analysis"])
 COLOUR = "colour.kmeans_lab"
+STRUCTURE = "print.structure"
+TEXTURE = "texture.glcm_fft"
+
+
+def provenance(r: AnalysisResult) -> ResultProvenance:
+    return ResultProvenance(
+        analyzer=r.analyzer,
+        version=r.version,
+        params=r.params,
+        params_hash=r.params_hash,
+        overrides=r.overrides,
+        input_hash=r.input_hash,
+        mask_version=r.mask.version,
+        duration_ms=r.duration_ms,
+        created_at=r.created_at,
+    )
+
+
+def _file(r: AnalysisResult | None, name: str) -> str | None:
+    if r is None or name not in r.artefacts:
+        return None
+    return f"/api/items/{r.item_id}/results/{r.id}/files/{name}"
+
+
+def _inputs(r: AnalysisResult) -> dict[str, int]:
+    raw = (r.summary or {}).get("inputs")
+    return {str(k): int(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+
+
+def _common(r: AnalysisResult) -> dict[str, Any]:
+    return {
+        "id": r.id,
+        "status": "ok" if r.status == "ok" else "failed",
+        "failure_reason": r.failure_reason,
+        "is_current": r.is_current,
+        "provenance": provenance(r),
+        "inputs": _inputs(r),
+    }
+
+
+@router.get("/items/{item_id}/print", response_model=PrintResult)
+def get_print(session: SessionDep, item_id: int) -> PrintResult:
+    """Print structure and texture of the item's current mask. 404 until both exist."""
+    item = get_item_or_404(session, item_id)
+    if print_summary(item).state in ("waiting", "pending"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "print not measured yet for this mask")
+    s = item.current_result(STRUCTURE)
+    t = item.current_result(TEXTURE)
+    return PrintResult(
+        structure=None
+        if s is None
+        else PrintStructureOut(
+            **_common(s),
+            values=None if s.values is None else PrintValues.model_validate(s.values),
+        ),
+        texture=None
+        if t is None
+        else TextureOut(
+            **_common(t),
+            values=None if t.values is None else TextureValues.model_validate(t.values),
+        ),
+        files=PrintFiles(
+            edges=_file(s, "edges"),
+            print_layer=_file(s, "print_layer"),
+            spectrum=_file(t, "spectrum"),
+        ),
+    )
+
+
+@router.get("/collection/print", response_model=PrintIndex)
+def collection_print(
+    session: SessionDep,
+    weights: Annotated[
+        list[str] | None,
+        Query(description="metric:weight pairs, e.g. edge_density:2; missing metrics weigh 1"),
+    ] = None,
+) -> PrintIndex:
+    """Every specimen's print metrics, their z-scores and the Print Intensity Index."""
+    parsed: dict[str, float] = {}
+    for pair in weights or []:
+        key, _, value = pair.partition(":")
+        try:
+            parsed[key] = float(value)
+        except ValueError:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, f"bad weight {pair!r}"
+            ) from None
+    items = sorted(session.scalars(select(Item)).unique().all(), key=lambda i: i.catalogue_number)
+    summaries = {i.id: print_summary(i) for i in items}
+    rows = [
+        collection.Row(
+            item_id=i.id,
+            values={
+                k: getattr(summaries[i.id], k) if summaries[i.id].state == "ok" else None
+                for k in collection.METRIC_KEYS
+            },
+        )
+        for i in items
+    ]
+    try:
+        out = collection.index(rows, parsed)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    by_id = {i.id: i for i in items}
+    return PrintIndex(
+        weights=out["weights"],
+        metrics=out["metrics"],
+        n=out["n"],
+        min_n=out["min_n"],
+        formula=out["formula"],
+        rows=[
+            IndexRow(
+                **row,
+                catalogue_number=by_id[row["item_id"]].catalogue_number,
+                name=by_id[row["item_id"]].record.name,
+                print_family=by_id[row["item_id"]].record.print_family,
+            )
+            for row in out["rows"]
+        ],
+    )
 
 
 def colour_out(r: AnalysisResult) -> ColourResult:
@@ -31,17 +162,7 @@ def colour_out(r: AnalysisResult) -> ColourResult:
         status="ok" if r.status == "ok" else "failed",
         failure_reason=r.failure_reason,
         is_current=r.is_current,
-        provenance=ResultProvenance(
-            analyzer=r.analyzer,
-            version=r.version,
-            params=r.params,
-            params_hash=r.params_hash,
-            overrides=r.overrides,
-            input_hash=r.input_hash,
-            mask_version=r.mask.version,
-            duration_ms=r.duration_ms,
-            created_at=r.created_at,
-        ),
+        provenance=provenance(r),
         values=None if r.values is None else ColourValues.model_validate(r.values),
         files=ColourFiles(labels=f"/api/items/{r.item_id}/results/{r.id}/files/labels")
         if "labels" in r.artefacts
@@ -65,7 +186,7 @@ def run_colour(session: SessionDep, store: StoreDep, item_id: int, body: ColourR
     when nothing changed."""
     item = get_item_or_404(session, item_id)
     try:
-        (r,) = pipeline.analyse_item(
+        results = pipeline.analyse_item(
             session,
             store,
             item,
@@ -74,7 +195,8 @@ def run_colour(session: SessionDep, store: StoreDep, item_id: int, body: ColourR
         )
     except pipeline.AnalysisError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return colour_out(r)
+    # Analyzers that depend on colour (print structure) were re-run too.
+    return colour_out(next(r for r in results if r.analyzer == COLOUR))
 
 
 @router.get(
