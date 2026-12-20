@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M9 and the Content Studio plan approved. M10 built, awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M10 and the Content Studio plan approved.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -68,7 +68,7 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Studio: outfit application template (reasoning trace, manual override marked *your choice*).
 - Tests: one per rule type, golden test for the default rule set.
 
-### M10 — Content Studio II: storyboard and video ✔ *(awaiting review)*
+### M10 — Content Studio II: storyboard and video ✔
 - Storyboard editor: scene list with drag and keyboard reorder, durations, text, entrance/transition choice, length meter (30–60 s), saved and duplicable boards.
 - Your media: upload clips and photos (metadata and location stripped, H.264 proxies via local ffmpeg), trim, template-over-clip scenes; voiceover by in-browser recording or upload.
 - Live preview with play, pause and scrub.
