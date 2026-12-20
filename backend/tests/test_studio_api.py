@@ -27,7 +27,16 @@ def scene(client: TestClient, board_id: int, scene_id: int) -> dict:
 
 def test_templates(client: TestClient) -> None:
     names = [t["name"] for t in client.get("/api/studio/templates").json()]
-    assert names == ["title", "specimen", "colour", "pattern", "compare", "insight", "closing"]
+    assert names == [
+        "title",
+        "specimen",
+        "colour",
+        "pattern",
+        "compare",
+        "insight",
+        "outfit",
+        "closing",
+    ]
 
 
 def test_new_board_defaults(client: TestClient) -> None:

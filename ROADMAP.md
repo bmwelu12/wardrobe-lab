@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M7 and the Content Studio plan approved. M8 built, awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M8 and the Content Studio plan approved. M9 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -56,13 +56,13 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Studio: garment comparison template.
 - Tests: self-vs-cropped-self ranks first; weights change results as expected.
 
-### M8 — Experiment 001 findings ✔ (awaiting review)
+### M8 — Experiment 001 findings ✔
 - Experiment plug-in system and `e001_obsession`: every metric in `EXPERIMENTS.md`, null references, permutation test for escalation.
 - Findings page: one section per metric with formula, *n*, statement kind, linked items; Obsession Profile figure.
 - Studio: collection insight template, one per finding.
 - Tests: each metric on a fixture collection with hand-computed answers.
 
-### M9 — Outfit recommendations
+### M9 — Outfit recommendations ✔ (awaiting review)
 - Rule types, YAML loader with validation, default `styling_rules.yaml`, candidate generation (2–4 items, pruned by constraints), scoring and traces.
 - Outfits page: outfit cards marked *styling opinion* with "Why" traces; rules editor with live preview; worn/rejected feedback (recorded).
 - Studio: outfit application template (reasoning trace, manual override marked *your choice*).

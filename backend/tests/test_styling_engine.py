@@ -1,0 +1,271 @@
+"""The outfit engine: one test per check type, rule outcomes, scoring, pruning and a
+golden test for the default rule set on a hand-made wardrobe (tests/fixtures/wardrobe.py)."""
+
+import itertools
+import math
+
+import numpy as np
+import pytest
+
+from tests.fixtures.wardrobe import BLACK, CAMEL, CAMEL_LIGHT, wardrobe
+from wardrobe_lab.analysis.colour_space import delta_e00, lab_from_srgb, srgb_from_hex
+from wardrobe_lab.styling import default_yaml
+from wardrobe_lab.styling import engine as eng
+from wardrobe_lab.styling.rules import Check, RuleSet, parse
+
+CTX = eng.Context(wardrobe())
+
+
+def ix(*item_ids: int) -> list[int]:
+    return [i - 1 for i in item_ids]  # pieces are items 1…8, in order
+
+
+def check(spec: dict) -> Check:
+    return Check.model_validate(spec)
+
+
+def de(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
+    return float(delta_e00(np.array(a), np.array(b)))
+
+
+# --- count ----------------------------------------------------------------------------
+
+
+def test_count_matches_recorded_fields() -> None:
+    c = check({"count": {"where": {"print": True}, "max": 1}})
+    r = eng.run_check(CTX, c, ix(1, 4, 7))
+    assert r.status == "pass" and r.values[0]["items"] == [1] and r.values[0]["value"] == 1
+    assert r.values[0]["kind"] == "recorded"
+    r = eng.run_check(CTX, c, ix(1, 2, 4))
+    assert r.status == "fail" and r.values[0]["items"] == [1, 2]
+    # Lists are alternatives; categories ignore case.
+    c = check({"count": {"where": {"category": ["Coat", "skirt"]}, "min": 2}})
+    assert eng.run_check(CTX, c, ix(1, 2)).status == "pass"
+    assert eng.run_check(CTX, c, ix(1, 3)).status == "fail"
+
+
+def test_unrecorded_print_family_counts_as_print() -> None:
+    p = wardrobe()[0]
+    unrecorded = eng.Piece(9, None, "garment", "coat", None, p.palette)
+    ctx = eng.Context([*wardrobe(), unrecorded])
+    c = check({"count": {"where": {"print": True}, "min": 1}})
+    assert eng.run_check(ctx, c, [3, 8]).status == "pass"  # knitwear + the unrecorded piece
+
+
+# --- colour distance ------------------------------------------------------------------
+
+
+def test_colour_distance_between_ground_colours() -> None:
+    c = check({"colour_distance": {"between": [{"print": True}, {"print": False}], "max": 15}})
+    r = eng.run_check(CTX, c, ix(1, 5))  # camel leopard with black trousers
+    assert r.status == "fail"
+    assert r.values[0]["value"] == pytest.approx(de(CAMEL, BLACK), abs=0.01)
+    assert r.values[0]["kind"] == "measured" and r.values[0]["items"] == [1, 5]
+    r = eng.run_check(CTX, c, ix(1, 4, 5))  # any pair: the camel knit echoes the ground
+    assert r.status == "pass" and [v["meets"] for v in r.values] == [True, False]
+    c_all = check(
+        {
+            "colour_distance": {
+                "between": [{"print": True}, {"print": False}],
+                "max": 15,
+                "require": "all",
+            }
+        }
+    )
+    assert eng.run_check(CTX, c_all, ix(1, 4, 5)).status == "fail"
+    # No pair to compare: the check does not apply.
+    assert eng.run_check(CTX, c, ix(4, 5)).status == "n/a"
+
+
+def test_colour_distance_to_a_fixed_colour_uses_qualifying_colours() -> None:
+    target = lab_from_srgb(np.array(srgb_from_hex("#6B1E24"), dtype=np.float64))
+    c = check({"colour_distance": {"to": "#6b1e24", "colour": "any", "max": 20}})
+    r = eng.run_check(CTX, c, ix(5, 6))
+    assert r.status == "pass"
+    oxblood_bag = wardrobe()[5].palette[0][0]
+    assert r.values[1]["value"] == pytest.approx(de(oxblood_bag, tuple(target)), abs=0.01)
+    # Near-black: the bag's black covers 10 %, so with min_share 0.2 only its oxblood
+    # counts (ΔE 26.3); with 0.05 its black counts too (ΔE 7.1, like the black boots).
+    near_black = {"to": "#0F0D0C", "colour": "any", "max": 10}
+    c = check({"colour_distance": {**near_black, "min_share": 0.2}})
+    assert eng.run_check(CTX, c, ix(6)).status == "fail"
+    assert eng.run_check(CTX, c, ix(7)).status == "pass"
+    c = check({"colour_distance": {**near_black, "min_share": 0.05}})
+    assert eng.run_check(CTX, c, ix(6)).status == "pass"
+
+
+# --- metric difference ----------------------------------------------------------------
+
+
+def test_metric_difference_and_missing_values() -> None:
+    c = check(
+        {
+            "metric_difference": {
+                "metric": "print_intensity",
+                "between": [{"print": True}, {"print": True}],
+                "min": 1.0,
+            }
+        }
+    )
+    r = eng.run_check(CTX, c, ix(1, 2))
+    assert r.status == "pass"
+    assert r.values[0]["value"] == pytest.approx(1.7) and r.values[0]["operands"] == [1.5, -0.2]
+    assert eng.run_check(CTX, c, ix(1, 3)).status == "fail"  # |1.5 − 1.0| = 0.5
+    # A piece without a value makes the pair unknown, never a pass.
+    c_any = check(
+        {"metric_difference": {"metric": "print_intensity", "between": [{}, {}], "min": 0}}
+    )
+    assert eng.run_check(CTX, c_any, ix(4, 5)).status == "unknown"
+
+
+# --- combination ----------------------------------------------------------------------
+
+
+def test_combination_require_and_forbid() -> None:
+    c = check(
+        {
+            "combination": {
+                "require": [{"type": "garment"}],
+                "forbid": [[{"category": "dress"}, {"category": ["skirt", "trousers"]}]],
+            }
+        }
+    )
+    assert eng.run_check(CTX, c, ix(8, 7)).status == "pass"
+    assert eng.run_check(CTX, c, ix(6, 7)).status == "fail"  # bag and boots, no garment
+    r = eng.run_check(CTX, c, ix(8, 5))  # dress with trousers
+    assert r.status == "fail" and r.values[-1]["items"] == [8, 5]
+
+
+# --- rules, scores, pruning -----------------------------------------------------------
+
+
+def rules(text: str) -> RuleSet:
+    return parse(text)
+
+
+TWO = """
+version: 1
+size: {min: 2, max: 3}
+rules:
+  - id: no-two-prints
+    kind: constraint
+    description: one print
+    checks: [{count: {where: {print: true}, max: 1}}]
+    unless: tonal
+  - id: tonal
+    kind: preference
+    description: tonal prints
+    weight: 3
+    checks:
+      - colour_distance: {between: [{print: true}, {print: true}], max: 12, require: all}
+  - id: black-shoe
+    kind: preference
+    description: black boots
+    weight: 1
+    checks: [{count: {where: {type: shoe}, min: 1}}]
+"""
+
+
+def test_unless_excuses_a_constraint_and_scores_are_weight_shares() -> None:
+    rs = rules(TWO)
+    ev = eng.evaluate(rs, CTX, ix(1, 2, 7))  # two tonal leopards and boots
+    assert ev.valid and ev.passed == ["tonal", "black-shoe"] and ev.score == 1.0
+    t = {x["rule"]: x for x in ev.trace}
+    assert t["no-two-prints"]["outcome"] == "excused"
+    assert t["no-two-prints"]["excused_by"] == "tonal"
+    ev = eng.evaluate(rs, CTX, ix(1, 3))  # camel leopard with white zebra: not tonal
+    assert not ev.valid and ev.rejected_by == ["no-two-prints"]
+    ev = eng.evaluate(rs, CTX, ix(1, 7))
+    assert ev.valid and ev.score == pytest.approx(0.25)
+    assert {x["rule"]: x["outcome"] for x in ev.trace}["tonal"] == "does not apply"
+
+
+def test_pruning_counts_every_candidate_once() -> None:
+    rs = rules(default_yaml())
+    out = eng.recommend(rs, wardrobe())
+    s = out["stats"]
+    assert s["candidates"] == sum(math.comb(8, k) for k in (2, 3, 4)) == 154
+    assert s["pruned"] + s["evaluated"] == s["candidates"]
+    assert s["rejected"] + s["valid"] == s["evaluated"]
+    assert sum(s["rejected_by"].values()) == s["pruned"] + s["rejected"]
+    # Brute force agrees on which outfits are valid.
+    valid = [
+        c
+        for k in (2, 3, 4)
+        for c in itertools.combinations(range(8), k)
+        if eng.evaluate(rs, CTX, c).valid
+    ]
+    assert len(valid) == s["valid"]
+
+
+def test_fast_ranking_path_matches_the_full_trace() -> None:
+    rs = rules(default_yaml())
+    for k in (2, 3, 4):
+        for c in itertools.combinations(range(8), k):
+            fast, full = eng.evaluate(rs, CTX, c, detail=False), eng.evaluate(rs, CTX, c)
+            assert fast.valid == full.valid
+            if full.valid:
+                assert (fast.score, fast.passed) == (full.score, full.passed)
+
+
+def test_evaluate_set_for_a_manual_choice() -> None:
+    rs = rules(default_yaml())
+    out = eng.evaluate_set(rs, wardrobe(), [5, 1])
+    assert out["item_ids"] == [1, 5] and out["valid"] and out["score"] == 0.0
+    out = eng.evaluate_set(rs, wardrobe(), [4, 5])
+    assert not out["valid"] and out["rejected_by"] == ["features-a-print"]
+    with pytest.raises(ValueError, match=r"No\. 042"):
+        eng.evaluate_set(rs, wardrobe(), [1, 42])
+
+
+# --- golden ---------------------------------------------------------------------------
+
+
+def test_default_rule_set_golden() -> None:
+    """The default rules on the fixture wardrobe. Scores are weight shares out of
+    0.8 + 1.0 + 0.4 = 2.2: all three 1.0; tonal + echo 1.8/2.2; echo + accent 1.4/2.2;
+    tonal + accent 1.2/2.2."""
+    out = eng.recommend(rules(default_yaml()), wardrobe())
+    assert out["stats"] == {
+        "pieces": 8,
+        "candidates": 154,
+        "pruned": 54,
+        "evaluated": 100,
+        "rejected": 51,
+        "valid": 49,
+        "rejected_by": {
+            "features-a-print": 11,
+            "one-statement-print": 40,
+            "one-of-each-accessory": 0,
+            "a-garment-to-build-on": 54,
+        },
+    }
+    got = [(o["item_ids"], o["score"]) for o in out["outfits"]]
+    assert got == [
+        ([1, 2, 4, 6], 1.0),
+        ([1, 2, 4], round(1.8 / 2.2, 6)),
+        ([1, 2, 4, 7], round(1.8 / 2.2, 6)),
+        ([1, 4, 6], round(1.4 / 2.2, 6)),
+        ([2, 4, 6], round(1.4 / 2.2, 6)),
+        ([4, 6, 8], round(1.4 / 2.2, 6)),
+        ([1, 4, 5, 6], round(1.4 / 2.2, 6)),
+        ([1, 4, 6, 7], round(1.4 / 2.2, 6)),
+        ([2, 4, 6, 7], round(1.4 / 2.2, 6)),
+        ([4, 6, 7, 8], round(1.4 / 2.2, 6)),
+        ([1, 2, 6], round(1.2 / 2.2, 6)),
+        ([1, 2, 6, 7], round(1.2 / 2.2, 6)),
+    ]
+    top = {x["rule"]: x for x in out["outfits"][0]["trace"]}
+    assert top["one-statement-print"]["outcome"] == "excused"
+    tonal = top["tonal-print-pairing"]["checks"]
+    assert tonal[0]["values"][0]["value"] == pytest.approx(de(CAMEL, CAMEL_LIGHT), abs=0.01)
+    assert tonal[1]["values"][0]["value"] == pytest.approx(1.7)
+    assert all(v["kind"] == "measured" for c in tonal for v in c["values"])
+
+
+def test_changing_a_rule_changes_the_recommendations() -> None:
+    base = eng.recommend(rules(default_yaml()), wardrobe())
+    heavier = default_yaml().replace("weight: 0.4", "weight: 3.0")
+    out = eng.recommend(rules(heavier), wardrobe())
+    assert [o["item_ids"] for o in out["outfits"]] != [o["item_ids"] for o in base["outfits"]]
+    assert all(6 in o["item_ids"] for o in out["outfits"][:5])  # the oxblood bag now leads

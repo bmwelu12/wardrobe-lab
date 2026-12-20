@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wardrobe-lab"
-version = "0.8.0"
+version = "0.9.0"
 description = "The Wardrobe Lab: computational experiments on a personal wardrobe"
 requires-python = ">=3.11"
 dependencies = [
@@ -38,6 +38,7 @@ wardrobe-lab = "wardrobe_lab.main:run"
 
 [tool.setuptools.package-data]
 "wardrobe_lab.storage.migrations" = ["script.py.mako"]
+"wardrobe_lab.styling" = ["styling_rules.yaml"]
 
 [tool.setuptools.packages.find]
 include = ["wardrobe_lab*"]

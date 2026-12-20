@@ -6,6 +6,8 @@ import { Masthead, Nav, Rule } from "./design";
 import { sections } from "./pages/navigation";
 import { ArchivePage } from "./pages/archive/ArchivePage";
 import { MethodsPage } from "./pages/methods/MethodsPage";
+import { OutfitsPage } from "./pages/outfits/OutfitsPage";
+import { RulesPage } from "./pages/outfits/RulesPage";
 import { Placeholder } from "./pages/Placeholder";
 import { experimentRoutes } from "./experiments";
 
@@ -16,6 +18,7 @@ const BUILT = new Set([
   "/methods",
   "/studio",
   "/similarity",
+  "/outfits",
   ...experimentRoutes.map((r) => r.path),
 ]);
 import { ComparePage } from "./pages/similarity/ComparePage";
@@ -76,6 +79,8 @@ export function App() {
         <Route path="/studio" element={<StudioPage />} />
         <Route path="/similarity" element={<SimilarityPage />} />
         <Route path="/similarity/compare/:a/:b" element={<ComparePage />} />
+        <Route path="/outfits" element={<OutfitsPage />} />
+        <Route path="/outfits/rules" element={<RulesPage />} />
         {experimentRoutes.map(({ path, page: Page }) => (
           <Route key={path} path={path} element={<Page />} />
         ))}

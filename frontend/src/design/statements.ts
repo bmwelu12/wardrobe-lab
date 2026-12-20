@@ -5,9 +5,10 @@ export type StatementKind = components["schemas"]["StatementKind"];
 
 /**
  * "example" marks layout-only sample content (the style sheet). It is never a
- * measurement, and the interface says so wherever it appears.
+ * measurement, and the interface says so wherever it appears. "choice" marks an outfit
+ * the owner picked over the rules' recommendation (a manual override).
  */
-export type MarkerKind = StatementKind | "example";
+export type MarkerKind = StatementKind | "example" | "choice";
 
 export const markerSpec: Record<
   MarkerKind,
@@ -30,6 +31,12 @@ export const markerSpec: Record<
     label: "Styling opinion",
     description: "Produced by the styling rules; a subjective recommendation.",
     className: "text-oxblood",
+  },
+  choice: {
+    glyph: "◇",
+    label: "Your choice",
+    description: "Picked by the owner, not by the styling rules.",
+    className: "text-espresso",
   },
   example: {
     glyph: "○",

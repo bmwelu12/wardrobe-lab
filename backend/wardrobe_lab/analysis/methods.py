@@ -14,7 +14,7 @@ from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.analysis.normalise import NORMALISE_VERSION
 from wardrobe_lab.services import similarity as sim
 
-Stage = Literal["preparation", "isolation", "measurement", "collection", "experiment"]
+Stage = Literal["preparation", "isolation", "measurement", "collection", "experiment", "styling"]
 
 
 @dataclass(frozen=True)
@@ -143,6 +143,37 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "collection's colours, re-paired textures, uniform print families, shuffled "
                 "dates. A percentile says how unusual a value is against that model only.",
                 "Print share, family mix and wear rate are only as complete as the records.",
+            ),
+        )
+    )
+    from wardrobe_lab.styling import engine as styling
+
+    out.append(
+        MethodInfo(
+            name="styling.rules",
+            version=styling.ENGINE_VERSION,
+            stage="styling",
+            summary=(
+                "Outfit recommendations (styling opinion, not measurement). Every combination "
+                "of 2–4 pieces is filtered by the constraints and scored by the preferences "
+                "in the active styling rules: score = passed preference weight ÷ total "
+                "preference weight. Each outfit keeps a trace of every rule and the measured "
+                "and recorded values it used."
+            ),
+            params={
+                "rule_types": ["count", "colour_distance", "metric_difference", "combination"],
+                "colour_difference": "CIEDE2000 between ground colours (largest cluster) or "
+                "the closest colours above a share",
+                "print_intensity": "M6 index, equal weights, z-scored within print pieces",
+                "ranking": "score, then fewer pieces, then catalogue numbers",
+            },
+            limitations=(
+                "The rules are opinions written down; a high score means the rules agree, "
+                "not that an outfit is good.",
+                "Colours are compared as measured from one photograph per piece, under that "
+                "photograph's lighting.",
+                "Pieces need a recorded type and measured colours and print to be used.",
+                "Worn and rejected verdicts are recorded only; they never change a score.",
             ),
         )
     )

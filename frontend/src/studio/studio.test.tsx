@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { makeBoard, makeInsightScene, makeScene } from "../test/mockApi";
+import { makeBoard, makeInsightScene, makeOutfitScene, makeScene } from "../test/mockApi";
 import { defaultZone, FORMATS, inside, safeRect, type Format } from "./formats";
 import { buildManifest, checkScene, sourcesText } from "./manifest";
 import { renderScene } from "./SceneSvg";
@@ -126,16 +126,22 @@ describe("scene rendering", () => {
         "insight",
         "insight-bars",
         "insight-recorded",
+        "outfit",
+        "outfit-choice",
         "closing",
       ]) {
         const scene =
-          template === "insight"
-            ? makeInsightScene(1)
-            : template === "insight-bars"
-              ? makeInsightScene(1, "intensity")
-              : template === "insight-recorded"
-                ? makeInsightScene(1, "family_mix")
-                : makeScene(1, template);
+          template === "outfit"
+            ? makeOutfitScene(1)
+            : template === "outfit-choice"
+              ? makeOutfitScene(1, true)
+              : template === "insight"
+                ? makeInsightScene(1)
+                : template === "insight-bars"
+                  ? makeInsightScene(1, "intensity")
+                  : template === "insight-recorded"
+                    ? makeInsightScene(1, "family_mix")
+                    : makeScene(1, template);
         const r = renderScene({
           scene,
           format,
@@ -415,5 +421,54 @@ describe("statement kinds of a scene", () => {
     // A comparison rests on a similarity snapshot: measured, not recorded.
     expect(sceneKinds(makeScene(1, "compare"))).toEqual(["measured"]);
     expect(sceneKinds(makeScene(1, "closing"))).toEqual(["recorded"]);
+    expect(provenanceKind(makeOutfitScene(1))).toBe("Styling opinion");
+  });
+});
+
+describe("outfit application", () => {
+  const opts = (scene = makeOutfitScene(1), format: Format = "9:16") => ({
+    scene,
+    format,
+    ground: "ivory" as const,
+    zone: defaultZone(format),
+    date,
+  });
+
+  it("draws the pieces, the rules that fired and their scores, marked styling opinion", () => {
+    const r = render(renderScene(opts()).node);
+    const text = r.container.textContent!;
+    expect(text).toContain("◆ STYLING OPINION");
+    expect(text).toContain("Outfit 01");
+    expect(text).toContain("+0.36");
+    expect(text).toContain("+0.45");
+    expect(text).toContain("one-statement-print, excused by tonal-print-pairing");
+    expect(text).toContain("Styling opinion");
+    expect(text).not.toContain("Measured");
+    expect(r.container.querySelectorAll('[data-template="outfit"] image')).toHaveLength(3);
+  });
+
+  it("marks a manual override as your choice", () => {
+    const s = makeOutfitScene(1, true);
+    expect(sceneKinds(s)).toEqual(["choice", "opinion"]);
+    const r = render(renderScene(opts(s)).node);
+    expect(r.container.textContent).toContain("◇ YOUR CHOICE · ◆ STYLING OPINION");
+    expect(r.container.textContent).toContain("Your choice · rules: styling opinion");
+  });
+
+  it("lists the outfit and its rules in the manifest", () => {
+    const board = makeBoard([makeOutfitScene(1)]);
+    const m = buildManifest(board, board.scenes, "9:16", "x");
+    const shown = m.scenes[0]!.values_shown;
+    expect(m.scenes[0]!.file).toBe("s01_outfit_no001-no002-no004");
+    // The photographs are embedded in exports, like every other image a scene draws.
+    expect(sceneImages(board.scenes[0]!)).toEqual([
+      "/api/items/1/masks/1/files/cutout",
+      "/api/items/2/masks/1/files/cutout",
+      "/api/items/4/masks/1/files/cutout",
+    ]);
+    expect(shown.kind).toBe("styling opinion");
+    expect(shown.score).toBe("0.82");
+    expect(shown.pieces).toBe("No. 001, No. 002, No. 004");
+    expect(sourcesText(m)).toContain("Outfits are styling opinions, never measurements.");
   });
 });

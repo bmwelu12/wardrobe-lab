@@ -1027,6 +1027,93 @@
         "title": "Edges",
         "type": "object"
       },
+      "EvaluateIn": {
+        "properties": {
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Item Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_ids"
+        ],
+        "title": "EvaluateIn",
+        "type": "object"
+      },
+      "EvaluationOut": {
+        "properties": {
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Item Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "opinion",
+            "default": "opinion",
+            "title": "Kind",
+            "type": "string"
+          },
+          "passed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Passed",
+            "type": "array"
+          },
+          "rejected_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rejected By",
+            "type": "array"
+          },
+          "rule_set": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rule Set",
+            "type": "object"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/TraceRule"
+            },
+            "title": "Trace",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "item_ids",
+          "score",
+          "valid",
+          "rejected_by",
+          "passed",
+          "trace",
+          "rule_set",
+          "fingerprint"
+        ],
+        "title": "EvaluationOut",
+        "type": "object"
+      },
       "ExperimentExcluded": {
         "properties": {
           "item_id": {
@@ -1137,6 +1224,129 @@
           "required_analyzers"
         ],
         "title": "ExperimentSummary",
+        "type": "object"
+      },
+      "Feedback": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "recorded",
+            "default": "recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "worn",
+              "rejected"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "created_at"
+        ],
+        "title": "Feedback",
+        "type": "object"
+      },
+      "FeedbackIn": {
+        "properties": {
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Item Ids",
+            "type": "array"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "verdict": {
+            "enum": [
+              "worn",
+              "rejected",
+              "cleared"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_ids",
+          "verdict"
+        ],
+        "title": "FeedbackIn",
+        "type": "object"
+      },
+      "FeedbackOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Item Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "recorded",
+            "default": "recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "verdict": {
+            "enum": [
+              "worn",
+              "rejected",
+              "cleared"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "item_ids",
+          "verdict",
+          "recommendation_id",
+          "created_at"
+        ],
+        "title": "FeedbackOut",
         "type": "object"
       },
       "Fft": {
@@ -2481,7 +2691,8 @@
               "isolation",
               "measurement",
               "collection",
-              "experiment"
+              "experiment",
+              "styling"
             ],
             "title": "Stage",
             "type": "string"
@@ -2723,6 +2934,274 @@
         "title": "NullReference",
         "type": "object"
       },
+      "OutfitOut": {
+        "properties": {
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Feedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "stored recommendation id (none in a preview)",
+            "title": "Id"
+          },
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Item Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "opinion",
+            "default": "opinion",
+            "title": "Kind",
+            "type": "string"
+          },
+          "passed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Passed",
+            "type": "array"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "score": {
+            "description": "share of the total preference weight earned, 0\u20131",
+            "title": "Score",
+            "type": "number"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/TraceRule"
+            },
+            "title": "Trace",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "rank",
+          "item_ids",
+          "score",
+          "passed",
+          "trace"
+        ],
+        "title": "OutfitOut",
+        "type": "object"
+      },
+      "OutfitPiece": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
+          "hexes": {
+            "description": "measured palette, largest colour first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hexes",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintFamily"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "catalogue_number",
+          "name",
+          "type",
+          "category",
+          "print_family",
+          "hexes",
+          "cutout"
+        ],
+        "title": "OutfitPiece",
+        "type": "object"
+      },
+      "OutfitsOut": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "engine_version": {
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentExcluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "kind": {
+            "const": "opinion",
+            "default": "opinion",
+            "title": "Kind",
+            "type": "string"
+          },
+          "outfits": {
+            "items": {
+              "$ref": "#/components/schemas/OutfitOut"
+            },
+            "title": "Outfits",
+            "type": "array"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/OutfitPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "rule_set": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rule Set",
+            "type": "object"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/RunStats"
+          }
+        },
+        "required": [
+          "run_id",
+          "fingerprint",
+          "engine_version",
+          "rule_set",
+          "created_at",
+          "duration_ms",
+          "stats",
+          "outfits",
+          "pieces",
+          "excluded"
+        ],
+        "title": "OutfitsOut",
+        "type": "object"
+      },
       "PaletteEntry": {
         "properties": {
           "hex": {
@@ -2780,6 +3259,38 @@
           "queued"
         ],
         "title": "PendingResult",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/RuleErrorOut"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutfitsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "errors",
+          "result"
+        ],
+        "title": "PreviewOut",
         "type": "object"
       },
       "PrintFamily": {
@@ -3682,6 +4193,218 @@
         "title": "ResultProvenance",
         "type": "object"
       },
+      "RuleErrorOut": {
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1-based line in the YAML, where known",
+            "title": "Line"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "path",
+          "message"
+        ],
+        "title": "RuleErrorOut",
+        "type": "object"
+      },
+      "RuleSetOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "opinion",
+            "default": "opinion",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleSummary"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "show": {
+            "title": "Show",
+            "type": "integer"
+          },
+          "size": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Size",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "yaml": {
+            "title": "Yaml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "yaml",
+          "is_default",
+          "created_at",
+          "size",
+          "show",
+          "rules"
+        ],
+        "title": "RuleSetOut",
+        "type": "object"
+      },
+      "RuleSummary": {
+        "properties": {
+          "checks": {
+            "description": "check types, in order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "constraint",
+              "preference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "unless": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unless"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "description",
+          "weight",
+          "unless",
+          "checks"
+        ],
+        "title": "RuleSummary",
+        "type": "object"
+      },
+      "RulesIn": {
+        "properties": {
+          "yaml": {
+            "maxLength": 50000,
+            "title": "Yaml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "yaml"
+        ],
+        "title": "RulesIn",
+        "type": "object"
+      },
+      "RunStats": {
+        "properties": {
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
+          "evaluated": {
+            "title": "Evaluated",
+            "type": "integer"
+          },
+          "pieces": {
+            "title": "Pieces",
+            "type": "integer"
+          },
+          "pruned": {
+            "title": "Pruned",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "rejected_by": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rejected By",
+            "type": "object"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pieces",
+          "candidates",
+          "pruned",
+          "evaluated",
+          "rejected",
+          "valid",
+          "rejected_by"
+        ],
+        "title": "RunStats",
+        "type": "object"
+      },
       "SafeZone": {
         "additionalProperties": false,
         "properties": {
@@ -3918,6 +4641,17 @@
             ],
             "title": "Item Ids"
           },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
           "template": {
             "title": "Template",
             "type": "string"
@@ -3995,6 +4729,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SceneMask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outfit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneOutfit"
               },
               {
                 "type": "null"
@@ -4328,6 +5072,210 @@
           "sources"
         ],
         "title": "SceneOut",
+        "type": "object"
+      },
+      "SceneOutfit": {
+        "description": "An outfit scene: a stored recommendation, or pieces the owner chose (override),\nwith the active rules' trace. Always opinion; an override is the owner's choice.",
+        "properties": {
+          "engine_version": {
+            "title": "Engine Version",
+            "type": "string"
+          },
+          "override": {
+            "title": "Override",
+            "type": "boolean"
+          },
+          "passed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Passed",
+            "type": "array"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/SceneOutfitPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "rejected_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rejected By",
+            "type": "array"
+          },
+          "rule_set": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rule Set",
+            "type": "object"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/TraceRule"
+            },
+            "title": "Trace",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "override",
+          "recommendation_id",
+          "run_id",
+          "rank",
+          "score",
+          "valid",
+          "rejected_by",
+          "passed",
+          "trace",
+          "rule_set",
+          "engine_version",
+          "pieces"
+        ],
+        "title": "SceneOutfit",
+        "type": "object"
+      },
+      "SceneOutfitPiece": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/CompareCrop"
+          },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "hexes": {
+            "description": "measured palette, largest colour first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hexes",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintFamily"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "catalogue_number",
+          "name",
+          "type",
+          "category",
+          "print_family",
+          "hexes",
+          "cutout",
+          "crop",
+          "width",
+          "height"
+        ],
+        "title": "SceneOutfitPiece",
         "type": "object"
       },
       "ScenePatch": {
@@ -5478,6 +6426,10 @@
             "title": "Needs Item",
             "type": "boolean"
           },
+          "needs_outfit": {
+            "title": "Needs Outfit",
+            "type": "boolean"
+          },
           "needs_print": {
             "title": "Needs Print",
             "type": "boolean"
@@ -5492,6 +6444,7 @@
           "min_items",
           "max_items",
           "needs_finding",
+          "needs_outfit",
           "animated",
           "default_text"
         ],
@@ -5640,7 +6593,8 @@
           "kind": {
             "enum": [
               "measured",
-              "recorded"
+              "recorded",
+              "opinion"
             ],
             "title": "Kind",
             "type": "string"
@@ -5660,6 +6614,206 @@
           "source"
         ],
         "title": "TokenValue",
+        "type": "object"
+      },
+      "TraceCheck": {
+        "properties": {
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "n/a",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/TraceValue"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "status",
+          "summary",
+          "values"
+        ],
+        "title": "TraceCheck",
+        "type": "object"
+      },
+      "TraceRule": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/TraceCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "contribution": {
+            "title": "Contribution",
+            "type": "number"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "excused_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excused By"
+          },
+          "kind": {
+            "enum": [
+              "constraint",
+              "preference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "passed",
+              "failed",
+              "excused",
+              "rejected",
+              "does not apply",
+              "unknown"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "n/a",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "rule",
+          "kind",
+          "description",
+          "status",
+          "outcome",
+          "excused_by",
+          "weight",
+          "contribution",
+          "checks"
+        ],
+        "title": "TraceRule",
+        "type": "object"
+      },
+      "TraceValue": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StatementKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "meets": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meets"
+          },
+          "operands": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operands"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "label",
+          "items",
+          "value",
+          "unit",
+          "kind",
+          "meets"
+        ],
+        "title": "TraceValue",
         "type": "object"
       },
       "UploadResult": {
@@ -6855,6 +8009,112 @@
         ]
       }
     },
+    "/api/outfits": {
+      "get": {
+        "description": "Outfits from the active rules on the collection as it is now (stored per set of\ninputs and reused). Every outfit is a styling opinion, with its trace.",
+        "operationId": "get_outfits_api_outfits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutfitsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Outfits",
+        "tags": [
+          "styling"
+        ]
+      }
+    },
+    "/api/outfits/evaluate": {
+      "post": {
+        "description": "The active rules applied to pieces you chose (a manual override).",
+        "operationId": "evaluate_api_outfits_evaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate",
+        "tags": [
+          "styling"
+        ]
+      }
+    },
+    "/api/outfits/feedback": {
+      "post": {
+        "description": "Record that an outfit was worn or rejected (or clear it). Recorded data only:\nit never changes a measurement, a rule or a score.",
+        "operationId": "feedback_api_outfits_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Feedback",
+        "tags": [
+          "styling"
+        ]
+      }
+    },
     "/api/similarity": {
       "get": {
         "description": "The similarity matrix of every specimen with print measured, computed once per set of\ninputs and weights and stored as a snapshot.",
@@ -7504,6 +8764,130 @@
         "summary": "List Templates",
         "tags": [
           "studio"
+        ]
+      }
+    },
+    "/api/styling/rules": {
+      "get": {
+        "operationId": "get_rules_api_styling_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Rules",
+        "tags": [
+          "styling"
+        ]
+      },
+      "put": {
+        "description": "Validate and save the rules as a new version; it becomes the active set.",
+        "operationId": "put_rules_api_styling_rules_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Rules",
+        "tags": [
+          "styling"
+        ]
+      }
+    },
+    "/api/styling/rules/default": {
+      "get": {
+        "operationId": "get_default_rules_api_styling_rules_default_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesIn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Default Rules",
+        "tags": [
+          "styling"
+        ]
+      }
+    },
+    "/api/styling/rules/preview": {
+      "post": {
+        "description": "Outfits from unsaved rules, for the editor's live preview. Nothing is stored.",
+        "operationId": "preview_api_styling_rules_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "styling"
         ]
       }
     },

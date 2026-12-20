@@ -2,6 +2,22 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.9.0 — M9: outfit recommendations
+
+New styling method (statement kind: opinion); no analyzer, similarity or experiment output changed.
+
+- `styling.rules` engine **v1.0.0** (ARCHITECTURE.md, "Styling rules engine"):
+  - four tested check types (`count`, `colour_distance`, `metric_difference`, `combination`), picked and parameterised in YAML; the YAML cannot run code;
+  - validation with the YAML line of every mistake;
+  - candidates: every combination of 2–4 pieces; constraints filter (checks that can only get worse prune larger candidates, and are counted), preferences score (passed weight ÷ total weight);
+  - a trace per outfit: every rule's outcome and the measured and recorded values it used.
+- Default `styling_rules.yaml`: features a print; one statement print unless prints are tonal; one shoe and one bag; a garment and no competing garments; preferences tonal-print-pairing (every print pair within ΔE00 12 and ≥ 1 SD apart in print intensity), echo-the-ground and oxblood-accent.
+- Migration `0006`: `styling_rule_sets` (every saved version, one active), `outfit_runs` and `outfit_recommendations` (opinion, reused by a fingerprint of rules, engine version, records and result ids), `outfit_feedback` (recorded, history kept).
+- API: `GET/PUT /api/styling/rules`, `GET /api/styling/rules/default`, `POST /api/styling/rules/preview`, `GET /api/outfits`, `POST /api/outfits/evaluate`, `POST /api/outfits/feedback`. Methods lists `styling.rules` (stage: styling, marked opinion).
+- Outfits page (`/outfits`): outfits marked *styling opinion*, the reasons in words, a "Why" table of every rule, worn / rejected / clear (recorded; never changes a score), the combinations each constraint removed, and pieces not in the pool.
+- Rules editor (`/outfits/rules`): the YAML with a live preview, errors that jump to their line, save as a new version, load the default. Saving the text of an earlier version makes it active again.
+- Studio: outfit application template (the pieces, the rules that fired with their scores, the score); pick a recommendation or your own pieces (*your choice*, scored by the same rules, with a warning when they would reject it). The starting board adds the top outfit. A new statement marker, ◇ *Your choice*.
+
 ## 0.8.0 — M8: Experiment 001 findings
 
 New experiment method; no analyzer and no similarity output changed.

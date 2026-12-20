@@ -23,11 +23,14 @@ from sqlalchemy.orm import Session
 
 from wardrobe_lab.experiments import REGISTRY as EXPERIMENTS
 from wardrobe_lab.services import experiments as exps
+from wardrobe_lab.services import outfits as outfit_svc
 from wardrobe_lab.services import similarity as sim
 from wardrobe_lab.storage.models import (
     AnalysisResult,
     CollectionSnapshot,
     Item,
+    OutfitRecommendation,
+    OutfitRun,
     Scene,
     Storyboard,
 )
@@ -50,6 +53,7 @@ class Template:
     needs_print: bool = False
     items: tuple[int, int] = (0, 0)  # for multi-specimen templates: (min, max) specimens
     needs_finding: bool = False  # collection insight: one experiment finding
+    needs_outfit: bool = False  # outfit application: a recommendation or chosen pieces
 
 
 TEMPLATES: dict[str, Template] = {
@@ -119,6 +123,17 @@ TEMPLATES: dict[str, Template] = {
                 "caption": "{reading}",
             },
             needs_finding=True,
+        ),
+        Template(
+            "outfit",
+            "Outfit application",
+            needs_item=False,
+            needs_colour=False,
+            default_text={
+                "headline": "{title}",
+                "caption": "Score {score}: the share of the rules' preference weight it earns.",
+            },
+            needs_outfit=True,
         ),
         Template(
             "closing",
@@ -259,6 +274,43 @@ def insight_bindings(session: Session, experiment: str, finding: str | None) -> 
     return {"experiment": exp.id, "finding": finding, "snapshot": snap.id}
 
 
+def outfit_bindings(
+    session: Session, recommendation: int | None, item_ids: list[int] | None
+) -> dict[str, Any]:
+    """Pins a stored recommendation (default: the current top outfit), or the pieces the
+    owner chose (an override), to the rules and inputs as they are now."""
+    rule_set = outfit_svc.active_rule_set(session)
+    if item_ids:
+        ids = sorted(set(item_ids))
+        try:
+            got = outfit_svc.evaluate(session, ids)
+        except ValueError as e:
+            raise StudioError(str(e)) from None
+        return {
+            "override": True,
+            "items": ids,
+            "rule_set": rule_set.id,
+            "fingerprint": got["fingerprint"],
+        }
+    if recommendation is None:
+        run = outfit_svc.run(session)
+        if not run.recommendations:
+            raise StudioError("the styling rules recommend no outfits yet (see Outfits)")
+        rec = run.recommendations[0]
+    else:
+        found = session.get(OutfitRecommendation, recommendation)
+        if found is None:
+            raise StudioError(f"no outfit recommendation {recommendation}")
+        rec = found
+    return {
+        "override": False,
+        "recommendation": rec.id,
+        "run": rec.run_id,
+        "rule_set": rec.run.rule_set_id,
+        "fingerprint": rec.run.fingerprint,
+    }
+
+
 def add_scene(
     session: Session,
     board: Storyboard,
@@ -266,11 +318,14 @@ def add_scene(
     item_id: int | None,
     item_ids: list[int] | None = None,
     finding: str | None = None,
+    recommendation: int | None = None,
 ) -> Scene:
     template = TEMPLATES.get(template_name)
     if template is None:
         raise StudioError(f"unknown template {template_name!r}")
-    if template.needs_finding:
+    if template.needs_outfit:
+        bindings = outfit_bindings(session, recommendation, item_ids)
+    elif template.needs_finding:
         bindings = insight_bindings(session, board.experiment_id, finding)
     elif template.items[1]:
         bindings = multi_bindings(session, template, _items(session, template, item_ids))
@@ -295,6 +350,22 @@ def add_scene(
 
 def update_bindings(session: Session, scene: Scene) -> Scene:
     template = TEMPLATES[scene.template]
+    if template.needs_outfit:
+        b = scene.bindings
+        if b.get("override"):
+            raw = b.get("items")
+            ids = [int(x) for x in raw] if isinstance(raw, list) else []
+            scene.bindings = outfit_bindings(session, None, ids)
+        else:
+            # The same pieces in the current run if still recommended; else its top outfit.
+            old = session.get(OutfitRecommendation, int(str(b.get("recommendation") or 0)))
+            run = outfit_svc.run(session)
+            same = next(
+                (r for r in run.recommendations if old and r.item_ids == old.item_ids), None
+            )
+            scene.bindings = outfit_bindings(session, same.id if same else None, None)
+        session.commit()
+        return scene
     if template.needs_finding:
         b = scene.bindings
         scene.bindings = insight_bindings(session, str(b.get("experiment")), str(b.get("finding")))
@@ -330,6 +401,8 @@ def resolve(session: Session, scene: Scene) -> Resolved:
     b = scene.bindings
     if template.name == "title":
         _resolve_title(session, b, out)
+    elif template.needs_outfit:
+        _resolve_outfit(session, b, out)
     elif template.needs_finding:
         _resolve_insight(session, b, out)
     elif template.items[1]:
@@ -862,3 +935,135 @@ def _resolve_insight(session: Session, b: dict[str, Any], out: Resolved) -> None
     now = exps.current_fingerprint(session, exp, {})
     if now != snap.fingerprint:
         out.flag("stale", f"the collection has changed since snapshot {snap.id} was taken")
+
+
+def _resolve_outfit(session: Session, b: dict[str, Any], out: Resolved) -> None:
+    """A recommended outfit (stored trace) or the owner's own choice (evaluated with the
+    active rules). Styling opinion either way; nothing here is a measurement."""
+    override = bool(b.get("override"))
+    rec: OutfitRecommendation | None = None
+    run: OutfitRun | None = None
+    if override:
+        raw = b.get("items")
+        ids = [int(x) for x in raw] if isinstance(raw, list) else []
+    else:
+        rec = session.get(OutfitRecommendation, int(str(b.get("recommendation") or 0)))
+        if rec is None:
+            out.flag("broken", f"outfit recommendation {b.get('recommendation')} no longer exists")
+            return
+        run = rec.run
+        ids = list(rec.item_ids)
+    items = []
+    for i in ids:
+        item = session.get(Item, i)
+        if item is None:
+            out.flag("broken", f"No. {i:03d} has been deleted")
+            return
+        items.append(item)
+    pool = outfit_svc.gather(session)
+    hexes = {p.item_id: list(p.hexes) for p in pool.pieces}
+    if override:
+        try:
+            got = outfit_svc.evaluate(session, ids)
+        except ValueError as e:
+            out.flag("missing", str(e))
+            return
+        score, valid, rejected = got["score"], got["valid"], got["rejected_by"]
+        passed, trace = got["passed"], got["trace"]
+        rule_set = got["rule_set"]
+        engine_version = got["engine_version"]
+        now = got["fingerprint"]
+    else:
+        assert rec is not None and run is not None
+        score, valid, rejected = rec.score, True, []
+        passed = list(rec.trace["passed"])  # type: ignore[call-overload]
+        trace = list(rec.trace["rules"])  # type: ignore[call-overload]
+        rule_set = {"id": run.rule_set_id, "version": run.rule_set.version}
+        engine_version = run.engine_version
+        now = outfit_svc.fingerprint(outfit_svc.active_rule_set(session), pool)
+    pieces = []
+    for item in items:
+        mask = item.current_mask
+        rec_ = item.record
+        colour = item.current_result(COLOUR)
+        cv: dict[str, Any] = dict(colour.values) if colour and colour.values is not None else {}
+        samples: list[list[float]] = cv["samples"]["rows"] if cv.get("samples") else []
+        pieces.append(
+            {
+                "crop": _crop(samples, item.working_width, item.working_height),
+                "width": item.working_width,
+                "height": item.working_height,
+                "id": item.id,
+                "catalogue_number": item.catalogue_number,
+                "name": rec_.name if rec_ else None,
+                "type": rec_.type if rec_ else None,
+                "category": rec_.category if rec_ else None,
+                "print_family": rec_.print_family if rec_ else None,
+                "hexes": hexes.get(item.id, []),
+                "cutout": (
+                    f"/api/items/{item.id}/masks/{mask.version}/files/cutout"
+                    if mask is not None and mask.status == "ok"
+                    else None
+                ),
+            }
+        )
+    out.data["outfit"] = {
+        "override": override,
+        "recommendation_id": rec.id if rec else None,
+        "run_id": run.id if run else None,
+        "rank": rec.rank if rec else None,
+        "score": score,
+        "valid": valid,
+        "rejected_by": rejected,
+        "passed": passed,
+        "trace": trace,
+        "rule_set": rule_set,
+        "engine_version": engine_version,
+        "pieces": pieces,
+    }
+    src = f"outfit engine v{engine_version} · rules v{rule_set['version']}" + (
+        f" · run {run.id} · recommendation {rec.id}" if run and rec else " · your choice"
+    )
+    described = {t["rule"]: t["description"] for t in trace}
+    reasons = " ".join(described[p] for p in passed) or "No preference passed."
+    out.token(
+        "title",
+        f"Outfit {rec.rank:02d}" if rec else "Your choice",
+        "opinion" if rec else "recorded",
+        src if rec else "picked by the owner",
+    )
+    out.token("rank", f"{rec.rank:02d}" if rec else "—", "opinion", src)
+    out.token("score", f"{score:.2f}", "opinion", f"{src} · share of preference weight")
+    out.token("reasons", reasons, "opinion", f"{src} · passed preferences")
+    out.token("rules", str(len(passed)), "opinion", src)
+    out.token("n", str(len(ids)), "recorded", "pieces in the outfit")
+    for k, item in enumerate(items, start=1):
+        rec_ = item.record
+        out.token(
+            f"piece.{k}",
+            (rec_.name if rec_ and rec_.name else f"No. {item.catalogue_number:03d}"),
+            "recorded",
+            "owner's record",
+        )
+    out.sources.append(
+        {
+            "kind": "outfit",
+            "label": src,
+            "analyzer": "styling.rules",
+            "version": engine_version,
+            "result_id": rec.id if rec else None,
+            "input_hash": run.fingerprint if run else now,
+            "created_at": run.created_at.isoformat() if run else None,
+        }
+    )
+    if override and not valid:
+        out.issues.append(
+            {
+                "level": "warn",
+                "message": "your choice breaks "
+                + ", ".join(rejected)
+                + "; the rules would not recommend it",
+            }
+        )
+    if now != b.get("fingerprint"):
+        out.flag("stale", "the rules or the collection have changed since this outfit was set")

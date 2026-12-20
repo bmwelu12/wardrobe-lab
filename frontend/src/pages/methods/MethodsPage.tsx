@@ -8,6 +8,7 @@ const STAGE: Record<Method["stage"], string> = {
   measurement: "Measurement",
   collection: "Collection",
   experiment: "Experiment",
+  styling: "Styling (opinion)",
 };
 
 function paramValue(v: unknown): string {
@@ -50,7 +51,11 @@ export function MethodsPage() {
                 {m.runs} run{m.runs === 1 ? "" : "s"} stored
                 {m.last_run ? ` · last ${m.last_run.slice(0, 10)}` : ""}
               </p>
-              {m.stage !== "preparation" && <StatementMarker kind="measured" />}
+              {m.stage === "styling" ? (
+                <StatementMarker kind="opinion" />
+              ) : (
+                m.stage !== "preparation" && <StatementMarker kind="measured" />
+              )}
             </div>
             <div className="flex flex-col gap-6">
               <table

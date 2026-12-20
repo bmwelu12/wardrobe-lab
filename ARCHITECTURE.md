@@ -238,33 +238,43 @@ Metric definitions are in `EXPERIMENTS.md`; the implementation is `experiments/e
 
 ## Styling rules engine
 
-Rules live in YAML so they can be read on camera and edited in the UI:
+Rules live in YAML so they can be read on camera and edited in the UI (`styling/styling_rules.yaml` is the default; saved versions live in the database). An excerpt:
 
 ```yaml
 version: 1
+size: { min: 2, max: 4 }   # pieces per outfit
+show: 12                   # outfits listed
 rules:
   - id: one-statement-print
     kind: constraint            # constraint = hard filter, preference = scored
     description: "At most one animal print per outfit."
-    when: { count_items_where: { print_family: { not: none } }, max: 1 }
-    unless: { rule: tonal-print-pairing }
+    checks:
+      - count: { where: { print: true }, max: 1 }
+    unless: tonal-print-pairing # excused when this preference passes
   - id: tonal-print-pairing
     kind: preference
-    description: "Two prints may pair if their ground colours are within ΔE 12 and their print intensity differs by ≥ 1 SD."
+    description: "Prints may pair if every pair of them has ground colours within ΔE 12 and print intensities at least 1 SD apart."
     weight: 0.8
-  - id: echo-the-ground
-    kind: preference
-    description: "A neutral piece close to the print's ground colour (ΔE < 15)."
-    weight: 1.0
+    checks:
+      - colour_distance: { between: [{ print: true }, { print: true }], colour: ground, max: 12, require: all }
+      - metric_difference: { metric: print_intensity, between: [{ print: true }, { print: true }], min: 1.0, require: all }
   - id: oxblood-accent
     kind: preference
-    description: "One accent in the oxblood family."
+    description: "One accent in the oxblood family: a colour within ΔE 20 of #6B1E24 covering at least a tenth of a piece."
     weight: 0.4
+    checks:
+      - colour_distance: { to: "#6B1E24", colour: any, min_share: 0.1, max: 20 }
 ```
 
-- Rule types are a fixed, tested set (count, colour distance, metric difference, category combination). The YAML picks and parameterises them; it cannot run arbitrary code.
-- Each candidate outfit gets a score and a trace: which rules passed, failed or contributed, with the measured values used.
-- Output is always typed `opinion`.
+- **Check types** are a fixed, tested set: `count` (pieces matching a filter), `colour_distance` (CIEDE2000 between two pieces' ground colours or closest colours, or to a fixed colour), `metric_difference` (|difference| of the Print Intensity Index or a texture scalar) and `combination` (filters that must be present, pairs that must not meet). Filters use recorded fields only (`print`, `type`, `category`, `print_family`); a piece with no recorded family counts as print, as in Experiment 001. The YAML picks and parameterises checks; it cannot run code. Validation reports the YAML line of each mistake.
+- **Pair checks** pass when any pair meets the bound (`require: any`, default) or all pairs do; with no pair to compare they do not apply. A missing measurement makes a pair *unknown*, never a pass; a constraint that is unknown rejects.
+- **Candidates** are every combination of `size.min`…`size.max` pieces from the pool (a recorded type and measured colours and print). Constraint checks that can only get worse as pieces are added (`count` with only `max`, `combination` `forbid`) prune every larger candidate, unless the constraint has an `unless`; pruned candidates are counted per rule. On 40 synthetic pieces: about 102,000 candidates in about 3 s, stored and reused.
+- **Score** = Σ weight of passed preferences ÷ Σ weight of all preferences (0–1). Ties: fewer pieces, then catalogue numbers.
+- **Trace:** every rule's status (pass / fail / does not apply / unknown) and outcome (passed, failed, excused, rejected), its contribution, and each value used, marked measured or recorded.
+- **Print intensity** is the M6 index with equal weights, z-scored within the print pieces (partners have none).
+- **Runs** are stored with a fingerprint of the rule text, engine version, and per measured specimen its records and result ids; a new rule version or a changed record or measurement makes a new run. Studio outfit scenes go stale when it changes.
+- **Feedback** (worn / rejected / cleared) is recorded per set of pieces, as history, and never changes a measurement, a rule or a score.
+- Output is always typed `opinion`; a Studio outfit of pieces the owner picked is marked *your choice* and scored by the same rules.
 
 ## Data model (SQLite)
 
@@ -279,9 +289,10 @@ rules:
 | `studio_exports` | id, storyboard_id, storyboard_version, kind (`png`/`svg`/`overlay`/`mp4`/`bundle`), format, settings_json, manifest_json, path, created_at |
 | `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
 | `collection_snapshots` (measured) | id, kind (`similarity` / `experiment`), method (`similarity`, `e001`), method_version, fingerprint (unique), params, inputs (per specimen: item, colour, print, texture result ids), values (similarity: matrices, scaler, order, map, threshold; experiment: findings, profile, exclusions), duration_ms, created_at |
-| `styling_rule_sets` | id, version, yaml, created_at, is_active |
-| `outfit_recommendations` (opinion) | id, rule_set_id, snapshot_id, item_ids_json, score, trace_json |
-| `outfit_feedback` (recorded) | recommendation_id, verdict, created_at |
+| `styling_rule_sets` | id, version (unique), yaml, sha256, is_active, created_at |
+| `outfit_runs` (opinion) | id, rule_set_id, engine_version, fingerprint (unique), inputs (per specimen: records and result ids), stats, excluded, duration_ms, created_at |
+| `outfit_recommendations` (opinion) | id, run_id, rank, item_ids, score, trace |
+| `outfit_feedback` (recorded) | id, items_key (sorted ids), recommendation_id, verdict (`worn`/`rejected`/`cleared`), created_at |
 
 Measurement, record and opinion live in separate tables, so they cannot be mixed by accident.
 
@@ -305,7 +316,8 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `GET /collection/summary` | Collection-level distributions |
 | `GET /similarity?palette=&texture=&threshold=`, `GET /items/{id}/neighbours?k=`, `GET /similarity/compare?a=&b=` | Matrix, order, map and near-duplicates; nearest neighbours; a pair's palette flow, shared colours and texture features |
 | `GET /experiments`, `GET /experiments/{id}/findings?as_of=` | Registered experiments; every finding and the Obsession Profile on the collection as it is now (stored snapshot, reused while unchanged) |
-| `GET/PUT /styling/rules`, `GET /outfits` | Rules and recommendations |
+| `GET/PUT /styling/rules`, `GET /styling/rules/default`, `POST /styling/rules/preview` | The active rules (each save is a new version), the shipped default, recommendations for unsaved rules |
+| `GET /outfits`, `POST /outfits/evaluate`, `POST /outfits/feedback` | Recommendations with traces (stored run, reused while unchanged); the rules applied to pieces you chose; worn / rejected (recorded) |
 | `GET /methods` | Every method (normalise, segmentation, analyzers): version, parameters, limitations, runs, last run |
 | `GET/POST /storyboards`, `GET/PATCH/DELETE /storyboards/{id}`, `POST /storyboards/{id}/duplicate` | Storyboards and their scenes |
 | `POST /storyboards/default?experiment=e001` | Build the default Experiment 001 storyboard from current data |
