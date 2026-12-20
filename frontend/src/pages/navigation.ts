@@ -11,8 +11,8 @@ export const sections: Array<NavItem & { milestone?: string; summary: string }> 
   {
     to: "/specimens",
     label: "Specimens",
-    milestone: "M2–M6",
-    summary: "One page per item: photograph, mask, palette, print structure.",
+    milestone: "M2–M7",
+    summary: "One page per item: photograph, mask, palette, print structure, nearest neighbours.",
   },
   {
     to: "/findings",

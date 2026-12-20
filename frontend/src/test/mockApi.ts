@@ -1,5 +1,12 @@
 import { vi } from "vitest";
-import type { ColourResult, ColourValues, Item, MaskDetail, Vocabulary } from "../api/client";
+import type {
+  ColourResult,
+  ColourValues,
+  Item,
+  MaskDetail,
+  Similarity,
+  Vocabulary,
+} from "../api/client";
 
 type Handler = (req: { method: string; url: URL; body: unknown }) => unknown;
 
@@ -314,6 +321,63 @@ export function makeScene(id: number, template: string, over: Partial<Scene> = {
     };
   } else if (template === "closing") {
     base.text = { headline: "Next: Experiment 002", signoff: "The Wardrobe Lab" };
+  } else if (template === "compare") {
+    base.text = {
+      headline: "Side by side",
+      caption: "{a} and {b}: similarity {similarity}, {shared} shared colours.",
+    };
+    base.bindings = { items: [{ item: 1 }, { item: 4 }], snapshot: 7 };
+    const src = "similarity v1.0.0 · snapshot 7 · n = 6";
+    base.tokens = {
+      a: { value: "No. 001", kind: "recorded", source: "catalogue number" },
+      b: { value: "No. 004", kind: "recorded", source: "catalogue number" },
+      similarity: { value: "0.95", kind: "measured", source: src },
+      shared: { value: "2", kind: "measured", source: src },
+    };
+    base.sources = [{ kind: "snapshot", label: src, result_id: 7 }];
+    const plate = (id: number) => ({
+      id,
+      catalogue_number: id,
+      name: null,
+      cutout: `/api/items/${id}/masks/1/files/cutout`,
+      width: 768,
+      height: 1024,
+      crop: { x: 180, y: 130, width: 480, height: 800 },
+      palette: [
+        { hex: "#C49A6C", share: 0.76, lab: [66, 9, 26] },
+        { hex: "#1C1410", share: 0.24, lab: [7, 3, 6] },
+      ],
+    });
+    base.data = {
+      compare: {
+        snapshot_id: 7,
+        version: "1.0.0",
+        n: 6,
+        weights: { palette: 0.6, texture: 0.4 },
+        threshold: 0.98,
+        shared_delta_e00: 5,
+        items: [plate(1), plate(4)],
+        pairs: [
+          {
+            a: 0,
+            b: 1,
+            similarity: 0.9512,
+            palette_distance: 1.52,
+            texture_distance: 0.66,
+            rank: 2,
+            near_duplicate: false,
+            flows: [
+              { a: 0, b: 0, mass: 0.76 },
+              { a: 1, b: 1, mass: 0.24 },
+            ],
+            shared: [
+              { a: 0, b: 0, mass: 0.76, delta_e00: 0.4, hex_a: "#C49A6C", hex_b: "#C49A6C" },
+              { a: 1, b: 1, mass: 0.24, delta_e00: 0.2, hex_a: "#1C1410", hex_b: "#1C1410" },
+            ],
+          },
+        ],
+      },
+    };
   } else {
     base.text =
       template === "colour"
@@ -445,6 +509,75 @@ export function makeBoard(scenes: Scene[], over: Partial<Storyboard> = {}): Stor
     created_at: "2026-12-20T08:00:00Z",
     updated_at: "2026-12-20T08:00:00Z",
     scenes: scenes.map((s, i) => ({ ...s, position: i })),
+    ...over,
+  };
+}
+
+/** A similarity response for three specimens; 1 and 2 are near-duplicates. */
+export function makeSimilarity(over: Partial<Similarity> = {}): Similarity {
+  const item = (id: number, hex: string) => ({
+    item_id: id,
+    catalogue_number: id,
+    name: null,
+    print_family: null,
+    colour_result: id * 10,
+    print_result: id * 10 + 1,
+    texture_result: id * 10 + 2,
+    cutout: `/api/items/${id}/masks/1/files/cutout`,
+    palette: [
+      { hex, share: 0.8, name: "tan", lab: [66, 9, 26] },
+      { hex: "#1C1410", share: 0.2, name: "black", lab: [7, 3, 6] },
+    ],
+  });
+  return {
+    kind: "measured",
+    ready: true,
+    n: 3,
+    min_n: 3,
+    excluded: [{ item_id: 4, catalogue_number: 4, reason: "print not measured" }],
+    method: { features_version: "1.0.0", similarity_version: "1.0.0", shared_delta_e00: 5 },
+    weights: { palette: 0.6, texture: 0.4 },
+    formula: "S = 1 − (0.6·d_palette ÷ max + 0.4·d_texture ÷ max) ÷ 1",
+    snapshot_id: 7,
+    created_at: "2026-12-20T08:00:00Z",
+    duration_ms: 12,
+    items: [item(1, "#C49A6C"), item(2, "#C3996B"), item(3, "#F0ECE4")],
+    order: [0, 1, 2],
+    similarity: [
+      [1, 0.97, 0.2],
+      [0.97, 1, 0.25],
+      [0.2, 0.25, 1],
+    ],
+    palette_distance: [
+      [0, 1.1, 30],
+      [1.1, 0, 29],
+      [30, 29, 0],
+    ],
+    texture_distance: [
+      [0, 0.4, 4],
+      [0.4, 0, 3.9],
+      [4, 3.9, 0],
+    ],
+    norms: { palette_max: 30, texture_max: 4 },
+    features: [
+      {
+        key: "edge_density",
+        label: "Edge density",
+        unit: "edge px ÷ item px",
+        analyzer: "print.structure",
+        mean: 0.05,
+        sd: 0.03,
+      },
+    ],
+    texture_z: [{ edge_density: 1 }, { edge_density: 0.9 }, { edge_density: -1.9 }],
+    threshold: { value: 0.9, rule: "auto", auto: 0.9, q1: 0.2, q3: 0.6, iqr: 0.4 },
+    near_duplicates: [{ a: 1, b: 2, similarity: 0.97 }],
+    map: {
+      method: "principal coordinates",
+      x: [0.3, 0.28, -0.6],
+      y: [0.01, -0.02, 0.01],
+      explained: [0.95, 0.04],
+    },
     ...over,
   };
 }

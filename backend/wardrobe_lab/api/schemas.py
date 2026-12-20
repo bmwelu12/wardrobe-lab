@@ -252,7 +252,7 @@ class ColourRun(BaseModel):
 class MethodOut(BaseModel):
     name: str
     version: str
-    stage: Literal["preparation", "isolation", "measurement"]
+    stage: Literal["preparation", "isolation", "measurement", "collection"]
     summary: str
     params: dict[str, object]
     limitations: list[str]
@@ -368,6 +368,8 @@ class TemplateOut(BaseModel):
     needs_item: bool
     needs_colour: bool
     needs_print: bool
+    min_items: int
+    max_items: int
     animated: bool
     default_text: dict[str, str]
 
@@ -478,6 +480,68 @@ class SceneTexture(BaseModel):
     spectrum: str | None
 
 
+class CompareSwatch(BaseModel):
+    hex: str | None
+    share: float
+    lab: list[float]
+
+
+class CompareCrop(BaseModel):
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+class CompareItem(BaseModel):
+    crop: CompareCrop
+    id: int
+    catalogue_number: int
+    name: str | None
+    cutout: str
+    width: int
+    height: int
+    palette: list[CompareSwatch]
+
+
+class CompareFlow(BaseModel):
+    a: int
+    b: int
+    mass: float
+
+
+class CompareShared(BaseModel):
+    a: int
+    b: int
+    mass: float
+    delta_e00: float
+    hex_a: str | None
+    hex_b: str | None
+
+
+class ComparePair(BaseModel):
+    a: int
+    b: int
+    similarity: float
+    palette_distance: float
+    texture_distance: float
+    rank: int
+    near_duplicate: bool
+    flows: list[CompareFlow]
+    shared: list[CompareShared]
+
+
+class SceneCompare(BaseModel):
+    snapshot_id: int
+    version: str
+    n: int
+    weights: dict[str, float]
+    threshold: float
+    shared_delta_e00: float
+    items: list[CompareItem]
+    pairs: list[ComparePair]
+
+
 class SceneData(BaseModel):
     experiment: SceneExperiment | None = None
     counts: SceneCounts | None = None
@@ -486,6 +550,7 @@ class SceneData(BaseModel):
     colour: SceneColour | None = None
     print: ScenePrint | None = None
     texture: SceneTexture | None = None
+    compare: SceneCompare | None = None
 
 
 class SceneOut(BaseModel):
@@ -542,6 +607,7 @@ class SceneCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     template: str
     item_id: int | None = None
+    item_ids: Annotated[list[int] | None, Field(max_length=4)] = None
 
 
 class SceneUpdate(BaseModel):
@@ -714,3 +780,151 @@ class PrintIndex(BaseModel):
     min_n: int
     formula: str
     rows: list[IndexRow]
+
+
+# ---- Similarity (M7) ----
+
+
+class Swatch(BaseModel):
+    hex: str
+    share: float
+    name: str | None = None
+    lab: list[float] | None = None
+
+
+class SimilarityItem(BaseModel):
+    item_id: int
+    catalogue_number: int
+    name: str | None
+    print_family: str | None
+    colour_result: int
+    print_result: int
+    texture_result: int
+    cutout: str | None
+    palette: list[Swatch]
+
+
+class SimilarityExcluded(BaseModel):
+    item_id: int
+    catalogue_number: int
+    reason: str
+
+
+class SimilarityThreshold(BaseModel):
+    value: float
+    rule: Literal["auto", "owner"]
+    auto: float
+    q1: float
+    q3: float
+    iqr: float
+
+
+class SimilarityPair(BaseModel):
+    a: int
+    b: int
+    similarity: float
+
+
+class SimilarityMap(BaseModel):
+    method: str
+    x: list[float]
+    y: list[float]
+    explained: list[float]
+
+
+class SimilarityFeature(BaseModel):
+    key: str
+    label: str
+    unit: str
+    analyzer: str
+    mean: float
+    sd: float
+
+
+class SimilarityMethod(BaseModel):
+    features_version: str
+    similarity_version: str
+    shared_delta_e00: float
+
+
+class SimilarityOut(BaseModel):
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    ready: bool
+    n: int
+    min_n: int
+    excluded: list[SimilarityExcluded]
+    method: SimilarityMethod
+    weights: dict[str, float]
+    formula: str
+    snapshot_id: int | None = None
+    created_at: datetime | None = None
+    duration_ms: int | None = None
+    items: list[SimilarityItem] = []
+    order: list[int] = []
+    similarity: list[list[float]] = []
+    palette_distance: list[list[float]] = []
+    texture_distance: list[list[float]] = []
+    norms: dict[str, float] = {}
+    features: list[SimilarityFeature] = []
+    texture_z: list[dict[str, float]] = []
+    threshold: SimilarityThreshold | None = None
+    near_duplicates: list[SimilarityPair] = []
+    map: SimilarityMap | None = None
+
+
+class Neighbour(BaseModel):
+    rank: int
+    item: SimilarityItem
+    similarity: float
+    palette_distance: float
+    texture_distance: float
+
+
+class NeighboursOut(BaseModel):
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    snapshot_id: int
+    item_id: int
+    weights: dict[str, float]
+    n: int
+    threshold: float
+    neighbours: list[Neighbour]
+
+
+class ColourFlow(BaseModel):
+    a: int
+    b: int
+    mass: float
+    delta_e00: float
+
+
+class TextureComparison(BaseModel):
+    key: str
+    label: str
+    unit: str
+    a: float
+    b: float
+    z_a: float
+    z_b: float
+
+
+class CompareOut(BaseModel):
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    snapshot_id: int
+    weights: dict[str, float]
+    formula: str
+    a: SimilarityItem
+    b: SimilarityItem
+    similarity: float
+    palette_distance: float
+    palette_norm: float
+    texture_distance: float
+    texture_norm: float
+    rank_of_b_for_a: int
+    rank_of_a_for_b: int
+    n: int
+    threshold: float
+    near_duplicate: bool
+    flows: list[ColourFlow]
+    shared: list[ColourFlow]
+    shared_delta_e00: float
+    texture: list[TextureComparison]

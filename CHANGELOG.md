@@ -2,6 +2,30 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.7.0 — M7: similarity
+
+New collection-level methods; no per-item analyzer changed.
+
+- `features` **v1.0.0** and `similarity` **v1.0.0** (ARCHITECTURE.md):
+  - palette EMD in ΔE00 and Euclidean distance over eight z-scored texture features, each scaled by its collection maximum and combined with weights (0.6 and 0.4 by default);
+  - shared colours (flows within 5 ΔE00);
+  - near-duplicates above Q3 + 1.5 × IQR or an owner threshold;
+  - average-linkage order and a principal-coordinates map.
+- Migration `0005`: `collection_snapshots`, keyed by a fingerprint of method versions, weights and input result ids, and reused while unchanged.
+- API: `GET /api/similarity`, `GET /api/items/{id}/neighbours` and `GET /api/similarity/compare`. Methods lists `similarity` (stage: collection) with its snapshot count.
+- Similarity page:
+  - Fig. 1: the clustered matrix, with near-duplicates outlined in oxblood; a cell opens the comparison.
+  - Fig. 2: the map.
+  - The near-duplicate list, with the threshold rule stated.
+  - Editable weights and threshold, kept in the browser.
+- Compare page: both specimens, the similarity broken down term by term, the palette flow as ribbons, shared colours, and the texture features with z-scores.
+- Specimen page § 5 shows the five nearest neighbours.
+- Studio:
+  - Garment comparison template for 2 to 4 specimens: photographs and palettes, the palette flow for two, and distances, shared colours and rank.
+  - Scenes pin a similarity snapshot.
+  - The starting board compares the first specimen with its nearest neighbour.
+- SciPy is now a declared dependency (it was already installed with scikit-learn).
+
 ## 0.6.0 — M6: print structure and complexity
 
 New analyzers; `colour.kmeans_lab` is unchanged.

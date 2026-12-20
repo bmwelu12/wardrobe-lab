@@ -27,7 +27,7 @@ def scene(client: TestClient, board_id: int, scene_id: int) -> dict:
 
 def test_templates(client: TestClient) -> None:
     names = [t["name"] for t in client.get("/api/studio/templates").json()]
-    assert names == ["title", "specimen", "colour", "pattern", "closing"]
+    assert names == ["title", "specimen", "colour", "pattern", "compare", "closing"]
 
 
 def test_new_board_defaults(client: TestClient) -> None:
@@ -225,3 +225,47 @@ def test_pattern_scene_needs_print(client: TestClient) -> None:
     b = board(client)
     s = add(client, b["id"], "pattern", item_id)
     assert s["status"] == "missing"
+
+
+def test_compare_scene_reads_the_similarity_snapshot(client: TestClient) -> None:
+    ids = [upload_scene(client, sc, f"{i}.png")["id"] for i, sc in enumerate(S.scenes()[:4])]
+    b = board(client)
+    res = client.post(
+        f"/api/studio/storyboards/{b['id']}/scenes",
+        json={"template": "compare", "item_ids": [ids[0], ids[3]]},
+    )
+    assert res.status_code == 201, res.text
+    s = res.json()["scenes"][-1]
+    assert s["status"] == "ok", s["issues"]
+    cmp = client.get(f"/api/similarity/compare?a={ids[0]}&b={ids[3]}").json()
+    d = s["data"]["compare"]
+    assert d["snapshot_id"] == cmp["snapshot_id"] and s["bindings"]["snapshot"] == d["snapshot_id"]
+    assert d["pairs"][0]["similarity"] == cmp["similarity"]
+    assert s["tokens"]["similarity"]["value"] == f"{cmp['similarity']:.2f}"
+    assert s["tokens"]["shared"]["value"] == str(len(cmp["shared"]))
+    assert s["tokens"]["a"]["value"] == f"No. {ids[0]:03d}"
+    assert [x["id"] for x in d["items"]] == [ids[0], ids[3]]
+    assert sum(f["mass"] for f in d["pairs"][0]["flows"]) > 0.99
+    assert any(x["kind"] == "snapshot" for x in s["sources"])
+
+    # A new specimen changes the collection, so the comparison goes stale until updated.
+    upload_scene(client, S.scenes()[4], "late.png")
+    stale = scene(client, b["id"], s["id"])
+    assert stale["status"] == "stale"
+    assert any("collection has changed" in i["message"] for i in stale["issues"])
+    fresh = client.post(f"/api/studio/scenes/{s['id']}/update-bindings").json()
+    assert fresh["status"] == "ok" and fresh["data"]["compare"]["n"] == 5
+
+
+def test_compare_scene_validation(client: TestClient) -> None:
+    a = upload_scene(client, S.scenes()[0])["id"]
+    bid = board(client)["id"]
+    url = f"/api/studio/storyboards/{bid}/scenes"
+    assert client.post(url, json={"template": "compare", "item_ids": [a]}).status_code == 422
+    assert client.post(url, json={"template": "compare", "item_ids": [a, a]}).status_code == 422
+    assert client.post(url, json={"template": "compare", "item_ids": [a, 99]}).status_code == 422
+    # Two specimens are not enough for a similarity snapshot: the scene is missing.
+    b = upload_scene(client, S.scenes()[2], "b.png")["id"]
+    s = client.post(url, json={"template": "compare", "item_ids": [a, b]}).json()["scenes"][-1]
+    assert s["status"] == "missing"
+    assert "at least 3" in s["issues"][0]["message"]

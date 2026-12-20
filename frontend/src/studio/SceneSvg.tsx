@@ -6,6 +6,7 @@ import { inks } from "./theme";
 import { fillTokens } from "./tokens";
 import { colourExtraction } from "./templates/colour";
 import { closingCard } from "./templates/closing";
+import { garmentComparison } from "./templates/compare";
 import { patternAnalysis } from "./templates/pattern";
 import { FrameNode, layoutFrame } from "./templates/frame";
 import { specimenCard } from "./templates/specimen";
@@ -16,6 +17,7 @@ const TEMPLATES: Record<string, (ctx: Ctx) => Composed> = {
   specimen: specimenCard,
   colour: colourExtraction,
   pattern: patternAnalysis,
+  compare: garmentComparison,
   closing: closingCard,
 };
 

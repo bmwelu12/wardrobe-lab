@@ -28,6 +28,25 @@ export type StoryboardUpdate = Schemas["StoryboardUpdate"];
 export type Scene = Schemas["SceneOut"];
 export type SceneUpdate = Schemas["SceneUpdate"];
 export type Template = Schemas["TemplateOut"];
+export type Similarity = Schemas["SimilarityOut"];
+export type SimilarityItem = Schemas["SimilarityItem"];
+export type Neighbours = Schemas["NeighboursOut"];
+export type Compare = Schemas["CompareOut"];
+
+/** Similarity weights and the owner's near-duplicate threshold; unset values use defaults. */
+export interface SimilarityParams {
+  palette?: number;
+  texture?: number;
+  threshold?: number | null;
+}
+
+function simQuery(p: SimilarityParams, extra: Record<string, string | number> = {}): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...extra, ...p }))
+    if (v !== undefined && v !== null) q.set(k, String(v));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
 
 export interface ItemFilters {
   type?: ItemType;
@@ -125,6 +144,18 @@ export const api = {
     const s = q.toString();
     return request<PrintIndex>(`/collection/print${s ? `?${s}` : ""}`, { signal });
   },
+  similarity: (p: SimilarityParams = {}, signal?: AbortSignal) =>
+    request<Similarity>(`/similarity${simQuery(p)}`, { signal }),
+  neighbours: (id: number, p: SimilarityParams = {}, signal?: AbortSignal) =>
+    request<Neighbours>(
+      `/items/${id}/neighbours${simQuery({ palette: p.palette, texture: p.texture })}`,
+      { signal },
+    ),
+  compare: (a: number, b: number, p: SimilarityParams = {}, signal?: AbortSignal) =>
+    request<Compare>(
+      `/similarity/compare${simQuery({ palette: p.palette, texture: p.texture }, { a, b })}`,
+      { signal },
+    ),
   listMasks: (id: number, signal?: AbortSignal) =>
     request<MaskDetail[]>(`/items/${id}/masks`, { signal }),
   rerunIsolation: (id: number) =>
@@ -152,10 +183,15 @@ export const api = {
     request<Storyboard>(`/studio/storyboards/${id}`, json("PATCH", update)),
   deleteStoryboard: (id: number) =>
     request<void>(`/studio/storyboards/${id}`, { method: "DELETE" }),
-  addScene: (boardId: number, template: string, itemId: number | null = null) =>
+  addScene: (
+    boardId: number,
+    template: string,
+    itemId: number | null = null,
+    itemIds: number[] | null = null,
+  ) =>
     request<Storyboard>(
       `/studio/storyboards/${boardId}/scenes`,
-      json("POST", { template, item_id: itemId }),
+      json("POST", itemIds ? { template, item_ids: itemIds } : { template, item_id: itemId }),
     ),
   orderScenes: (boardId: number, sceneIds: number[]) =>
     request<Storyboard>(

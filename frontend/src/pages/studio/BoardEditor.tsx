@@ -52,6 +52,7 @@ export function BoardEditor({
   const [busy, setBusy] = useState<string | null>(null);
   const [newTemplate, setNewTemplate] = useState("specimen");
   const [newItem, setNewItem] = useState("");
+  const [newItems, setNewItems] = useState<number[]>([]);
 
   const format = board.format as Format;
   const ground = board.ground as Ground;
@@ -169,7 +170,12 @@ export function BoardEditor({
     const tpl = templates.find((x) => x.name === newTemplate);
     if (!tpl) return;
     const b = await run("add", () =>
-      api.addScene(board.id, tpl.name, tpl.needs_item ? Number(newItem) : null),
+      api.addScene(
+        board.id,
+        tpl.name,
+        tpl.needs_item ? Number(newItem) : null,
+        tpl.max_items > 0 ? newItems : null,
+      ),
     );
     if (b) {
       setBoard(b);
@@ -343,10 +349,39 @@ export function BoardEditor({
                 onChange={(e) => setNewItem(e.target.value)}
               />
             )}
+            {tpl && tpl.max_items > 0 && (
+              <fieldset className="flex flex-col gap-1">
+                <legend className="label mb-1 text-taupe">
+                  Specimens ({tpl.min_items}–{tpl.max_items}, in order)
+                </legend>
+                {isolated.map((i) => {
+                  const on = newItems.includes(i.id);
+                  return (
+                    <label key={i.id} className="flex items-center gap-2 font-mono text-caption">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        disabled={!on && newItems.length >= tpl.max_items}
+                        onChange={() =>
+                          setNewItems(on ? newItems.filter((x) => x !== i.id) : [...newItems, i.id])
+                        }
+                      />
+                      No. {String(i.catalogue_number).padStart(3, "0")}
+                      {i.record.name ? ` · ${i.record.name}` : ""}
+                    </label>
+                  );
+                })}
+              </fieldset>
+            )}
             <Button
               variant="text"
               className="self-start"
-              disabled={!tpl || (tpl.needs_item && !newItem) || !!busy}
+              disabled={
+                !tpl ||
+                (tpl.needs_item && !newItem) ||
+                (tpl.max_items > 0 && newItems.length < tpl.min_items) ||
+                !!busy
+              }
               onClick={() => void add()}
             >
               Add scene

@@ -226,6 +226,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/neighbours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item Neighbours */
+        get: operations["item_neighbours_api_items__item_id__neighbours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/print": {
         parameters: {
             query?: never;
@@ -272,6 +289,47 @@ export interface paths {
         };
         /** List Methods */
         get: operations["list_methods_api_methods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collection Similarity
+         * @description The similarity matrix of every specimen with print measured, computed once per set of
+         *     inputs and weights and stored as a snapshot.
+         */
+        get: operations["collection_similarity_api_similarity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/similarity/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare
+         * @description Two specimens side by side: the palette flow, shared colours and texture features.
+         */
+        get: operations["compare_api_similarity_compare_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -482,6 +540,17 @@ export interface components {
             /** Labels */
             labels: string;
         };
+        /** ColourFlow */
+        ColourFlow: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /** Delta E00 */
+            delta_e00: number;
+            /** Mass */
+            mass: number;
+        };
         /** ColourHistogram */
         ColourHistogram: {
             /** Bins */
@@ -600,6 +669,136 @@ export interface components {
             silhouette: {
                 [key: string]: number;
             };
+        };
+        /** CompareCrop */
+        CompareCrop: {
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** CompareFlow */
+        CompareFlow: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /** Mass */
+            mass: number;
+        };
+        /** CompareItem */
+        CompareItem: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            crop: components["schemas"]["CompareCrop"];
+            /** Cutout */
+            cutout: string;
+            /** Height */
+            height: number;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            /** Palette */
+            palette: components["schemas"]["CompareSwatch"][];
+            /** Width */
+            width: number;
+        };
+        /** CompareOut */
+        CompareOut: {
+            a: components["schemas"]["SimilarityItem"];
+            b: components["schemas"]["SimilarityItem"];
+            /** Flows */
+            flows: components["schemas"]["ColourFlow"][];
+            /** Formula */
+            formula: string;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** N */
+            n: number;
+            /** Near Duplicate */
+            near_duplicate: boolean;
+            /** Palette Distance */
+            palette_distance: number;
+            /** Palette Norm */
+            palette_norm: number;
+            /** Rank Of A For B */
+            rank_of_a_for_b: number;
+            /** Rank Of B For A */
+            rank_of_b_for_a: number;
+            /** Shared */
+            shared: components["schemas"]["ColourFlow"][];
+            /** Shared Delta E00 */
+            shared_delta_e00: number;
+            /** Similarity */
+            similarity: number;
+            /** Snapshot Id */
+            snapshot_id: number;
+            /** Texture */
+            texture: components["schemas"]["TextureComparison"][];
+            /** Texture Distance */
+            texture_distance: number;
+            /** Texture Norm */
+            texture_norm: number;
+            /** Threshold */
+            threshold: number;
+            /** Weights */
+            weights: {
+                [key: string]: number;
+            };
+        };
+        /** ComparePair */
+        ComparePair: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /** Flows */
+            flows: components["schemas"]["CompareFlow"][];
+            /** Near Duplicate */
+            near_duplicate: boolean;
+            /** Palette Distance */
+            palette_distance: number;
+            /** Rank */
+            rank: number;
+            /** Shared */
+            shared: components["schemas"]["CompareShared"][];
+            /** Similarity */
+            similarity: number;
+            /** Texture Distance */
+            texture_distance: number;
+        };
+        /** CompareShared */
+        CompareShared: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /** Delta E00 */
+            delta_e00: number;
+            /** Hex A */
+            hex_a: string | null;
+            /** Hex B */
+            hex_b: string | null;
+            /** Mass */
+            mass: number;
+        };
+        /** CompareSwatch */
+        CompareSwatch: {
+            /** Hex */
+            hex: string | null;
+            /** Lab */
+            lab: number[];
+            /** Share */
+            share: number;
         };
         /** Contrast */
         Contrast: {
@@ -1018,7 +1217,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "preparation" | "isolation" | "measurement";
+            stage: "preparation" | "isolation" | "measurement" | "collection";
             /** Summary */
             summary: string;
             /** Version */
@@ -1046,6 +1245,41 @@ export interface components {
             min_area_px: number;
             /** Rows */
             rows: number[][];
+        };
+        /** Neighbour */
+        Neighbour: {
+            item: components["schemas"]["SimilarityItem"];
+            /** Palette Distance */
+            palette_distance: number;
+            /** Rank */
+            rank: number;
+            /** Similarity */
+            similarity: number;
+            /** Texture Distance */
+            texture_distance: number;
+        };
+        /** NeighboursOut */
+        NeighboursOut: {
+            /** Item Id */
+            item_id: number;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** N */
+            n: number;
+            /** Neighbours */
+            neighbours: components["schemas"]["Neighbour"][];
+            /** Snapshot Id */
+            snapshot_id: number;
+            /** Threshold */
+            threshold: number;
+            /** Weights */
+            weights: {
+                [key: string]: number;
+            };
         };
         /** PaletteEntry */
         PaletteEntry: {
@@ -1340,6 +1574,27 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** SceneCompare */
+        SceneCompare: {
+            /** Items */
+            items: components["schemas"]["CompareItem"][];
+            /** N */
+            n: number;
+            /** Pairs */
+            pairs: components["schemas"]["ComparePair"][];
+            /** Shared Delta E00 */
+            shared_delta_e00: number;
+            /** Snapshot Id */
+            snapshot_id: number;
+            /** Threshold */
+            threshold: number;
+            /** Version */
+            version: string;
+            /** Weights */
+            weights: {
+                [key: string]: number;
+            };
+        };
         /** SceneCounts */
         SceneCounts: {
             /** Colour Measured */
@@ -1351,12 +1606,15 @@ export interface components {
         SceneCreate: {
             /** Item Id */
             item_id?: number | null;
+            /** Item Ids */
+            item_ids?: number[] | null;
             /** Template */
             template: string;
         };
         /** SceneData */
         SceneData: {
             colour?: components["schemas"]["SceneColour"] | null;
+            compare?: components["schemas"]["SceneCompare"] | null;
             counts?: components["schemas"]["SceneCounts"] | null;
             experiment?: components["schemas"]["SceneExperiment"] | null;
             item?: components["schemas"]["SceneItem"] | null;
@@ -1551,6 +1809,179 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /** SimilarityExcluded */
+        SimilarityExcluded: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Item Id */
+            item_id: number;
+            /** Reason */
+            reason: string;
+        };
+        /** SimilarityFeature */
+        SimilarityFeature: {
+            /** Analyzer */
+            analyzer: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Mean */
+            mean: number;
+            /** Sd */
+            sd: number;
+            /** Unit */
+            unit: string;
+        };
+        /** SimilarityItem */
+        SimilarityItem: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Colour Result */
+            colour_result: number;
+            /** Cutout */
+            cutout: string | null;
+            /** Item Id */
+            item_id: number;
+            /** Name */
+            name: string | null;
+            /** Palette */
+            palette: components["schemas"]["Swatch"][];
+            /** Print Family */
+            print_family: string | null;
+            /** Print Result */
+            print_result: number;
+            /** Texture Result */
+            texture_result: number;
+        };
+        /** SimilarityMap */
+        SimilarityMap: {
+            /** Explained */
+            explained: number[];
+            /** Method */
+            method: string;
+            /** X */
+            x: number[];
+            /** Y */
+            y: number[];
+        };
+        /** SimilarityMethod */
+        SimilarityMethod: {
+            /** Features Version */
+            features_version: string;
+            /** Shared Delta E00 */
+            shared_delta_e00: number;
+            /** Similarity Version */
+            similarity_version: string;
+        };
+        /** SimilarityOut */
+        SimilarityOut: {
+            /** Created At */
+            created_at?: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Excluded */
+            excluded: components["schemas"]["SimilarityExcluded"][];
+            /**
+             * Features
+             * @default []
+             */
+            features: components["schemas"]["SimilarityFeature"][];
+            /** Formula */
+            formula: string;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["SimilarityItem"][];
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            map?: components["schemas"]["SimilarityMap"] | null;
+            method: components["schemas"]["SimilarityMethod"];
+            /** Min N */
+            min_n: number;
+            /** N */
+            n: number;
+            /**
+             * Near Duplicates
+             * @default []
+             */
+            near_duplicates: components["schemas"]["SimilarityPair"][];
+            /**
+             * Norms
+             * @default {}
+             */
+            norms: {
+                [key: string]: number;
+            };
+            /**
+             * Order
+             * @default []
+             */
+            order: number[];
+            /**
+             * Palette Distance
+             * @default []
+             */
+            palette_distance: number[][];
+            /** Ready */
+            ready: boolean;
+            /**
+             * Similarity
+             * @default []
+             */
+            similarity: number[][];
+            /** Snapshot Id */
+            snapshot_id?: number | null;
+            /**
+             * Texture Distance
+             * @default []
+             */
+            texture_distance: number[][];
+            /**
+             * Texture Z
+             * @default []
+             */
+            texture_z: {
+                [key: string]: number;
+            }[];
+            threshold?: components["schemas"]["SimilarityThreshold"] | null;
+            /** Weights */
+            weights: {
+                [key: string]: number;
+            };
+        };
+        /** SimilarityPair */
+        SimilarityPair: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /** Similarity */
+            similarity: number;
+        };
+        /** SimilarityThreshold */
+        SimilarityThreshold: {
+            /** Auto */
+            auto: number;
+            /** Iqr */
+            iqr: number;
+            /** Q1 */
+            q1: number;
+            /** Q3 */
+            q3: number;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "auto" | "owner";
+            /** Value */
+            value: number;
+        };
         /**
          * StatementKind
          * @enum {string}
@@ -1636,6 +2067,17 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** Swatch */
+        Swatch: {
+            /** Hex */
+            hex: string;
+            /** Lab */
+            lab?: number[] | null;
+            /** Name */
+            name?: string | null;
+            /** Share */
+            share: number;
+        };
         /** TemplateOut */
         TemplateOut: {
             /** Animated */
@@ -1646,6 +2088,10 @@ export interface components {
             };
             /** Label */
             label: string;
+            /** Max Items */
+            max_items: number;
+            /** Min Items */
+            min_items: number;
             /** Name */
             name: string;
             /** Needs Colour */
@@ -1654,6 +2100,23 @@ export interface components {
             needs_item: boolean;
             /** Needs Print */
             needs_print: boolean;
+        };
+        /** TextureComparison */
+        TextureComparison: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Unit */
+            unit: string;
+            /** Z A */
+            z_a: number;
+            /** Z B */
+            z_b: number;
         };
         /** TextureOut */
         TextureOut: {
@@ -2265,6 +2728,43 @@ export interface operations {
             };
         };
     };
+    item_neighbours_api_items__item_id__neighbours_get: {
+        parameters: {
+            query?: {
+                k?: number;
+                /** @description palette weight (default 0.6) */
+                palette?: number | null;
+                /** @description texture weight (default 0.4) */
+                texture?: number | null;
+            };
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeighboursOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_print_api_items__item_id__print_get: {
         parameters: {
             query?: never;
@@ -2345,6 +2845,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MethodOut"][];
+                };
+            };
+        };
+    };
+    collection_similarity_api_similarity_get: {
+        parameters: {
+            query?: {
+                /** @description palette weight (default 0.6) */
+                palette?: number | null;
+                /** @description texture weight (default 0.4) */
+                texture?: number | null;
+                /** @description near-duplicate threshold; default Q3 + 1.5 IQR */
+                threshold?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_api_similarity_compare_get: {
+        parameters: {
+            query: {
+                a: number;
+                b: number;
+                /** @description palette weight (default 0.6) */
+                palette?: number | null;
+                /** @description texture weight (default 0.4) */
+                texture?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

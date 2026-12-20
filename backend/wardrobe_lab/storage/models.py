@@ -243,3 +243,22 @@ class Scene(Base):
     )
 
     storyboard: Mapped[Storyboard] = relationship(back_populates="scenes")
+
+
+class CollectionSnapshot(Base):
+    """A collection-level measurement over a fixed set of item results (statement kind:
+    measured). `inputs` lists, per specimen, the result ids it was computed from; the
+    fingerprint (method versions, weights, inputs) makes the snapshot reusable."""
+
+    __tablename__ = "collection_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    method: Mapped[str] = mapped_column(String(64))
+    method_version: Mapped[str] = mapped_column(String(16))
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    params: Mapped[dict[str, object]] = mapped_column(JSON)
+    inputs: Mapped[list[dict[str, int]]] = mapped_column(JSON)
+    values: Mapped[dict[str, object]] = deferred(mapped_column(JSON))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -12,8 +12,9 @@ from typing import Any, Literal
 from wardrobe_lab.analysis import base
 from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.analysis.normalise import NORMALISE_VERSION
+from wardrobe_lab.services import similarity as sim
 
-Stage = Literal["preparation", "isolation", "measurement"]
+Stage = Literal["preparation", "isolation", "measurement", "collection"]
 
 
 @dataclass(frozen=True)
@@ -77,4 +78,36 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 limitations=a.limitations,
             )
         )
+    out.append(
+        MethodInfo(
+            name="similarity",
+            version=sim.SIMILARITY_VERSION,
+            stage="collection",
+            summary=(
+                "Pairwise similarity of specimens (features v"
+                + sim.FEATURES_VERSION
+                + "): Earth Mover's Distance between palettes in ΔE00, Euclidean distance "
+                "between z-scored print and texture features, each divided by its largest "
+                "value in the collection and combined with weights. Near-duplicates above a "
+                "Tukey fence (Q3 + 1.5 × IQR) or your threshold; average-linkage order; "
+                "principal-coordinates map."
+            ),
+            params={
+                "weights": dict(sim.DEFAULT_WEIGHTS),
+                "texture_features": list(sim.TEXTURE_KEYS),
+                "shared_delta_e00": sim.SHARED_DELTA_E00,
+                "min_specimens": sim.MIN_N,
+                "linkage": "average, optimal leaf order",
+                "map": "classical MDS on 1 − similarity",
+            },
+            limitations=(
+                "Relative to the collection: distances are scaled by the largest pair, so "
+                "adding a specimen can change every score.",
+                "Sizes and frequencies are in working pixels: the same print photographed "
+                "closer or resampled reads as a different texture.",
+                "High-frequency energy is inflated on plain items (noise), which pulls plain "
+                "items together on texture.",
+            ),
+        )
+    )
     return out

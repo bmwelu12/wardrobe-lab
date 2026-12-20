@@ -184,13 +184,25 @@ Computed on request from stored results (`GET /api/collection/print`), never sto
 
 Known limitation, seen in the M6 end-to-end run: high-frequency energy is a *share*, so on a plain item, where the print contributes almost no power, sensor noise and weave make up most of what is left. The two plain test items scored 0.93 and 0.94, against about 0.23 for the leopard prints. Their period values (15 px, 24.5 px) are noise too, which is why the UI shows "no clear repeat" when prominence is below 3. With equal weights the other five metrics still put plain items last, but anyone raising the weight on high-frequency energy should know this. A fix (such as weighting the share by total AC power) would be a method version bump, planned for later.
 
-### Features and similarity (`features.v1`, `similarity.v1`)
+### Features and similarity (`features v1.0.0`, `similarity v1.0.0`)
 
-- Feature vector: CIELAB histogram (512, L1-normalised), palette (cluster colours + shares), texture/print scalars (standardised across the collection with a stored scaler).
-- Palette distance: Earth Mover's Distance between palettes with ΔE₀₀ ground distance (`cv2.EMD`).
-- Texture distance: Euclidean on standardised scalars.
-- Similarity = 1 − (w_p · d_palette_norm + w_t · d_texture_norm); default w_p = 0.6, w_t = 0.4; weights stored with the result.
-- Collection-level steps run when the collection changes; results stored as a versioned snapshot.
+Computed for the collection, not per item (`services/similarity.py`), from each specimen's current colour, print and texture results. Specimens without all three are left out and listed with the reason.
+
+- **features v1**, per specimen:
+  - palette: the colour clusters (CIELAB centre and share);
+  - eight texture scalars: edge density, motif density, print scale = ln(1 + median motif diameter in px; 0 with no motifs), RMS contrast, L* entropy, GLCM contrast, GLCM homogeneity and high-frequency share. They are standardised within the collection (population sd; sd 0 gives z 0), and the scaler is stored.
+  - The CIELAB histogram stays in the colour result; v1 does not use it, because the palette EMD already compares colour distributions with a perceptual ground distance.
+- **Palette distance:** Earth Mover's Distance between the two palettes, with shares as mass and CIEDE2000 as the ground distance (`cv2.EMD`, `DIST_USER`). It is in ΔE₀₀: the mean colour change of the cheapest way to repaint one palette into the other.
+- **Texture distance:** Euclidean distance between the z-scored vectors.
+- **Similarity:** S = 1 − (w_p · d_p ÷ max d_p + w_t · d_t ÷ max d_t) ÷ (w_p + w_t), where each max is the largest distance in the collection. Defaults are w_p 0.6 and w_t 0.4; weights are set per request. Scores are relative: adding a specimen can change every score. At least 3 specimens are needed.
+- **Shared colours:** EMD flows between colours at most 5 ΔE₀₀ apart.
+- **Near-duplicates:** pairs at or above a threshold. By default it is the upper Tukey fence of all pair similarities, Q3 + 1.5 × IQR; the owner can set it on any request, without recomputing.
+- **Order:** average-linkage clustering on 1 − S, optimal leaf order (SciPy).
+- **Map:** principal coordinates (classical MDS, i.e. PCA on the distance matrix 1 − S). Two axes, each with its share of the variation. It is deterministic, so no seed is involved; t-SNE stays a later option.
+- **Snapshots:** every result above is stored in `collection_snapshots` under a fingerprint of method versions, weights and the input result ids, and reused while those are unchanged. Studio comparison scenes pin a snapshot and go stale when the collection's current fingerprint differs.
+- **Known limitations:**
+  - Sizes and frequencies are in working pixels. A crop that is resampled back to full size reads as a softer texture: in the test fixtures it lost to a different leopard item made with the same recipe. A plain crop into the garment is correctly the nearest neighbour. In the M7 end-to-end run, a crop of the coat photograph re-saved as JPEG (quality 92) was nearest on palette alone (0.995). At default weights it came second, 0.971 against 0.974, to a bag made with the same synthetic leopard recipe. Re-compression shifted the noise-sensitive texture features: L* entropy rose 0.2 bits (z +0.37) and GLCM homogeneity at distance 1 changed by z −0.18. A later texture version could denoise before those two measures.
+  - High-frequency share is inflated on plain items (see Print Intensity Index), which pulls plain items together on texture.
 
 ## Experiments as plug-ins
 
@@ -249,7 +261,7 @@ rules:
 | `studio_media` | id, sha256, kind (`video`/`photo`/`audio`), original_filename, duration_ms, width, height, had_location, created_at |
 | `studio_exports` | id, storyboard_id, storyboard_version, kind (`png`/`svg`/`overlay`/`mp4`/`bundle`), format, settings_json, manifest_json, path, created_at |
 | `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
-| `collection_snapshots` | id, created_at, item_ids_json, scaler_json, similarity_path |
+| `collection_snapshots` (measured) | id, kind, method, method_version, fingerprint (unique), params, inputs (per specimen: item, colour, print, texture result ids), values (matrices, scaler, order, map, threshold), duration_ms, created_at |
 | `experiment_results` | id, experiment_id, snapshot_id, params_json, findings_json, created_at |
 | `styling_rule_sets` | id, version, yaml, created_at, is_active |
 | `outfit_recommendations` (opinion) | id, rule_set_id, snapshot_id, item_ids_json, score, trace_json |
@@ -275,7 +287,7 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `GET /items/{id}/results/{rid}/files/{name}` | Result artefacts (e.g. the colour label map) |
 | `POST /analysis/pending` | Queue isolation and analysis for items missing either |
 | `GET /collection/summary` | Collection-level distributions |
-| `GET /similarity`, `GET /items/{id}/neighbours` | Matrix and nearest neighbours |
+| `GET /similarity?palette=&texture=&threshold=`, `GET /items/{id}/neighbours?k=`, `GET /similarity/compare?a=&b=` | Matrix, order, map and near-duplicates; nearest neighbours; a pair's palette flow, shared colours and texture features |
 | `GET /experiments`, `GET /experiments/{id}/result` | Experiment findings |
 | `GET/PUT /styling/rules`, `GET /outfits` | Rules and recommendations |
 | `GET /methods` | Every method (normalise, segmentation, analyzers): version, parameters, limitations, runs, last run |

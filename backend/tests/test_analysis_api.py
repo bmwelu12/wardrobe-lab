@@ -112,7 +112,9 @@ def test_methods_lists_every_method_with_run_counts(client: TestClient) -> None:
         "colour.kmeans_lab",
         "print.structure",
         "texture.glcm_fft",
+        "similarity",
     ]
+    assert methods["similarity"]["stage"] == "collection" and methods["similarity"]["runs"] == 0
     assert methods["print.structure"]["runs"] == 1
     assert methods["texture.glcm_fft"]["runs"] == 1
     assert methods["normalise"]["runs"] == 1

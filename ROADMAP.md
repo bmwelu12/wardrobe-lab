@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M5 and the Content Studio plan approved. M6 built, awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M6 and the Content Studio plan approved. M7 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -44,13 +44,13 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Tests: exact sizes, alpha in overlays, the linter, the manifest covering every token, blocked export on missing data, the safe-zone guard.
 - **Checkpoint:** you make the first real Experiment 001 stills (title, specimen cards, colour extraction) from your own collection.
 
-### M6 — Print structure and complexity ✔ (awaiting review)
+### M6 — Print structure and complexity ✔
 - `print.structure v1` (edge density, motif density/size, contrast) and `texture.glcm_fft v1` (GLCM, entropy, FFT), storing edge maps, motif positions and tile grids.
 - Specimen page "Print" section with annotated figures; collection strip plots per metric; Print Intensity Index with editable weights.
 - Studio: pattern-analysis template (magnified sections, measured overlays); print measurements on specimen cards.
 - Tests: spot grids, stripes, flat/noise ordering, GLCM hand-computed cases.
 
-### M7 — Similarity
+### M7 — Similarity ✔ (awaiting review)
 - `features v1`, `similarity v1` (EMD palette + texture distance, configurable weights), collection snapshots.
 - Similarity matrix (clustered order), nearest neighbours, near-duplicate flags, side-by-side compare, PCA map.
 - Studio: garment comparison template.

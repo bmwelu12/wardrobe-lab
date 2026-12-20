@@ -30,7 +30,7 @@ from wardrobe_lab.api.schemas import (
     TextureValues,
 )
 from wardrobe_lab.services import collection, pipeline
-from wardrobe_lab.storage.models import AnalysisResult, Item, ItemMask
+from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item, ItemMask
 
 router = APIRouter(tags=["analysis"])
 COLOUR = "colour.kmeans_lab"
@@ -233,6 +233,10 @@ def list_methods(session: SessionDep, settings: SettingsDep) -> list[MethodOut]:
     items = session.execute(select(func.count(Item.id), func.max(Item.created_at))).one()
     runs["normalise"] = (items[0], items[1])
     runs["segmentation.grabcut"] = (masks[0], masks[1])
+    snaps = session.execute(
+        select(func.count(CollectionSnapshot.id), func.max(CollectionSnapshot.created_at))
+    ).one()
+    runs["similarity"] = (snaps[0], snaps[1])
     return [
         MethodOut(
             name=m.name,

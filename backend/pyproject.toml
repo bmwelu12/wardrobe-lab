@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wardrobe-lab"
-version = "0.6.0"
+version = "0.7.0"
 description = "The Wardrobe Lab: computational experiments on a personal wardrobe"
 requires-python = ">=3.11"
 dependencies = [
@@ -19,6 +19,7 @@ dependencies = [
   "opencv-python-headless>=4.9",
   "pillow>=10.3",
   "scikit-learn>=1.4",
+  "scipy>=1.11",
   "pyyaml>=6.0",
 ]
 
@@ -54,6 +55,11 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# scipy ships no type information; only hierarchy and distance helpers are used.
+module = ["scipy.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

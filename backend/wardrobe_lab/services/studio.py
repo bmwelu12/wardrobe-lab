@@ -22,7 +22,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from wardrobe_lab.experiments import REGISTRY as EXPERIMENTS
-from wardrobe_lab.storage.models import AnalysisResult, Item, Scene, Storyboard
+from wardrobe_lab.services import similarity as sim
+from wardrobe_lab.storage.models import (
+    AnalysisResult,
+    CollectionSnapshot,
+    Item,
+    Scene,
+    Storyboard,
+)
 
 Status = Literal["ok", "stale", "missing", "broken"]
 COLOUR = "colour.kmeans_lab"
@@ -40,6 +47,7 @@ class Template:
     default_text: dict[str, str]
     animated: bool = False
     needs_print: bool = False
+    items: tuple[int, int] = (0, 0)  # for multi-specimen templates: (min, max) specimens
 
 
 TEMPLATES: dict[str, Template] = {
@@ -86,6 +94,18 @@ TEMPLATES: dict[str, Template] = {
                 "Edges cover {edge_density} of the surface.",
             },
             animated=True,
+        ),
+        Template(
+            "compare",
+            "Garment comparison",
+            needs_item=False,
+            needs_colour=True,
+            needs_print=True,
+            default_text={
+                "headline": "Side by side",
+                "caption": "{a} and {b}: similarity {similarity}, {shared} shared colours.",
+            },
+            items=(2, 4),
         ),
         Template(
             "closing",
@@ -179,21 +199,61 @@ def current_bindings(session: Session, template: Template, item: Item | None) ->
     return bindings
 
 
+def _items(session: Session, template: Template, item_ids: list[int] | None) -> list[Item]:
+    lo, hi = template.items
+    ids = list(dict.fromkeys(item_ids or []))
+    if not lo <= len(ids) <= hi:
+        raise StudioError(f"the {template.label.lower()} shows {lo} to {hi} different specimens")
+    found: list[Item] = []
+    for i in ids:
+        item = session.get(Item, i)
+        if item is None:
+            raise StudioError(f"no specimen with id {i}")
+        found.append(item)
+    return found
+
+
+def multi_bindings(session: Session, template: Template, items: list[Item]) -> dict[str, Any]:
+    """Pins each specimen's results and the similarity snapshot that holds them all."""
+    pinned = [current_bindings(session, TEMPLATES["pattern"], item) for item in items]
+    snap_id: int | None = None
+    try:
+        snap = sim.snapshot(session, sim.DEFAULT_WEIGHTS)
+    except ValueError:
+        snap = None
+    if snap is not None:
+        held = {(x["item"], x["colour"], x["print"], x["texture"]) for x in snap.inputs}
+        if all(
+            (b["item"], b["colour_result"], b["print_result"], b["texture_result"]) in held
+            for b in pinned
+        ):
+            snap_id = snap.id
+    return {"items": pinned, "snapshot": snap_id, "weights": dict(sim.DEFAULT_WEIGHTS)}
+
+
 def add_scene(
-    session: Session, board: Storyboard, template_name: str, item_id: int | None
+    session: Session,
+    board: Storyboard,
+    template_name: str,
+    item_id: int | None,
+    item_ids: list[int] | None = None,
 ) -> Scene:
     template = TEMPLATES.get(template_name)
     if template is None:
         raise StudioError(f"unknown template {template_name!r}")
-    item = session.get(Item, item_id) if item_id is not None else None
-    if item_id is not None and item is None:
-        raise StudioError(f"no specimen with id {item_id}")
+    if template.items[1]:
+        bindings = multi_bindings(session, template, _items(session, template, item_ids))
+    else:
+        item = session.get(Item, item_id) if item_id is not None else None
+        if item_id is not None and item is None:
+            raise StudioError(f"no specimen with id {item_id}")
+        bindings = current_bindings(session, template, item)
     scene = Scene(
         storyboard_id=board.id,
         position=max((s.position for s in board.scenes), default=-1) + 1,
         template=template.name,
         text=dict(template.default_text),
-        bindings=current_bindings(session, template, item),
+        bindings=bindings,
         duration_ms=6000 if template.animated else 4000,
     )
     session.add(scene)
@@ -204,6 +264,15 @@ def add_scene(
 
 def update_bindings(session: Session, scene: Scene) -> Scene:
     template = TEMPLATES[scene.template]
+    if template.items[1]:
+        raw = scene.bindings.get("items")
+        ids = [int(b["item"]) for b in raw] if isinstance(raw, list) else []
+        items = [i for i in (session.get(Item, x) for x in ids) if i is not None]
+        if len(items) < template.items[0]:
+            raise StudioError("a specimen this scene shows no longer exists")
+        scene.bindings = multi_bindings(session, template, items)
+        session.commit()
+        return scene
     item_id = scene.bindings.get("item")
     item = session.get(Item, int(str(item_id))) if item_id is not None else None
     if template.needs_item and item is None:
@@ -225,6 +294,8 @@ def resolve(session: Session, scene: Scene) -> Resolved:
     b = scene.bindings
     if template.name == "title":
         _resolve_title(session, b, out)
+    elif template.items[1]:
+        _resolve_compare(session, template, b, out)
     elif template.needs_item:
         _resolve_item(session, template, b, out)
     return out
@@ -492,3 +563,199 @@ def _resolve_print(
         out.token("period", _fmt(fft["period_px"], 1, " px"), "measured", f"{tsrc} · FFT peak")
     out.sources.append(_result_source(s, mask_version))
     out.sources.append(_result_source(t, mask_version))
+
+
+def _crop(
+    samples: list[list[float]], width: int, height: int, margin: float = 0.06
+) -> dict[str, float]:
+    """Bounding box of the colour samples (all inside the mask), with a margin: the part of
+    the frame the specimen occupies. The whole frame when there are no samples."""
+    if not samples:
+        return {"x": 0, "y": 0, "width": width, "height": height}
+    xs = [r[0] for r in samples]
+    ys = [r[1] for r in samples]
+    m = margin * max(max(xs) - min(xs), max(ys) - min(ys))
+    x0, y0 = max(0.0, min(xs) - m), max(0.0, min(ys) - m)
+    x1, y1 = min(float(width), max(xs) + m), min(float(height), max(ys) + m)
+    return {"x": x0, "y": y0, "width": max(1.0, x1 - x0), "height": max(1.0, y1 - y0)}
+
+
+def _ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def _resolve_compare(
+    session: Session, template: Template, b: dict[str, Any], out: Resolved
+) -> None:
+    """Two to four specimens from one similarity snapshot: palettes, flows, distances."""
+    pinned_items = b.get("items")
+    if not isinstance(pinned_items, list) or not pinned_items:
+        out.flag("broken", "this comparison names no specimens")
+        return
+    labels = [f"No. {int(x['item']):03d}" for x in pinned_items]
+    items: list[Item] = []
+    for x, label in zip(pinned_items, labels, strict=True):
+        item = session.get(Item, int(x["item"]))
+        if item is None:
+            out.flag("broken", f"{label} has been deleted")
+            return
+        items.append(item)
+    sid = b.get("snapshot")
+    if sid is None:
+        missing = [
+            label
+            for x, label in zip(pinned_items, labels, strict=True)
+            if x.get("print_result") is None or x.get("texture_result") is None
+        ]
+        reason = (
+            f"the print of {', '.join(missing)} is not measured yet (§ 4)"
+            if missing
+            else f"similarity needs at least {sim.MIN_N} specimens with print measured"
+        )
+        out.flag("missing", reason)
+        return
+    snap = session.get(CollectionSnapshot, int(sid))
+    if snap is None:
+        out.flag("broken", f"similarity snapshot {sid} no longer exists")
+        return
+    v: dict[str, Any] = dict(snap.values)
+    ids: list[int] = v["item_ids"]
+    idx = []
+    for x, label in zip(pinned_items, labels, strict=True):
+        if int(x["item"]) not in ids:
+            out.flag("broken", f"{label} is not in similarity snapshot {snap.id}")
+            return
+        idx.append(ids.index(int(x["item"])))
+    weights = v["weights"]
+    ssrc = f"similarity v{snap.method_version} · snapshot {snap.id} · n = {len(ids)}"
+
+    scene_items = []
+    for item, x, i, label in zip(items, pinned_items, idx, labels, strict=True):
+        rec = item.record
+        mv = x.get("mask_version")
+        colour = session.get(AnalysisResult, int(x["colour_result"]))
+        cv: dict[str, Any] = dict(colour.values) if colour and colour.values is not None else {}
+        samples: list[list[float]] = cv["samples"]["rows"] if cv else []
+        scene_items.append(
+            {
+                "crop": _crop(samples, item.working_width, item.working_height),
+                "id": item.id,
+                "catalogue_number": item.catalogue_number,
+                "name": rec.name if rec else None,
+                "cutout": f"/api/items/{item.id}/masks/{mv}/files/cutout",
+                "width": item.working_width,
+                "height": item.working_height,
+                "palette": [
+                    {"hex": p["hex"], "share": p["share"], "lab": p["lab"]}
+                    for p in v["features"][i]["palette"]
+                ],
+            }
+        )
+        latest = sim.current_inputs(item)
+        if isinstance(latest, str) or (latest[0].id, latest[1].id, latest[2].id) != (
+            x.get("colour_result"),
+            x.get("print_result"),
+            x.get("texture_result"),
+        ):
+            out.flag("stale", f"{label} has newer measurements than this comparison")
+    threshold = float(v["threshold"]["value"])
+    pairs = []
+    for p in range(len(idx)):
+        for q in range(p + 1, len(idx)):
+            i, j = idx[p], idx[q]
+            fa, fb = v["features"][i]["palette"], v["features"][j]["palette"]
+            _, flow, cost = sim.palette_emd(
+                [(c["lab"], c["share"]) for c in fa], [(c["lab"], c["share"]) for c in fb]
+            )
+            row = v["similarity"][i]
+            rank = 1 + sum(
+                1
+                for m in range(len(ids))
+                if m not in (i, j) and (row[m], -ids[m]) > (row[j], -ids[j])
+            )
+            pairs.append(
+                {
+                    "a": p,
+                    "b": q,
+                    "similarity": v["similarity"][i][j],
+                    "palette_distance": v["palette_distance"][i][j],
+                    "texture_distance": v["texture_distance"][i][j],
+                    "rank": rank,
+                    "near_duplicate": v["similarity"][i][j] >= threshold,
+                    "flows": [
+                        {"a": int(m), "b": int(n), "mass": float(flow[m, n])}
+                        for m in range(flow.shape[0])
+                        for n in range(flow.shape[1])
+                        if flow[m, n] > 1e-4
+                    ],
+                    "shared": [
+                        {**f, "hex_a": fa[f["a"]]["hex"], "hex_b": fb[f["b"]]["hex"]}
+                        for f in sim.shared_colours(flow, cost)
+                    ],
+                }
+            )
+    out.data["compare"] = {
+        "snapshot_id": snap.id,
+        "version": snap.method_version,
+        "n": len(ids),
+        "weights": weights,
+        "threshold": threshold,
+        "shared_delta_e00": sim.SHARED_DELTA_E00,
+        "items": scene_items,
+        "pairs": pairs,
+    }
+    first = pairs[0]
+    out.token("a", labels[0], "recorded", "catalogue number")
+    out.token("b", labels[1], "recorded", "catalogue number")
+    for k, label in enumerate(labels[2:], start=3):
+        out.token(f"item.{k}", label, "recorded", "catalogue number")
+    out.token(
+        "similarity",
+        f"{first['similarity']:.2f}",
+        "measured",
+        f"{ssrc} · {labels[0]} ↔ {labels[1]}",
+    )
+    out.token(
+        "palette_distance",
+        f"{first['palette_distance']:.1f}",
+        "measured",
+        f"{ssrc} · EMD in ΔE00",
+    )
+    out.token("texture_distance", f"{first['texture_distance']:.2f}", "measured", ssrc)
+    out.token(
+        "shared",
+        str(len(first["shared"])),
+        "measured",
+        f"{ssrc} · palette colours within ΔE00 {sim.SHARED_DELTA_E00:g}",
+    )
+    out.token(
+        "rank",
+        _ordinal(first["rank"]),
+        "measured",
+        f"{ssrc} · {labels[1]} among {labels[0]}'s neighbours",
+    )
+    out.token("n", str(len(ids)), "measured", ssrc)
+    out.sources.append(
+        {
+            "kind": "snapshot",
+            "label": ssrc,
+            "analyzer": "similarity",
+            "version": snap.method_version,
+            "result_id": snap.id,
+            "input_hash": snap.fingerprint,
+            "created_at": snap.created_at.isoformat(),
+        }
+    )
+    for x, label in zip(pinned_items, labels, strict=True):
+        out.sources.append(
+            {
+                "kind": "result",
+                "label": f"{label} mask v{x.get('mask_version')}, results "
+                f"{x.get('colour_result')}/{x.get('print_result')}/{x.get('texture_result')}",
+                "mask_version": x.get("mask_version"),
+            }
+        )
+    now = sim.current_fingerprint(session, weights)
+    if now is not None and now != snap.fingerprint:
+        out.flag("stale", f"the collection has changed since snapshot {snap.id} was taken")

@@ -39,6 +39,7 @@ export function embeddedFontCss(): Promise<string> {
 export function sceneImages(scene: Scene): string[] {
   const urls = scene.data.mask ? [scene.data.mask.cutout] : [];
   if (scene.template === "pattern" && scene.data.print) urls.push(scene.data.print.edges);
+  for (const it of scene.data.compare?.items ?? []) urls.push(it.cutout);
   return urls;
 }
 

@@ -106,6 +106,34 @@
         "title": "ColourFiles",
         "type": "object"
       },
+      "ColourFlow": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "integer"
+          },
+          "b": {
+            "title": "B",
+            "type": "integer"
+          },
+          "delta_e00": {
+            "title": "Delta E00",
+            "type": "number"
+          },
+          "mass": {
+            "title": "Mass",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "mass",
+          "delta_e00"
+        ],
+        "title": "ColourFlow",
+        "type": "object"
+      },
       "ColourHistogram": {
         "properties": {
           "bins": {
@@ -449,6 +477,377 @@
           "samples"
         ],
         "title": "ColourValues",
+        "type": "object"
+      },
+      "CompareCrop": {
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "number"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "CompareCrop",
+        "type": "object"
+      },
+      "CompareFlow": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "integer"
+          },
+          "b": {
+            "title": "B",
+            "type": "integer"
+          },
+          "mass": {
+            "title": "Mass",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "mass"
+        ],
+        "title": "CompareFlow",
+        "type": "object"
+      },
+      "CompareItem": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/CompareCrop"
+          },
+          "cutout": {
+            "title": "Cutout",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "palette": {
+            "items": {
+              "$ref": "#/components/schemas/CompareSwatch"
+            },
+            "title": "Palette",
+            "type": "array"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "crop",
+          "id",
+          "catalogue_number",
+          "name",
+          "cutout",
+          "width",
+          "height",
+          "palette"
+        ],
+        "title": "CompareItem",
+        "type": "object"
+      },
+      "CompareOut": {
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/SimilarityItem"
+          },
+          "b": {
+            "$ref": "#/components/schemas/SimilarityItem"
+          },
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/ColourFlow"
+            },
+            "title": "Flows",
+            "type": "array"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "near_duplicate": {
+            "title": "Near Duplicate",
+            "type": "boolean"
+          },
+          "palette_distance": {
+            "title": "Palette Distance",
+            "type": "number"
+          },
+          "palette_norm": {
+            "title": "Palette Norm",
+            "type": "number"
+          },
+          "rank_of_a_for_b": {
+            "title": "Rank Of A For B",
+            "type": "integer"
+          },
+          "rank_of_b_for_a": {
+            "title": "Rank Of B For A",
+            "type": "integer"
+          },
+          "shared": {
+            "items": {
+              "$ref": "#/components/schemas/ColourFlow"
+            },
+            "title": "Shared",
+            "type": "array"
+          },
+          "shared_delta_e00": {
+            "title": "Shared Delta E00",
+            "type": "number"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "integer"
+          },
+          "texture": {
+            "items": {
+              "$ref": "#/components/schemas/TextureComparison"
+            },
+            "title": "Texture",
+            "type": "array"
+          },
+          "texture_distance": {
+            "title": "Texture Distance",
+            "type": "number"
+          },
+          "texture_norm": {
+            "title": "Texture Norm",
+            "type": "number"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "weights",
+          "formula",
+          "a",
+          "b",
+          "similarity",
+          "palette_distance",
+          "palette_norm",
+          "texture_distance",
+          "texture_norm",
+          "rank_of_b_for_a",
+          "rank_of_a_for_b",
+          "n",
+          "threshold",
+          "near_duplicate",
+          "flows",
+          "shared",
+          "shared_delta_e00",
+          "texture"
+        ],
+        "title": "CompareOut",
+        "type": "object"
+      },
+      "ComparePair": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "integer"
+          },
+          "b": {
+            "title": "B",
+            "type": "integer"
+          },
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/CompareFlow"
+            },
+            "title": "Flows",
+            "type": "array"
+          },
+          "near_duplicate": {
+            "title": "Near Duplicate",
+            "type": "boolean"
+          },
+          "palette_distance": {
+            "title": "Palette Distance",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "shared": {
+            "items": {
+              "$ref": "#/components/schemas/CompareShared"
+            },
+            "title": "Shared",
+            "type": "array"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          },
+          "texture_distance": {
+            "title": "Texture Distance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "similarity",
+          "palette_distance",
+          "texture_distance",
+          "rank",
+          "near_duplicate",
+          "flows",
+          "shared"
+        ],
+        "title": "ComparePair",
+        "type": "object"
+      },
+      "CompareShared": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "integer"
+          },
+          "b": {
+            "title": "B",
+            "type": "integer"
+          },
+          "delta_e00": {
+            "title": "Delta E00",
+            "type": "number"
+          },
+          "hex_a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hex A"
+          },
+          "hex_b": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hex B"
+          },
+          "mass": {
+            "title": "Mass",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "mass",
+          "delta_e00",
+          "hex_a",
+          "hex_b"
+        ],
+        "title": "CompareShared",
+        "type": "object"
+      },
+      "CompareSwatch": {
+        "properties": {
+          "hex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hex"
+          },
+          "lab": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Lab",
+            "type": "array"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hex",
+          "share",
+          "lab"
+        ],
+        "title": "CompareSwatch",
         "type": "object"
       },
       "Contrast": {
@@ -1620,7 +2019,8 @@
             "enum": [
               "preparation",
               "isolation",
-              "measurement"
+              "measurement",
+              "collection"
             ],
             "title": "Stage",
             "type": "string"
@@ -1740,6 +2140,88 @@
           "rows"
         ],
         "title": "Motifs",
+        "type": "object"
+      },
+      "Neighbour": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/SimilarityItem"
+          },
+          "palette_distance": {
+            "title": "Palette Distance",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          },
+          "texture_distance": {
+            "title": "Texture Distance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rank",
+          "item",
+          "similarity",
+          "palette_distance",
+          "texture_distance"
+        ],
+        "title": "Neighbour",
+        "type": "object"
+      },
+      "NeighboursOut": {
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "neighbours": {
+            "items": {
+              "$ref": "#/components/schemas/Neighbour"
+            },
+            "title": "Neighbours",
+            "type": "array"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "integer"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "item_id",
+          "weights",
+          "n",
+          "threshold",
+          "neighbours"
+        ],
+        "title": "NeighboursOut",
         "type": "object"
       },
       "PaletteEntry": {
@@ -2703,6 +3185,63 @@
         "title": "SceneColour",
         "type": "object"
       },
+      "SceneCompare": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompareItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/ComparePair"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "shared_delta_e00": {
+            "title": "Shared Delta E00",
+            "type": "number"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "integer"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "version",
+          "n",
+          "weights",
+          "threshold",
+          "shared_delta_e00",
+          "items",
+          "pairs"
+        ],
+        "title": "SceneCompare",
+        "type": "object"
+      },
       "SceneCounts": {
         "properties": {
           "colour_measured": {
@@ -2735,6 +3274,21 @@
             ],
             "title": "Item Id"
           },
+          "item_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Ids"
+          },
           "template": {
             "title": "Template",
             "type": "string"
@@ -2752,6 +3306,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SceneColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compare": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneCompare"
               },
               {
                 "type": "null"
@@ -3452,6 +4016,461 @@
         "title": "SceneUpdate",
         "type": "object"
       },
+      "SimilarityExcluded": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "catalogue_number",
+          "reason"
+        ],
+        "title": "SimilarityExcluded",
+        "type": "object"
+      },
+      "SimilarityFeature": {
+        "properties": {
+          "analyzer": {
+            "title": "Analyzer",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "sd": {
+            "title": "Sd",
+            "type": "number"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "analyzer",
+          "mean",
+          "sd"
+        ],
+        "title": "SimilarityFeature",
+        "type": "object"
+      },
+      "SimilarityItem": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "colour_result": {
+            "title": "Colour Result",
+            "type": "integer"
+          },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "palette": {
+            "items": {
+              "$ref": "#/components/schemas/Swatch"
+            },
+            "title": "Palette",
+            "type": "array"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Family"
+          },
+          "print_result": {
+            "title": "Print Result",
+            "type": "integer"
+          },
+          "texture_result": {
+            "title": "Texture Result",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "catalogue_number",
+          "name",
+          "print_family",
+          "colour_result",
+          "print_result",
+          "texture_result",
+          "cutout",
+          "palette"
+        ],
+        "title": "SimilarityItem",
+        "type": "object"
+      },
+      "SimilarityMap": {
+        "properties": {
+          "explained": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Explained",
+            "type": "array"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "x": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "method",
+          "x",
+          "y",
+          "explained"
+        ],
+        "title": "SimilarityMap",
+        "type": "object"
+      },
+      "SimilarityMethod": {
+        "properties": {
+          "features_version": {
+            "title": "Features Version",
+            "type": "string"
+          },
+          "shared_delta_e00": {
+            "title": "Shared Delta E00",
+            "type": "number"
+          },
+          "similarity_version": {
+            "title": "Similarity Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "features_version",
+          "similarity_version",
+          "shared_delta_e00"
+        ],
+        "title": "SimilarityMethod",
+        "type": "object"
+      },
+      "SimilarityOut": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarityExcluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "features": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SimilarityFeature"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SimilarityItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimilarityMap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "$ref": "#/components/schemas/SimilarityMethod"
+          },
+          "min_n": {
+            "title": "Min N",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "near_duplicates": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SimilarityPair"
+            },
+            "title": "Near Duplicates",
+            "type": "array"
+          },
+          "norms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Norms",
+            "type": "object"
+          },
+          "order": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Order",
+            "type": "array"
+          },
+          "palette_distance": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Palette Distance",
+            "type": "array"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "similarity": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Similarity",
+            "type": "array"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "texture_distance": {
+            "default": [],
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Texture Distance",
+            "type": "array"
+          },
+          "texture_z": {
+            "default": [],
+            "items": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "title": "Texture Z",
+            "type": "array"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimilarityThreshold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "required": [
+          "ready",
+          "n",
+          "min_n",
+          "excluded",
+          "method",
+          "weights",
+          "formula"
+        ],
+        "title": "SimilarityOut",
+        "type": "object"
+      },
+      "SimilarityPair": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "integer"
+          },
+          "b": {
+            "title": "B",
+            "type": "integer"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "similarity"
+        ],
+        "title": "SimilarityPair",
+        "type": "object"
+      },
+      "SimilarityThreshold": {
+        "properties": {
+          "auto": {
+            "title": "Auto",
+            "type": "number"
+          },
+          "iqr": {
+            "title": "Iqr",
+            "type": "number"
+          },
+          "q1": {
+            "title": "Q1",
+            "type": "number"
+          },
+          "q3": {
+            "title": "Q3",
+            "type": "number"
+          },
+          "rule": {
+            "enum": [
+              "auto",
+              "owner"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "rule",
+          "auto",
+          "q1",
+          "q3",
+          "iqr"
+        ],
+        "title": "SimilarityThreshold",
+        "type": "object"
+      },
       "StatementKind": {
         "enum": [
           "measured",
@@ -3693,6 +4712,49 @@
         "title": "StrokeIn",
         "type": "object"
       },
+      "Swatch": {
+        "properties": {
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "lab": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hex",
+          "share"
+        ],
+        "title": "Swatch",
+        "type": "object"
+      },
       "TemplateOut": {
         "properties": {
           "animated": {
@@ -3709,6 +4771,14 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "max_items": {
+            "title": "Max Items",
+            "type": "integer"
+          },
+          "min_items": {
+            "title": "Min Items",
+            "type": "integer"
           },
           "name": {
             "title": "Name",
@@ -3733,10 +4803,55 @@
           "needs_item",
           "needs_colour",
           "needs_print",
+          "min_items",
+          "max_items",
           "animated",
           "default_text"
         ],
         "title": "TemplateOut",
+        "type": "object"
+      },
+      "TextureComparison": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "number"
+          },
+          "b": {
+            "title": "B",
+            "type": "number"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "z_a": {
+            "title": "Z A",
+            "type": "number"
+          },
+          "z_b": {
+            "title": "Z B",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "a",
+          "b",
+          "z_a",
+          "z_b"
+        ],
+        "title": "TextureComparison",
         "type": "object"
       },
       "TextureOut": {
@@ -3975,7 +5090,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4750,6 +5865,98 @@
         ]
       }
     },
+    "/api/items/{item_id}/neighbours": {
+      "get": {
+        "operationId": "item_neighbours_api_items__item_id__neighbours_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "k",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "K",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "palette weight (default 0.6)",
+            "in": "query",
+            "name": "palette",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "palette weight (default 0.6)",
+              "title": "Palette"
+            }
+          },
+          {
+            "description": "texture weight (default 0.4)",
+            "in": "query",
+            "name": "texture",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "texture weight (default 0.4)",
+              "title": "Texture"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeighboursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Item Neighbours",
+        "tags": [
+          "similarity"
+        ]
+      }
+    },
     "/api/items/{item_id}/print": {
       "get": {
         "description": "Print structure and texture of the item's current mask. 404 until both exist.",
@@ -4871,6 +6078,188 @@
         "summary": "List Methods",
         "tags": [
           "analysis"
+        ]
+      }
+    },
+    "/api/similarity": {
+      "get": {
+        "description": "The similarity matrix of every specimen with print measured, computed once per set of\ninputs and weights and stored as a snapshot.",
+        "operationId": "collection_similarity_api_similarity_get",
+        "parameters": [
+          {
+            "description": "palette weight (default 0.6)",
+            "in": "query",
+            "name": "palette",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "palette weight (default 0.6)",
+              "title": "Palette"
+            }
+          },
+          {
+            "description": "texture weight (default 0.4)",
+            "in": "query",
+            "name": "texture",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "texture weight (default 0.4)",
+              "title": "Texture"
+            }
+          },
+          {
+            "description": "near-duplicate threshold; default Q3 + 1.5 IQR",
+            "in": "query",
+            "name": "threshold",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "near-duplicate threshold; default Q3 + 1.5 IQR",
+              "title": "Threshold"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Collection Similarity",
+        "tags": [
+          "similarity"
+        ]
+      }
+    },
+    "/api/similarity/compare": {
+      "get": {
+        "description": "Two specimens side by side: the palette flow, shared colours and texture features.",
+        "operationId": "compare_api_similarity_compare_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "title": "A",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "title": "B",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "palette weight (default 0.6)",
+            "in": "query",
+            "name": "palette",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "palette weight (default 0.6)",
+              "title": "Palette"
+            }
+          },
+          {
+            "description": "texture weight (default 0.4)",
+            "in": "query",
+            "name": "texture",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "texture weight (default 0.4)",
+              "title": "Texture"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare",
+        "tags": [
+          "similarity"
         ]
       }
     },

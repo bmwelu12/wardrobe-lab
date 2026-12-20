@@ -8,7 +8,7 @@ const FOOT = 17;
 /** What kind of statement the scene's numbers are, for the provenance line. */
 export function provenanceKind(scene: Scene): string {
   const kinds = new Set(scene.sources.map((s) => s.kind));
-  if (kinds.has("result") || kinds.has("mask")) return "Measured";
+  if (kinds.has("result") || kinds.has("mask") || kinds.has("snapshot")) return "Measured";
   return "Recorded";
 }
 

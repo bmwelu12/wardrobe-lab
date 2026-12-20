@@ -11,6 +11,8 @@ const templates: Template[] = [
     needs_item: false,
     needs_colour: false,
     needs_print: false,
+    min_items: 0,
+    max_items: 0,
     animated: false,
     default_text: {},
   },
@@ -20,6 +22,8 @@ const templates: Template[] = [
     needs_item: true,
     needs_colour: false,
     needs_print: false,
+    min_items: 0,
+    max_items: 0,
     animated: false,
     default_text: {},
   },
@@ -29,6 +33,8 @@ const templates: Template[] = [
     needs_item: true,
     needs_colour: true,
     needs_print: false,
+    min_items: 0,
+    max_items: 0,
     animated: true,
     default_text: {},
   },
@@ -38,6 +44,8 @@ const templates: Template[] = [
     needs_item: false,
     needs_colour: false,
     needs_print: false,
+    min_items: 0,
+    max_items: 0,
     animated: false,
     default_text: {},
   },
@@ -64,6 +72,9 @@ describe("StudioPage", () => {
       "GET /api/items": items,
       "GET /api/studio/templates": templates,
       "POST /api/studio/storyboards": board,
+      "GET /api/items/2/neighbours": {
+        neighbours: [{ rank: 1, item: { item_id: 4 }, similarity: 0.9 }],
+      },
       "POST /api/studio/storyboards/1/scenes": ({ body }: { body: unknown }) => {
         const b = body as { template: string; item_id: number | null };
         board = makeBoard([...board.scenes, makeScene(board.scenes.length + 1, b.template)]);
@@ -81,6 +92,7 @@ describe("StudioPage", () => {
       { template: "title", item_id: null },
       { template: "colour", item_id: 2 },
       { template: "pattern", item_id: 2 },
+      { template: "compare", item_ids: [2, 4] },
       { template: "specimen", item_id: 2 },
       { template: "specimen", item_id: 4 },
       { template: "specimen", item_id: 5 },

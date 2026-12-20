@@ -10,7 +10,8 @@ export const DEFAULT_TITLE = "Experiment 001 · Can you quantify an obsession?";
 /**
  * Builds the starting board from what is measured now: a title card, the colour
  * extraction and (once its print is measured) the pattern analysis of the first measured specimen, a card per measured specimen (up to three),
- * and a closing card. Later milestones add similarity and findings scenes.
+ * a comparison of that specimen with its nearest neighbour (once similarity can be measured),
+ * and a closing card. Later milestones add findings scenes.
  */
 export async function startDefaultBoard(items: Item[]): Promise<Storyboard> {
   let board = await api.createStoryboard(DEFAULT_TITLE);
@@ -22,6 +23,14 @@ export async function startDefaultBoard(items: Item[]): Promise<Storyboard> {
   if (measured[0]) board = await api.addScene(board.id, "colour", measured[0].id);
   if (measured[0]?.analysis.print.state === "ok")
     board = await api.addScene(board.id, "pattern", measured[0].id);
+  if (measured[0]?.analysis.print.state === "ok") {
+    const nearest = await api
+      .neighbours(measured[0].id)
+      .then((n) => n.neighbours[0]?.item.item_id)
+      .catch(() => undefined); // fewer than three specimens measured: no comparison yet
+    if (nearest !== undefined)
+      board = await api.addScene(board.id, "compare", null, [measured[0].id, nearest]);
+  }
   for (const item of measured) board = await api.addScene(board.id, "specimen", item.id);
   board = await api.addScene(board.id, "closing");
   return board;

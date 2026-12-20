@@ -116,7 +116,7 @@ describe("scene rendering", () => {
   it.each(formats)(
     "renders %s at its exact size with every element inside the safe area",
     (format) => {
-      for (const template of ["title", "specimen", "colour", "pattern", "closing"]) {
+      for (const template of ["title", "specimen", "colour", "pattern", "compare", "closing"]) {
         const r = renderScene({
           scene: makeScene(1, template),
           format,
@@ -269,5 +269,56 @@ describe("pattern analysis", () => {
     expect(r.container.textContent).toContain(
       "182 motifs · edge density 12.3% · entropy 4.87 bits",
     );
+  });
+});
+
+describe("garment comparison", () => {
+  const opts = (format: Format = "9:16") => ({
+    scene: makeScene(1, "compare"),
+    format,
+    ground: "ivory" as const,
+    zone: defaultZone(format),
+    date,
+  });
+
+  it("draws both specimens, the palette flow and the measured distances", () => {
+    const r = render(renderScene(opts()).node);
+    const text = r.container.textContent!;
+    expect(text).toContain("NO. 001");
+    expect(text).toContain("NO. 004");
+    expect(text).toContain("0.95");
+    expect(text).toContain("1.5 ΔE00");
+    expect(text).toContain("2nd of 5");
+    const lines = Array.from(r.container.querySelectorAll("text"))
+      .map((t) => Array.from(t.querySelectorAll("tspan"), (x) => x.textContent).join(" "))
+      .join("\n");
+    expect(lines).toContain("No. 001 and No. 004: similarity 0.95, 2 shared colours.");
+    expect(r.container.querySelectorAll('[data-part="flow"] path')).toHaveLength(2);
+    expect(text).toContain("snapshot 7");
+  });
+
+  it("lists pairs instead of a flow for three or more specimens", () => {
+    const s = makeScene(1, "compare");
+    const d = s.data.compare!;
+    d.items.push({ ...d.items[0]!, id: 6, catalogue_number: 6 });
+    d.pairs.push(
+      { ...d.pairs[0]!, a: 0, b: 2, similarity: 0.41 },
+      { ...d.pairs[0]!, a: 1, b: 2, similarity: 0.38 },
+    );
+    const r = render(renderScene({ ...opts(), scene: s }).node);
+    expect(r.container.querySelector('[data-part="flow"]')).toBeNull();
+    expect(r.container.textContent).toContain("NO. 001 · NO. 006");
+    expect(r.container.textContent).toContain("0.41");
+  });
+
+  it("lists the drawn values in the manifest and embeds both photographs", () => {
+    const board = makeBoard([makeScene(1, "compare")]);
+    const m = buildManifest(board, board.scenes, "9:16", "x");
+    expect(m.scenes[0]!.values_shown.similarity).toBe("0.95");
+    expect(m.scenes[0]!.values_shown["palette 2"]).toBe("#C49A6C 76.0%, #1C1410 24.0%");
+    expect(sceneImages(board.scenes[0]!)).toEqual([
+      "/api/items/1/masks/1/files/cutout",
+      "/api/items/4/masks/1/files/cutout",
+    ]);
   });
 });

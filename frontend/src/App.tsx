@@ -9,7 +9,9 @@ import { MethodsPage } from "./pages/methods/MethodsPage";
 import { Placeholder } from "./pages/Placeholder";
 
 /** Sections with a real page; the rest show their milestone. */
-const BUILT = new Set(["/", "/specimens", "/methods", "/studio"]);
+const BUILT = new Set(["/", "/specimens", "/methods", "/studio", "/similarity"]);
+import { ComparePage } from "./pages/similarity/ComparePage";
+import { SimilarityPage } from "./pages/similarity/SimilarityPage";
 import { SpecimenPage } from "./pages/specimen/SpecimenPage";
 import { StyleSheet } from "./pages/StyleSheet";
 import { StudioPage } from "./pages/studio/StudioPage";
@@ -64,6 +66,8 @@ export function App() {
         <Route path="/style" element={<StyleSheet />} />
         <Route path="/methods" element={<MethodsPage />} />
         <Route path="/studio" element={<StudioPage />} />
+        <Route path="/similarity" element={<SimilarityPage />} />
+        <Route path="/similarity/compare/:a/:b" element={<ComparePage />} />
         {sections
           .filter((s) => s.milestone && !BUILT.has(s.to))
           .map((s) => (

@@ -1,4 +1,5 @@
 import type { Schemas } from "../api/client";
+import { compareRows } from "./templates/compare";
 import { patternRows } from "./templates/pattern";
 import { specimenPrintLine } from "./templates/specimen";
 import { fillTokens, lintText } from "./tokens";
@@ -25,9 +26,10 @@ export function checkScene(scene: Scene, guardWarnings: string[] = []): ExportCh
 
 export function sceneLabel(scene: Scene): string {
   const n = String(scene.position + 1).padStart(2, "0");
-  const item = scene.data.item
-    ? `_no${String(scene.data.item.catalogue_number).padStart(3, "0")}`
-    : "";
+  const nos = scene.data.item
+    ? [scene.data.item.catalogue_number]
+    : (scene.data.compare?.items.map((i) => i.catalogue_number) ?? []);
+  const item = nos.length ? `_${nos.map((n) => `no${String(n).padStart(3, "0")}`).join("-")}` : "";
   return `s${n}_${scene.template}${item}`;
 }
 
@@ -72,7 +74,14 @@ function shownValues(s: Scene): Record<string, string> {
   const { print: pr, texture: tx } = s.data;
   if (s.template === "pattern")
     for (const [k, v] of patternRows({ scene: s })) out[k.toLowerCase()] = v;
-  else if (s.template === "specimen" && pr && tx)
+  else if (s.template === "compare") {
+    for (const [k, v] of compareRows({ scene: s })) out[k.toLowerCase()] = v;
+    s.data.compare?.items.forEach((it, i) => {
+      out[`palette ${i + 1}`] = it.palette
+        .map((c) => `${c.hex} ${(c.share * 100).toFixed(1)}%`)
+        .join(", ");
+    });
+  } else if (s.template === "specimen" && pr && tx)
     out.print = specimenPrintLine(pr.motif_count, pr.edge_density, tx.entropy_bits);
   if (s.data.counts) {
     out.specimens = String(s.data.counts.specimens);
