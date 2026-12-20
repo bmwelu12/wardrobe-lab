@@ -1,0 +1,260 @@
+# Architecture
+
+## Overview
+
+```
+┌──────────────────────────── browser (localhost:5173) ────────────────────────────┐
+│  React + TS + Tailwind                                                            │
+│  ┌──────────┐ ┌───────────┐ ┌───────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ │
+│  │ Archive  │ │ Specimen  │ │ Findings  │ │Similarity│ │ Outfits  │ │ Exports  │ │
+│  └──────────┘ └───────────┘ └───────────┘ └──────────┘ └──────────┘ └──────────┘ │
+│        D3 figures  ·  styling-rules editor  ·  export renderer (SVG → PNG)        │
+└──────────────────────────────────────┬────────────────────────────────────────────┘
+                                       │ JSON over HTTP (typed from OpenAPI)
+┌──────────────────────────────────────┴───────── FastAPI (127.0.0.1:8000) ────────┐
+│  api/          routes: items, uploads, masks, analysis, collection, similarity,   │
+│                outfits, rules, experiments, methods, files                        │
+│  services/     orchestration: run pipeline, recompute collection stats           │
+│  analysis/     pure functions: normalise, segment, colour, print, texture,        │
+│                features, similarity          (OpenCV, Pillow, NumPy, sklearn)     │
+│  styling/      rules engine + styling_rules.yaml                                  │
+│  experiments/  plug-ins: 001_obsession/ …                                         │
+│  storage/      SQLite (SQLAlchemy) + local file store                             │
+└──────────────────────────────────────┬────────────────────────────────────────────┘
+                                       │
+                    data/  (git-ignored)
+                    ├── lab.sqlite3
+                    └── items/<item_id>/original.<ext>, working.png, mask_v<n>.png, cutout.png
+```
+
+Analysis runs on the backend because OpenCV and scikit-learn live in Python. The frontend never computes a measurement; it only displays them and evaluates nothing but layout. The one exception is the styling rules preview, which calls the backend.
+
+## Folder layout
+
+```
+wardrobe-lab/
+├── backend/
+│   ├── pyproject.toml
+│   ├── wardrobe_lab/
+│   │   ├── main.py                 # FastAPI app factory, binds 127.0.0.1
+│   │   ├── config.py               # paths, defaults, seeds (pydantic-settings)
+│   │   ├── api/                    # one router per resource
+│   │   ├── services/               # pipeline.py, collection.py
+│   │   ├── analysis/
+│   │   │   ├── base.py             # Analyzer protocol, Result types, registry
+│   │   │   ├── normalise.py
+│   │   │   ├── segmentation.py
+│   │   │   ├── colour.py
+│   │   │   ├── print_structure.py
+│   │   │   ├── texture.py
+│   │   │   ├── features.py
+│   │   │   ├── similarity.py
+│   │   │   └── colour_names.py     # fixed named-colour table
+│   │   ├── styling/
+│   │   │   ├── engine.py
+│   │   │   ├── rules.py            # rule types
+│   │   │   └── styling_rules.yaml  # default rules (owner-editable copy lives in data/)
+│   │   ├── experiments/
+│   │   │   ├── base.py             # Experiment protocol, registry
+│   │   │   └── e001_obsession/
+│   │   ├── storage/
+│   │   │   ├── db.py, models.py    # SQLAlchemy models
+│   │   │   ├── files.py            # file store, EXIF stripping
+│   │   │   └── migrations/         # Alembic
+│   │   └── cli.py                  # analyse, reproduce, export-methods
+│   └── tests/
+│       ├── fixtures/synthetic.py   # generates test images with known answers
+│       ├── analysis/ api/ styling/ experiments/
+├── frontend/
+│   ├── package.json, vite.config.ts, tailwind.config.ts
+│   └── src/
+│       ├── api/                    # generated client + types
+│       ├── design/                 # tokens, typography, primitives (Rule, Figure, Annotation…)
+│       ├── figures/                # D3 components, one per figure type
+│       ├── pages/
+│       ├── exports/                # templates + SVG→PNG renderer
+│       └── experiments/e001_obsession/
+├── data/                           # git-ignored
+├── Makefile
+└── *.md
+```
+
+## Analysis pipeline
+
+Each item passes through a fixed sequence. Each step is an **analyzer**.
+
+```
+original ─▶ normalise ─▶ segment ─▶ colour ─┐
+                                    print ──┼─▶ features ─▶ (collection) similarity, experiment metrics
+                                    texture ┘
+```
+
+### Analyzer contract
+
+```python
+class Analyzer(Protocol):
+    name: str                 # "colour.kmeans_lab"
+    version: str              # "1.0.0"; bump on any output change
+    requires: tuple[str, ...] # names of upstream analyzers
+    default_params: Mapping[str, Any]
+
+    def run(self, ctx: ItemContext, params: Mapping[str, Any]) -> Measured: ...
+```
+
+- `ItemContext` holds the normalised image (NumPy, sRGB uint8), the mask, the CIELAB conversion (computed once) and upstream results.
+- `Measured` is a typed result (pydantic) with `values`, `units`, `status` (`ok` / `failed`), `failure_reason`, and the provenance: `analyzer`, `version`, `params`, `input_hash` (SHA-256 of the working image + mask), `duration_ms`, `created_at`.
+- Analyzers are pure: no file or database access. The pipeline service loads inputs and stores outputs.
+- Analyzers register themselves in a registry; the pipeline resolves order from `requires`.
+- A stored result is reused only if `(analyzer, version, params_hash, input_hash)` matches. Otherwise it is recomputed.
+
+### Normalisation
+
+So that measurements are comparable across photos taken at different distances and resolutions:
+
+1. Apply EXIF orientation; convert to sRGB (embedded ICC profile honoured via Pillow `ImageCms`, otherwise assumed sRGB); drop alpha onto white.
+2. Resize so the long side is **1024 px** (`INTER_AREA`). Record the scale factor.
+3. Optional grey-world white balance, **off by default** (it would distort the colours the experiment measures). If the owner photographs a grey card, a card-based correction can be enabled per session (later phase).
+
+Scale-dependent metrics (motif size, motif density) are also reported relative to the item's bounding box, since a scarf photographed close up and a coat photographed whole differ in physical scale. This limitation is stated on the Methods page.
+
+### Segmentation (`segmentation.grabcut`, v1)
+
+1. **Border model:** sample a 3 % frame around the image; if its colour variance is low (plain backdrop), seed GrabCut's background model from it.
+2. **Initial rectangle:** largest contour after thresholding the ΔE₀₀ distance from the median border colour; fall back to a 5 % inset rectangle.
+3. **GrabCut** (OpenCV, 5 iterations), then morphological open/close (elliptical kernel 5 px), keep the largest connected component, fill holes.
+4. **Quality flags:** coverage share, mask touching the image border, number of components before cleanup.
+5. **Owner corrections** (rectangle + foreground/background strokes) become a new mask version fed back into GrabCut with `GC_INIT_WITH_MASK`.
+
+Why GrabCut and not a neural model: it needs no model download, runs offline, is deterministic for a given input and is explainable on camera. A learned segmenter (e.g. a locally stored U²-Net) can be added later as `segmentation.<name>` without changing any downstream code.
+
+### Colour (`colour.kmeans_lab`, v1)
+
+- Pixels inside the eroded mask (3 px erosion to drop edge halos), converted to CIELAB (D65).
+- Fixed random subsample of up to 20,000 pixels for fitting (seeded); all pixels assigned for shares.
+- `KMeans(n_clusters=k, n_init=10, random_state=42)`; `k` from silhouette score over k = 2…8 on a 5,000-pixel seeded sample, or owner override.
+- Merge clusters with ΔE₀₀ < 3. Order clusters by share.
+- Output per cluster: Lab centroid, sRGB, HEX, share, nearest name from `colour_names.py` (ΔE₀₀), plus ground colour (largest share), print colours (the rest) and a CIELAB histogram (8×8×8 bins) used for similarity.
+- ΔE₀₀ (CIEDE2000) implemented in NumPy and tested against the published Sharma et al. (2005) test pairs.
+
+### Print structure (`print.structure`, v1)
+
+On the L* channel inside the mask:
+
+- **Edge density:** Canny with thresholds from the median L* (σ = 0.33 rule), edges ÷ mask pixels.
+- **Print layer:** pixels assigned to non-ground colour clusters. Connected components (8-connectivity), components below 0.01 % of the mask area discarded as noise.
+- **Motif density:** components per 10,000 mask pixels; **motif size:** median and IQR of component areas.
+- **Contrast:** RMS contrast of L* (std ÷ 100), Michelson between P5 and P95 L*, ΔE₀₀ ground ↔ darkest print colour.
+
+### Texture and complexity (`texture.glcm_fft`, v1)
+
+- Grey-level co-occurrence matrix on L* quantised to 32 levels, distances {1, 4}, angles {0°, 45°, 90°, 135°}, masked pixel pairs only. Contrast, homogeneity, energy, correlation. Implemented in NumPy (no extra dependency) and tested against hand-computed matrices.
+- Shannon entropy of the L* histogram (64 bins), in bits.
+- FFT of the masked, windowed L* patch: share of spectral energy above 0.1 cycles/px; dominant period from the radial power peak.
+
+### Features and similarity (`features.v1`, `similarity.v1`)
+
+- Feature vector: CIELAB histogram (512, L1-normalised), palette (cluster colours + shares), texture/print scalars (standardised across the collection with a stored scaler).
+- Palette distance: Earth Mover's Distance between palettes with ΔE₀₀ ground distance (`cv2.EMD`).
+- Texture distance: Euclidean on standardised scalars.
+- Similarity = 1 − (w_p · d_palette_norm + w_t · d_texture_norm); default w_p = 0.6, w_t = 0.4; weights stored with the result.
+- Collection-level steps run when the collection changes; results stored as a versioned snapshot.
+
+## Experiments as plug-ins
+
+```python
+class Experiment(Protocol):
+    id: str                      # "e001"
+    slug: str                    # "obsession"
+    title: str
+    required_analyzers: tuple[str, ...]
+    def compute(self, collection: CollectionSnapshot, params) -> ExperimentResult: ...
+```
+
+- `ExperimentResult` contains named findings, each typed `measured` / `recorded` / `opinion`, with formula text and the item IDs behind it.
+- Frontend experiments register a route, their figures and export templates in `src/experiments/<id>/index.ts`.
+- Adding an analyzer or experiment requires no change to shared modules beyond registration.
+
+## Styling rules engine
+
+Rules live in YAML so they can be read on camera and edited in the UI:
+
+```yaml
+version: 1
+rules:
+  - id: one-statement-print
+    kind: constraint            # constraint = hard filter, preference = scored
+    description: "At most one animal print per outfit."
+    when: { count_items_where: { print_family: { not: none } }, max: 1 }
+    unless: { rule: tonal-print-pairing }
+  - id: tonal-print-pairing
+    kind: preference
+    description: "Two prints may pair if their ground colours are within ΔE 12 and their print intensity differs by ≥ 1 SD."
+    weight: 0.8
+  - id: echo-the-ground
+    kind: preference
+    description: "A neutral piece close to the print's ground colour (ΔE < 15)."
+    weight: 1.0
+  - id: oxblood-accent
+    kind: preference
+    description: "One accent in the oxblood family."
+    weight: 0.4
+```
+
+- Rule types are a fixed, tested set (count, colour distance, metric difference, category combination). The YAML picks and parameterises them; it cannot run arbitrary code.
+- Each candidate outfit gets a score and a trace: which rules passed, failed or contributed, with the measured values used.
+- Output is always typed `opinion`.
+
+## Data model (SQLite)
+
+| Table | Key columns |
+|---|---|
+| `items` | id, created_at, sha256, original_path, working_path, width, height, scale_factor |
+| `item_records` (recorded) | item_id, name, type, category, print_family, brand, acquired_on, price, times_worn, notes |
+| `masks` | id, item_id, version, method, path, coverage, flags_json, is_current, created_by (`auto`/`owner`) |
+| `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params_json, params_hash, input_hash, status, failure_reason, values_json, duration_ms, created_at |
+| `collection_snapshots` | id, created_at, item_ids_json, scaler_json, similarity_path |
+| `experiment_results` | id, experiment_id, snapshot_id, params_json, findings_json, created_at |
+| `styling_rule_sets` | id, version, yaml, created_at, is_active |
+| `outfit_recommendations` (opinion) | id, rule_set_id, snapshot_id, item_ids_json, score, trace_json |
+| `outfit_feedback` (recorded) | recommendation_id, verdict, created_at |
+
+Measurement, record and opinion live in separate tables, so they cannot be mixed by accident.
+
+## API (summary)
+
+| Method & path | Purpose |
+|---|---|
+| `POST /items` (multipart) | Upload one or more photos |
+| `GET /items`, `GET /items/{id}`, `PATCH /items/{id}`, `DELETE /items/{id}` | Collection CRUD and recorded fields |
+| `GET /items/{id}/files/{kind}` | Serve original / working / mask / cutout (localhost only) |
+| `POST /items/{id}/mask` | Submit corrections (rectangle, strokes) → new mask version |
+| `POST /items/{id}/analyse` | Run or refresh the pipeline |
+| `GET /collection/summary` | Collection-level distributions |
+| `GET /similarity`, `GET /items/{id}/neighbours` | Matrix and nearest neighbours |
+| `GET /experiments`, `GET /experiments/{id}/result` | Experiment findings |
+| `GET/PUT /styling/rules`, `GET /outfits` | Rules and recommendations |
+| `GET /methods` | Every analyzer, version, parameters, last run |
+
+## Exports
+
+Exports are rendered in the browser: each template is a React component that renders an SVG at the target size using the same D3 figure code, then is rasterised through an offscreen canvas into PNG. Fonts are bundled locally and embedded in the SVG so rendering is identical offline. A provenance footer (date, *n*, analyzer versions, statement kind) is added by the template frame, not by each figure, so it cannot be left out.
+
+## Testing
+
+| Layer | Approach |
+|---|---|
+| Analyzers | `tests/fixtures/synthetic.py` generates images with known properties: flat colour patches in set proportions, spot grids with set counts and sizes, stripes with set periods, black/white vs grey/grey prints, items on plain backdrops with known masks. Each test asserts the analyzer recovers the known value within a stated tolerance. |
+| Colour science | sRGB↔Lab against reference values; CIEDE2000 against the Sharma et al. 34 test pairs. |
+| Determinism | Run each analyzer twice and assert identical JSON; `make reproduce` over the fixture set in CI. |
+| API | FastAPI `TestClient` against a temporary data directory; assert bind host is `127.0.0.1`. |
+| Rules engine | One test per rule type; golden tests for full rule sets on a fixture collection. |
+| Frontend | Vitest + Testing Library: statement-kind labels present, figure captions present, export sizes exact. |
+| Real photos | A small owner-approved, never-committed "calibration set" for manual checks; results noted in `EXPERIMENTS.md` without images. |
+
+## Extension points
+
+- New analyzer: add a module in `analysis/`, register it, add synthetic tests.
+- New segmentation method: register as `segmentation.<name>`; owner selects per item or globally.
+- New experiment: add `experiments/eNNN_<slug>/` on both sides and a section in `EXPERIMENTS.md`.
+- New export template: add a component in `exports/templates/` using the shared frame.
+- Later storage (cloud, multi-user) goes behind `storage/files.py` and `storage/db.py`; no analyzer touches storage.

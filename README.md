@@ -1,0 +1,73 @@
+# The Wardrobe Lab
+
+*A computational study of personal style.*
+
+The Wardrobe Lab is a fashion technology platform that applies computer vision, data analysis and plain, readable styling rules to a real wardrobe. It also runs an original TikTok series: each episode is one **experiment** on the author's own clothes, with methods anyone can repeat.
+
+> **Status:** planning. These documents describe what will be built. No application code exists yet. The implementation plan in [`ROADMAP.md`](ROADMAP.md) is waiting for review.
+
+## Experiment 001: Can you quantify an obsession?
+
+The first experiment studies an animal-print collection. Each garment or accessory is photographed, separated from its background and measured:
+
+- **Colour:** dominant colours, HEX codes and colour distribution, from K-means clustering in CIELAB space.
+- **Print structure:** print density, contrast and visual complexity, from edge, blob, entropy and texture measures.
+- **Similarity:** how close each piece is to every other piece, and which pieces are near-duplicates.
+- **Collection findings:** what the collection looks like as a whole, and how concentrated it is.
+- **Outfits:** combinations proposed by configurable styling rules, each one showing the rules that produced it.
+- **Exports:** editorial graphics sized for TikTok and Instagram, with the method printed on every graphic.
+
+The full question and its metrics are in [`EXPERIMENTS.md`](EXPERIMENTS.md).
+
+## Three kinds of statement
+
+The Lab keeps three kinds of statement apart, in the data, the API and the interface:
+
+| Kind | Source | Example | Shown as |
+|---|---|---|---|
+| **Measured** | Computed from pixels by a versioned, deterministic method | "34.2 % of garment pixels fall in cluster #3B2A20" | Monospace figures with a method reference |
+| **Recorded** | Entered by the owner | "Purchased March 2024", "Print family: leopard" | Labelled *recorded* |
+| **Opinion** | Produced by the styling rules | "Pair with the oxblood loafers" | Labelled *styling opinion*, with the rules that fired |
+
+No number in the Lab is invented. If a measurement cannot be taken (for example, the background could not be removed), the Lab says so and shows no value.
+
+## Privacy
+
+Photographs stay on the machine that runs the Lab:
+
+- The backend listens on `127.0.0.1` only.
+- Originals, masks, derived images and the SQLite database live in `data/`, which git ignores. The repository holds code and methods only, never photographs or results.
+- Location data (GPS) and other EXIF metadata are stripped from every derived image and export.
+- The Lab makes no network calls at runtime. Fonts are bundled.
+- The Lab is not deployed anywhere: it runs only on your own machine.
+
+## Stack
+
+| Layer | Tools |
+|---|---|
+| Frontend | React, TypeScript, Tailwind CSS, D3.js (Vite) |
+| Backend | Python 3.11+, FastAPI |
+| Image analysis | OpenCV, Pillow, NumPy, scikit-learn |
+| Storage | SQLite (through SQLAlchemy), local file store |
+| Tests | pytest, Vitest |
+
+## Quick start (planned)
+
+```bash
+cd wardrobe-lab
+make setup     # Python venv + pip install, npm install
+make dev       # API on 127.0.0.1:8000, app on http://localhost:5173
+make test      # pytest + vitest
+make reproduce # re-run every analysis from the originals and compare with stored results
+```
+
+## Documents
+
+| File | Contents |
+|---|---|
+| [`REQUIREMENTS.md`](REQUIREMENTS.md) | What the MVP must do, and how each requirement is checked |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Modules, data model, analysis pipeline, API, extension points |
+| [`DESIGN.md`](DESIGN.md) | Visual language: palette, type, layout, charts, exports |
+| [`EXPERIMENTS.md`](EXPERIMENTS.md) | Experiment 001 in full, and the template for later experiments |
+| [`ROADMAP.md`](ROADMAP.md) | Implementation plan and later phases |
+| [`AGENTS.md`](AGENTS.md) | Rules for people and coding agents working in this folder |
