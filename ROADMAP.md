@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1 approved; M2 built, awaiting review.
+> **Status:** Phase 1 approved on 2026-12-20. M1 and M2 approved; M3 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -17,13 +17,13 @@ Each milestone ends with passing tests and something visible. They are in build 
 - A static "style sheet" page showing every primitive, for design review before any feature work.
 - **Checkpoint:** design review of the style sheet page.
 
-### M2 — Collection: upload, storage, records ✔ (awaiting review)
+### M2 — Collection: upload, storage, records ✔
 - Upload (multi-file), SHA-256 dedupe, EXIF orientation + stripping, normalised working copy (1024 px long side, sRGB).
 - SQLite schema + Alembic migration; items and recorded fields CRUD; delete removes files.
 - Archive page (catalogue list, filters by type/category/print family) and Specimen page (photo, recorded fields).
 - Tests: storage round-trip, hash check, EXIF GPS removed, API CRUD, localhost bind.
 
-### M3 — Background isolation
+### M3 — Background isolation ✔ (awaiting review)
 - `segmentation.grabcut v1` with border model, auto rectangle, cleanup, quality flags, failure states.
 - Mask overlay on the Specimen page; correction tool (rectangle + foreground/background brush) → new mask version.
 - Synthetic fixtures with known masks; IoU ≥ 0.95 test.

@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from wardrobe_lab import __version__
-from wardrobe_lab.api import items, meta
+from wardrobe_lab.api import items, masks, meta
 from wardrobe_lab.config import Settings, get_settings
 from wardrobe_lab.storage.db import database_url, make_engine, migrate, session_factory
 from wardrobe_lab.storage.files import FileStore
@@ -31,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(meta.router, prefix="/api")
     app.include_router(items.router, prefix="/api")
+    app.include_router(masks.router, prefix="/api")
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory(engine)

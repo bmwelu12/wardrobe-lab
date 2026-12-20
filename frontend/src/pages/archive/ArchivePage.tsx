@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type UploadResult } from "../../api/client";
+import { api, type Item, type UploadResult } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
 import { SectionHeading, SpecimenPlate, StatementMarker } from "../../design";
 import { catalogueLabel, displayName, plateRecords } from "../labels";
@@ -23,6 +23,15 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   const total = all.state === "ready" ? all.data.length : undefined;
+  const anyPending =
+    items.state === "ready" && items.data.some((i) => i.isolation.state === "pending");
+
+  // New uploads are isolated in the background; refresh until they are done.
+  useEffect(() => {
+    if (!anyPending) return;
+    const t = setInterval(reloadItems, 2000);
+    return () => clearInterval(t);
+  }, [anyPending, reloadItems]);
   const categories = useMemo(() => {
     if (all.state !== "ready") return [];
     const set = new Set(all.data.map((i) => i.record.category).filter((c): c is string => !!c));
@@ -114,10 +123,16 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
                   <SpecimenPlate
                     catalogueNumber={item.catalogue_number}
                     name={displayName(item)}
-                    imageSrc={item.files.thumb}
+                    imageSrc={
+                      item.isolation.state === "ok" && item.isolation.current?.files
+                        ? item.isolation.current.files.cutout_thumb
+                        : item.files.thumb
+                    }
                     imageAlt={displayName(item)}
                     records={plateRecords(item)}
-                  />
+                  >
+                    <IsolationNote item={item} />
+                  </SpecimenPlate>
                 </Link>
               </li>
             ))}
@@ -127,4 +142,16 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
         ))}
     </div>
   );
+}
+
+function IsolationNote({ item }: { item: Item }) {
+  const iso = item.isolation;
+  if (iso.state === "pending") return <p className="label text-taupe">Isolating…</p>;
+  if (iso.state === "failed") return <p className="label text-oxblood">Isolation failed</p>;
+  const warnings = iso.current?.quality?.warnings.length ?? 0;
+  return warnings > 0 ? (
+    <p className="label text-oxblood">
+      Check isolation · {warnings} warning{warnings > 1 ? "s" : ""}
+    </p>
+  ) : null;
 }

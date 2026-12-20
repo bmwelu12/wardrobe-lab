@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/isolation/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Isolate Pending
+         * @description Queue automatic isolation for every item that has no mask yet.
+         */
+        post: operations["isolate_pending_api_isolation_pending_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items": {
         parameters: {
             query?: never;
@@ -75,6 +95,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/masks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Masks */
+        get: operations["list_masks_api_items__item_id__masks_get"];
+        put?: never;
+        /** Correct Mask */
+        post: operations["correct_mask_api_items__item_id__masks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/masks/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rerun Auto */
+        post: operations["rerun_auto_api_items__item_id__masks_auto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/masks/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose Mask */
+        put: operations["choose_mask_api_items__item_id__masks_current_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/masks/{version}/files/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mask File */
+        get: operations["mask_file_api_items__item_id__masks__version__files__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/statement-kinds": {
         parameters: {
             query?: never;
@@ -121,6 +210,11 @@ export interface components {
              */
             files: string[];
         };
+        /** CurrentMask */
+        CurrentMask: {
+            /** Version */
+            version: number;
+        };
         /** DuplicateOut */
         DuplicateOut: {
             /** Catalogue Number */
@@ -150,6 +244,15 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** Isolation */
+        Isolation: {
+            current: components["schemas"]["MaskOut"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "ok" | "failed";
+        };
         /** ItemFiles */
         ItemFiles: {
             /** Thumb */
@@ -169,6 +272,7 @@ export interface components {
             files: components["schemas"]["ItemFiles"];
             /** Id */
             id: number;
+            isolation: components["schemas"]["Isolation"];
             provenance: components["schemas"]["ItemProvenance"];
             record: components["schemas"]["RecordOut"];
         };
@@ -211,6 +315,170 @@ export interface components {
          * @enum {string}
          */
         ItemType: "garment" | "accessory" | "shoe" | "bag";
+        /**
+         * MaskCorrection
+         * @description Owner corrections, in working-image pixels. Creates a new mask version.
+         */
+        MaskCorrection: {
+            /** Base Version */
+            base_version?: number | null;
+            rect?: components["schemas"]["RectModel"] | null;
+            /**
+             * Strokes
+             * @default []
+             */
+            strokes: components["schemas"]["StrokeIn"][];
+        };
+        /** MaskDetail */
+        MaskDetail: {
+            /** Base Version */
+            base_version: number | null;
+            /** Corrections */
+            corrections: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * @enum {string}
+             */
+            created_by: "auto" | "owner";
+            /** Duration Ms */
+            duration_ms: number;
+            /** Failure Reason */
+            failure_reason: string | null;
+            files: components["schemas"]["MaskFiles"] | null;
+            /** Is Current */
+            is_current: boolean;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** Method */
+            method: string;
+            /** Method Version */
+            method_version: string;
+            /** Outline */
+            outline: [
+                number,
+                number
+            ][][];
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            quality: components["schemas"]["MaskQuality"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed";
+            /** Version */
+            version: number;
+        };
+        /**
+         * MaskFileKind
+         * @enum {string}
+         */
+        MaskFileKind: "mask" | "cutout" | "cutout_thumb";
+        /** MaskFiles */
+        MaskFiles: {
+            /** Cutout */
+            cutout: string;
+            /** Cutout Thumb */
+            cutout_thumb: string;
+            /** Mask */
+            mask: string;
+        };
+        /**
+         * MaskOut
+         * @description One isolation run. A computed result: statement kind `measured`.
+         */
+        MaskOut: {
+            /** Base Version */
+            base_version: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * @enum {string}
+             */
+            created_by: "auto" | "owner";
+            /** Duration Ms */
+            duration_ms: number;
+            /** Failure Reason */
+            failure_reason: string | null;
+            files: components["schemas"]["MaskFiles"] | null;
+            /** Is Current */
+            is_current: boolean;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** Method */
+            method: string;
+            /** Method Version */
+            method_version: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            quality: components["schemas"]["MaskQuality"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed";
+            /** Version */
+            version: number;
+        };
+        /** MaskQuality */
+        MaskQuality: {
+            /** Backdrop Plain */
+            backdrop_plain: boolean;
+            /** Backdrop Spread De */
+            backdrop_spread_de: number;
+            /** Coverage */
+            coverage: number;
+            /** Discarded Share */
+            discarded_share: number;
+            /** Edge Contact */
+            edge_contact: number;
+            /** Item Backdrop De */
+            item_backdrop_de: number | null;
+            /** Low Contrast */
+            low_contrast: boolean;
+            /** Missed Share */
+            missed_share: number;
+            rect: components["schemas"]["RectModel"];
+            /**
+             * Rect Source
+             * @enum {string}
+             */
+            rect_source: "auto" | "fallback" | "owner" | "previous";
+            /** Regions Before Cleanup */
+            regions_before_cleanup: number;
+            /** Touches Edge */
+            touches_edge: boolean;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** PendingResult */
+        PendingResult: {
+            /** Queued */
+            queued: number;
+        };
         /**
          * PrintFamily
          * @enum {string}
@@ -269,6 +537,17 @@ export interface components {
             times_worn?: number | null;
             type?: components["schemas"]["ItemType"] | null;
         };
+        /** RectModel */
+        RectModel: {
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** RejectedOut */
         RejectedOut: {
             /** Filename */
@@ -286,6 +565,21 @@ export interface components {
             /** Description */
             description: string;
             kind: components["schemas"]["StatementKind"];
+        };
+        /** StrokeIn */
+        StrokeIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "item" | "background";
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Width */
+            width: number;
         };
         /** UploadResult */
         UploadResult: {
@@ -345,6 +639,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    isolate_pending_api_isolation_pending_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingResult"];
                 };
             };
         };
@@ -530,6 +844,171 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_masks_api_items__item_id__masks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskDetail"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_mask_api_items__item_id__masks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaskCorrection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rerun_auto_api_items__item_id__masks_auto_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_mask_api_items__item_id__masks_current_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentMask"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mask_file_api_items__item_id__masks__version__files__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+                version: number;
+                kind: components["schemas"]["MaskFileKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "image/png": unknown;
                 };
             };

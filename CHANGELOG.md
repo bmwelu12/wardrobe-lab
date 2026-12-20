@@ -2,6 +2,15 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.3.0 — M3: background isolation
+
+- `segmentation.grabcut` **v1.0.0** (see ARCHITECTURE.md): CIELAB backdrop model, automatic frame, GrabCut at 640 px with full-size edge refinement, cleanup, quality flags with warnings, explicit failure states. Fixed seed.
+- Migration `0002`: `masks` table, one row per version with method, version, params, corrections, quality, input hash, duration, author.
+- Isolation runs in the background after upload; mask, cutout (transparent PNG) and cutout thumbnail are stored per version, without metadata.
+- API: `GET/POST /api/items/{id}/masks`, `POST …/masks/auto`, `PUT …/masks/current`, mask file routes, `POST /api/isolation/pending`. Items carry an `isolation` summary.
+- Specimen page § 2 Isolation: outline / cutout / mask views, coverage and quality figures marked *measured*, warnings, correction tool (frame, keep/remove brush, undo, clear), version table. Archive plates show the cutout and flag failed or doubtful isolations.
+- Known limit, flagged rather than hidden: light parts of an item that match the backdrop (e.g. zebra on cream) can be missed until corrected.
+
 ## 0.2.0 — M2: collection, upload, storage, records
 
 - `normalise` **v1.0.0**: EXIF orientation, ICC → sRGB, alpha onto white, long side ≤ 1024 px (INTER_AREA, never upscaled; smaller images flagged `low_resolution`). Derived PNG/JPEG files carry no metadata.

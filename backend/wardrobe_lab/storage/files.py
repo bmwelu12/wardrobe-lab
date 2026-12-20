@@ -5,6 +5,9 @@ Layout (all under the git-ignored data directory):
     items/<item_id>/original.<ext>   the upload, byte for byte (never served)
     items/<item_id>/working.png      normalised working image, no metadata
     items/<item_id>/thumb.jpg        archive thumbnail, no metadata
+    items/<item_id>/mask_v<n>.png    isolation mask, version n
+    items/<item_id>/cutout_v<n>.png  item on transparency, version n
+    items/<item_id>/cutout_thumb_v<n>.png
 
 The original is kept unchanged so every measurement can be reproduced from
 it. It may contain EXIF location data, so the API never serves it and no
@@ -23,6 +26,12 @@ from pathlib import Path
 class FileKind(StrEnum):
     WORKING = "working"
     THUMB = "thumb"
+
+
+class MaskFileKind(StrEnum):
+    MASK = "mask"  # 8-bit PNG, 255 = item
+    CUTOUT = "cutout"  # RGBA PNG, item on transparency, working size
+    CUTOUT_THUMB = "cutout_thumb"  # RGBA PNG, long side 480
 
 
 SERVED_FILES: dict[FileKind, tuple[str, str]] = {
@@ -69,6 +78,18 @@ class FileStore:
     def served_path(self, item_id: int, kind: FileKind) -> Path:
         name, _ = SERVED_FILES[kind]
         return self.item_dir(item_id) / name
+
+    def mask_path(self, item_id: int, version: int, kind: MaskFileKind) -> Path:
+        return self.item_dir(item_id) / f"{kind.value}_v{int(version)}.png"
+
+    def write_mask_files(
+        self, item_id: int, version: int, files: dict[MaskFileKind, bytes]
+    ) -> None:
+        for kind, data in files.items():
+            self._write_atomic(self.mask_path(item_id, version, kind), data)
+
+    def working_path(self, item_id: int) -> Path:
+        return self.item_dir(item_id) / "working.png"
 
     def delete_item(self, item_id: int) -> None:
         shutil.rmtree(self.item_dir(item_id), ignore_errors=True)

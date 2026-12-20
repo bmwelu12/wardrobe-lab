@@ -9,6 +9,10 @@ export type UploadResult = Schemas["UploadResult"];
 export type Vocabulary = Schemas["Vocabulary"];
 export type ItemType = Schemas["ItemType"];
 export type PrintFamily = Schemas["PrintFamily"];
+export type Mask = Schemas["MaskOut"];
+export type MaskDetail = Schemas["MaskDetail"];
+export type MaskCorrection = Schemas["MaskCorrection"];
+export type MaskQuality = Schemas["MaskQuality"];
 
 export interface ItemFilters {
   type?: ItemType;
@@ -83,4 +87,20 @@ export const api = {
       body: JSON.stringify(update),
     }),
   deleteItem: (id: number) => request<void>(`/items/${id}`, { method: "DELETE" }),
+  listMasks: (id: number, signal?: AbortSignal) =>
+    request<MaskDetail[]>(`/items/${id}/masks`, { signal }),
+  rerunIsolation: (id: number) =>
+    request<MaskDetail>(`/items/${id}/masks/auto`, { method: "POST" }),
+  correctMask: (id: number, correction: MaskCorrection) =>
+    request<MaskDetail>(`/items/${id}/masks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(correction),
+    }),
+  useMaskVersion: (id: number, version: number) =>
+    request<MaskDetail>(`/items/${id}/masks/current`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version }),
+    }),
 };

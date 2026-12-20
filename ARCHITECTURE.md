@@ -119,11 +119,18 @@ Scale-dependent metrics (motif size, motif density) are also reported relative t
 
 ### Segmentation (`segmentation.grabcut`, v1)
 
-1. **Border model:** sample a 3 % frame around the image; if its colour variance is low (plain backdrop), seed GrabCut's background model from it.
-2. **Initial rectangle:** largest contour after thresholding the ΔE₀₀ distance from the median border colour; fall back to a 5 % inset rectangle.
-3. **GrabCut** (OpenCV, 5 iterations), then morphological open/close (elliptical kernel 5 px), keep the largest connected component, fill holes.
-4. **Quality flags:** coverage share, mask touching the image border, number of components before cleanup.
-5. **Owner corrections** (rectangle + foreground/background strokes) become a new mask version fed back into GrabCut with `GC_INIT_WITH_MASK`.
+All steps run on the working image (long side ≤ 1024 px). Every parameter is stored with each mask version; `cv2.setRNGSeed(42)` is set before every GrabCut call, so the same input gives the same mask.
+
+1. **Backdrop model:** a 3 % band around the frame, converted to CIELAB. The backdrop is *plain* when the median ΔE (CIE76) of band pixels from the band median is ≤ 6.
+2. **Initial rectangle:** pixels further than `max(12, 3 × median band spread + 6)` ΔE from the backdrop are candidates. A closing kernel (3 % of the short side) joins print fragments; the largest region's bounding box plus a 3 % margin is the rectangle. Fallback: a 5 % inset rectangle (flagged).
+3. **GrabCut:** 5 iterations at a 640 px work size (camel-on-beige took 32 s at full size), then the mask is upscaled. The region spanned by the joined fragments is added back, so light stripes that match the backdrop are not lost inside the item.
+4. **Edge refinement:** 2 further GrabCut iterations at full working size, limited to a ±4 px band around the edge.
+5. **Cleanup:** open/close (5 px elliptical kernel), keep the largest component (plus any the owner painted as item), fill holes up to 1 % of the frame.
+6. **Quality flags** (stored as measured data): coverage, edge contact, regions before cleanup, discarded share, *missed share* (strong-contrast pixels left outside the mask), backdrop plain/spread, item-vs-backdrop ΔE, low contrast (< 15 ΔE), rectangle source. Each flag that fires becomes a plain-language warning.
+7. **Failure:** coverage outside 2–98 % of the frame or a uniform image. The failure is stored as its own version with a reason. A failed run becomes current only when the item has no good mask.
+8. **Owner corrections:** a rectangle and/or *keep*/*remove* brush strokes (working-image pixels), optionally on top of a base version. They become a new version (`created_by = owner`). Strokes are absolute: they are enforced before GrabCut and again after cleanup. Any version can be made current again.
+
+Measured on the synthetic fixtures (`tests/fixtures/scenes.py`): IoU 0.999+ on plain backdrops; zebra on cream (white stripes ≈ backdrop) only 0.31 automatically but flagged, and 0.998 after one frame and three strokes; camel on beige is flagged for low contrast, and reaches 0.9999 after correction.
 
 Why GrabCut and not a neural model: it needs no model download, runs offline, is deterministic for a given input and is explainable on camera. A learned segmenter (e.g. a locally stored U²-Net) can be added later as `segmentation.<name>` without changing any downstream code.
 
@@ -226,9 +233,14 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 |---|---|
 | `POST /items` (multipart) | Upload one or more photos |
 | `GET /items`, `GET /items/{id}`, `PATCH /items/{id}`, `DELETE /items/{id}` | Collection CRUD and recorded fields |
-| `GET /items/{id}/files/{kind}` | Serve working / thumb (later mask / cutout). The original is never served: it may contain location data |
+| `GET /items/{id}/files/{kind}` | Serve working / thumb. The original is never served: it may contain location data |
 | `GET /vocabulary` | Types, print families and category suggestions for recorded fields |
-| `POST /items/{id}/mask` | Submit corrections (rectangle, strokes) → new mask version |
+| `GET /items/{id}/masks` | Every mask version, with params, quality, outline polygons |
+| `POST /items/{id}/masks/auto` | Re-run automatic isolation → new version |
+| `POST /items/{id}/masks` | Submit corrections (rectangle, strokes, base version) → new version |
+| `PUT /items/{id}/masks/current` | Make an earlier version current |
+| `GET /items/{id}/masks/{version}/files/{mask\|cutout\|cutout_thumb}` | Mask PNG, transparent cutout, cutout thumbnail (immutable) |
+| `POST /isolation/pending` | Queue automatic isolation for items without a mask |
 | `POST /items/{id}/analyse` | Run or refresh the pipeline |
 | `GET /collection/summary` | Collection-level distributions |
 | `GET /similarity`, `GET /items/{id}/neighbours` | Matrix and nearest neighbours |

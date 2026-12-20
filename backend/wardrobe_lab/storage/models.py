@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -17,6 +19,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -58,6 +61,16 @@ class Item(Base):
     record: Mapped[ItemRecord] = relationship(
         back_populates="item", cascade="all, delete-orphan", uselist=False, lazy="joined"
     )
+    masks: Mapped[list[ItemMask]] = relationship(
+        back_populates="item",
+        cascade="all, delete-orphan",
+        order_by="ItemMask.version",
+        lazy="selectin",
+    )
+
+    @property
+    def current_mask(self) -> ItemMask | None:
+        return next((m for m in self.masks if m.is_current), None)
 
     @property
     def catalogue_number(self) -> int:
@@ -99,3 +112,37 @@ class ItemRecord(Base):
     )
 
     item: Mapped[Item] = relationship(back_populates="record")
+
+
+class ItemMask(Base):
+    """One version of an item's background isolation (statement kind: measured).
+
+    Every run, automatic or corrected, becomes a new version; failures are
+    stored too, with their reason. Exactly one version per item is current.
+    """
+
+    __tablename__ = "masks"
+    __table_args__ = (
+        CheckConstraint("status IN ('ok', 'failed')", name="mask_status"),
+        CheckConstraint("created_by IN ('auto', 'owner')", name="mask_created_by"),
+        UniqueConstraint("item_id", "version", name="uq_mask_item_version"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    method: Mapped[str] = mapped_column(String(64))
+    method_version: Mapped[str] = mapped_column(String(16))
+    params: Mapped[dict[str, object]] = mapped_column(JSON)
+    corrections: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    base_version: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(8))
+    failure_reason: Mapped[str | None] = mapped_column(String(300))
+    quality: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    input_sha256: Mapped[str] = mapped_column(String(64))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[str] = mapped_column(String(8))
+    is_current: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    item: Mapped[Item] = relationship(back_populates="masks")

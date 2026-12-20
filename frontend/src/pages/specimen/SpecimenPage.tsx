@@ -4,11 +4,11 @@ import { useAsync } from "../../api/useAsync";
 import { Rule } from "../../design";
 import { catalogueLabel, displayName } from "../labels";
 import { DeleteSpecimen } from "./DeleteSpecimen";
+import { IsolationSection } from "./isolation/IsolationSection";
 import { Provenance } from "./Provenance";
 import { RecordForm } from "./RecordForm";
 
 const UPCOMING: Array<[string, string, string]> = [
-  ["§ 2", "Isolation", "M3: background removal and mask review"],
   ["§ 3", "Colour", "M4: dominant colours, HEX codes and distribution"],
   ["§ 4", "Print structure", "M5: density, contrast and complexity"],
 ];
@@ -16,7 +16,7 @@ const UPCOMING: Array<[string, string, string]> = [
 export function SpecimenPage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
-  const [item, , replaceItem] = useAsync((s) => api.getItem(id, s), `item-${id}`);
+  const [item, reload, replaceItem] = useAsync((s) => api.getItem(id, s), `item-${id}`);
   const [vocab] = useAsync((s) => api.vocabulary(s), "vocabulary");
 
   if (!Number.isInteger(id) || id <= 0) return <NotFound />;
@@ -73,6 +73,8 @@ export function SpecimenPage() {
           <Provenance item={data} />
         </div>
       </div>
+
+      <IsolationSection item={data} onChanged={reload} />
 
       <section aria-label="Analysis" className="flex flex-col">
         {UPCOMING.map(([n, title, note]) => (

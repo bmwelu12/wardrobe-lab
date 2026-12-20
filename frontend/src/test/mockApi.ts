@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Item, Vocabulary } from "../api/client";
+import type { Item, MaskDetail, Vocabulary } from "../api/client";
 
 type Handler = (req: { method: string; url: URL; body: unknown }) => unknown;
 
@@ -88,5 +88,70 @@ export function makeItem(id: number, record: Partial<Item["record"]> = {}): Item
       normalise_version: "1.0.0",
     },
     files: { working: `/api/items/${id}/files/working`, thumb: `/api/items/${id}/files/thumb` },
+    isolation: { state: "pending", current: null },
+  };
+}
+
+export function makeMask(
+  itemId: number,
+  version: number,
+  over: Partial<MaskDetail> = {},
+): MaskDetail {
+  return {
+    kind: "measured",
+    version,
+    method: "segmentation.grabcut",
+    method_version: "1.0.0",
+    params: { iterations: 5, work_long_side: 640, seed: 42 },
+    status: "ok",
+    failure_reason: null,
+    created_by: "auto",
+    base_version: null,
+    is_current: true,
+    duration_ms: 812,
+    created_at: "2026-12-20T07:01:00Z",
+    corrections: null,
+    quality: {
+      coverage: 0.4213,
+      touches_edge: false,
+      edge_contact: 0,
+      regions_before_cleanup: 3,
+      discarded_share: 0.001,
+      missed_share: 0,
+      backdrop_plain: true,
+      backdrop_spread_de: 2.4,
+      item_backdrop_de: 41.7,
+      low_contrast: false,
+      rect_source: "auto",
+      rect: { x: 100, y: 120, width: 560, height: 800 },
+      warnings: [],
+    },
+    files: {
+      mask: `/api/items/${itemId}/masks/${version}/files/mask`,
+      cutout: `/api/items/${itemId}/masks/${version}/files/cutout`,
+      cutout_thumb: `/api/items/${itemId}/masks/${version}/files/cutout_thumb`,
+    },
+    outline: [
+      [
+        [100, 120],
+        [660, 120],
+        [660, 920],
+        [100, 920],
+      ],
+    ],
+    ...over,
+  } as MaskDetail;
+}
+
+export function isolated(item: Item, mask: MaskDetail): Item {
+  const current: Partial<MaskDetail> = { ...mask };
+  delete current.outline;
+  delete current.corrections;
+  return {
+    ...item,
+    isolation: {
+      state: mask.status === "ok" ? "ok" : "failed",
+      current: current as Item["isolation"]["current"],
+    },
   };
 }

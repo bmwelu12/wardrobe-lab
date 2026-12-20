@@ -4,13 +4,24 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 
 from wardrobe_lab.api.deps import SessionDep, SettingsDep, StoreDep
 from wardrobe_lab.api.schemas import (
     DuplicateOut,
+    Isolation,
     ItemFiles,
     ItemOut,
     ItemProvenance,
@@ -20,12 +31,22 @@ from wardrobe_lab.api.schemas import (
     UploadResult,
     Vocabulary,
 )
+from wardrobe_lab.services import isolation
 from wardrobe_lab.services.ingest import Created, Duplicate, ingest
 from wardrobe_lab.storage.files import SERVED_FILES, FileKind
 from wardrobe_lab.storage.models import Item, ItemRecord
 from wardrobe_lab.vocab import CATEGORY_SUGGESTIONS, ItemType, PrintFamily
 
 router = APIRouter(tags=["items"])
+
+
+def isolation_summary(item: Item) -> Isolation:
+    from wardrobe_lab.api.masks import mask_out  # local: masks imports this module
+
+    current = item.current_mask
+    if current is None:
+        return Isolation(state="pending", current=None)
+    return Isolation(state="ok" if current.status == "ok" else "failed", current=mask_out(current))
 
 
 def to_out(item: Item) -> ItemOut:
@@ -37,6 +58,7 @@ def to_out(item: Item) -> ItemOut:
         record=RecordOut.model_validate(item.record),
         provenance=ItemProvenance.model_validate(item, from_attributes=True),
         files=ItemFiles(working=f"{base}/working", thumb=f"{base}/thumb"),
+        isolation=isolation_summary(item),
     )
 
 
@@ -61,6 +83,8 @@ async def upload_items(
     session: SessionDep,
     store: StoreDep,
     settings: SettingsDep,
+    request: Request,
+    background: BackgroundTasks,
     files: Annotated[list[UploadFile], File(description="One or more photographs")],
 ) -> UploadResult:
     result = UploadResult(created=[], duplicates=[], rejected=[])
@@ -89,6 +113,14 @@ async def upload_items(
             )
         else:
             result.rejected.append(RejectedOut(filename=outcome.filename, reason=outcome.reason))
+    if result.created:
+        # Isolation takes about a second per photo; run it after responding.
+        background.add_task(
+            isolation.isolate_missing,
+            request.app.state.session_factory,
+            store,
+            [c.id for c in result.created],
+        )
     return result
 
 

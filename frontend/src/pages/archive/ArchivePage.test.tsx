@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeItem, mockApi, vocabulary } from "../../test/mockApi";
+import { isolated, makeItem, makeMask, mockApi, vocabulary } from "../../test/mockApi";
 import { ArchivePage } from "./ArchivePage";
 
 const coat = makeItem(1, {
@@ -46,6 +46,24 @@ describe("ArchivePage", () => {
     expect(screen.getByRole("link", { name: "No. 002, Untitled specimen" })).toBeInTheDocument();
     expect(screen.getByText("n = 2 specimens")).toBeInTheDocument();
     expect(within(coatLink).getByRole("img")).toHaveAttribute("src", "/api/items/1/files/thumb");
+  });
+
+  it("shows the isolated cutout once isolation succeeds, and flags problems", async () => {
+    const ok = isolated(coat, makeMask(1, 1));
+    const failed = isolated(
+      boots,
+      makeMask(2, 1, { status: "failed", quality: null, files: null }),
+    );
+    mockApi({ "GET /api/items": [ok, failed], "GET /api/vocabulary": vocabulary });
+    renderArchive();
+    const coatLink = await screen.findByRole("link", { name: "No. 001, Long coat" });
+    expect(within(coatLink).getByRole("img")).toHaveAttribute(
+      "src",
+      "/api/items/1/masks/1/files/cutout_thumb",
+    );
+    const bootsLink = screen.getByRole("link", { name: "No. 002, Untitled specimen" });
+    expect(within(bootsLink).getByRole("img")).toHaveAttribute("src", "/api/items/2/files/thumb");
+    expect(within(bootsLink).getByText("Isolation failed")).toBeInTheDocument();
   });
 
   it("explains an empty archive", async () => {

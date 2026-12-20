@@ -61,7 +61,7 @@ describe("SpecimenPage", () => {
     expect(screen.getByRole("form", { name: "Owner's record" })).toBeInTheDocument();
     expect(screen.getByText("EXIF 6, corrected")).toBeInTheDocument();
     expect(screen.getByText(/location data removed/)).toBeInTheDocument();
-    expect(screen.getAllByText(/Not measured yet/)).toHaveLength(3);
+    expect(screen.getAllByText(/Not measured yet/)).toHaveLength(2);
   });
 
   it("saves only the changed fields", async () => {
