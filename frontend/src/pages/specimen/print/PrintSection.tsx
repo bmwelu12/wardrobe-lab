@@ -256,8 +256,8 @@ function PrintResultView({
   const W = item.provenance.working_width;
   const H = item.provenance.working_height;
   const shown = sv.motifs.rows.length;
-  const methodS = `${sp.analyzer} v${sp.version} · mask v${sp.mask_version} · colour result ${s.inputs["colour.kmeans_lab"] ?? "—"} · Canny ${String(sparams.canny_low)}/${String(sparams.canny_high)}, σ ${String(sparams.blur_sigma)} · ${(sp.duration_ms / 1000).toFixed(1)} s`;
-  const methodT = `${tp.analyzer} v${tp.version} · mask v${tp.mask_version} · patch ${tv.fft.patch ? `${tv.fft.patch.side} px at (${tv.fft.patch.x}, ${tv.fft.patch.y})` : "none"} · Hann window · ${(tp.duration_ms / 1000).toFixed(1)} s`;
+  const methodS = `${sp.analyzer} v${sp.version} · mask v${sp.mask_version} · colour result ${s.inputs["colour.kmeans_lab"] ?? "—"} · Canny ${String(sparams.canny_low)}/${String(sparams.canny_high)}, σ ${String(sparams.blur_sigma)} · ${sp.basis.label} · ${(sp.duration_ms / 1000).toFixed(1)} s`;
+  const methodT = `${tp.analyzer} v${tp.version} · mask v${tp.mask_version} · patch ${tv.fft.patch ? `${tv.fft.patch.side} px at (${tv.fft.patch.x}, ${tv.fft.patch.y})` : "none"} · Hann window · ${tp.basis.label} · ${(tp.duration_ms / 1000).toFixed(1)} s`;
 
   return (
     <div className="flex flex-col gap-12">

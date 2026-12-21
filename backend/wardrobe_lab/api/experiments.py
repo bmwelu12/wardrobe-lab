@@ -9,9 +9,9 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 
 from wardrobe_lab.api.deps import SessionDep
-from wardrobe_lab.api.schemas import ExperimentItem, ExperimentSummary, FindingsOut
+from wardrobe_lab.api.schemas import BasisMix, ExperimentItem, ExperimentSummary, FindingsOut
 from wardrobe_lab.experiments import REGISTRY, ExperimentDef
-from wardrobe_lab.services import experiments
+from wardrobe_lab.services import experiments, sessions
 from wardrobe_lab.storage.models import Item
 
 router = APIRouter(tags=["experiments"])
@@ -85,4 +85,5 @@ def findings(
         profile=v["profile"],
         items=out_items,
         excluded=v["excluded"],
+        basis=BasisMix.model_validate(sessions.basis_mix(session, list(snap.inputs or []))),
     )

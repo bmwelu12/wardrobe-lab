@@ -155,7 +155,7 @@ Proposed with the Phase 2 plan in `ROADMAP.md` (M12–M16). **M** = must have fo
 | P1 | A method change never overwrites a stored result: it is a version bump, `make remeasure` writes new versions, and its report shows each finding before and after. | M | `remeasure` then `reproduce` on the seeded collection; the report lists every changed value. |
 | P2 | Plain items no longer score highest on high-frequency energy. | M | Texture fixture ordering test. |
 | P3 | The near-duplicate threshold is always ≤ 1 and the UI names the rule used. | M | 5-item fixture flags its known pair. |
-| P4 | Grey-card correction makes the card neutral and is refused for a clipped or uneven card; every colour result says whether it was corrected. | M | Synthetic-cast tests; API and UI labels. |
+| P4 | Grey-card correction makes the card neutral and is refused for a clipped or uneven card; every colour result says whether it was corrected. | M | Synthetic-cast tests; API and UI labels. ✔ M13 |
 | P5 | Isolation masks do not change when correction is turned on. | M | Mask identical before and after. |
 | P6 | Several photos per item, with an aggregation rule that is stated and tested; Phase 1 data migrates unchanged. | M | Migration identity via `make reproduce`; hand-computed aggregates. |
 | P7 | A learned segmenter is optional, downloaded once with a checked hash, never at runtime, and the Lab works without it. | M | CI without the model passes; a test asserts no network access during analysis. |

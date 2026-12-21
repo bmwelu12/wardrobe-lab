@@ -19,6 +19,7 @@ Comparison is exact by default; `rtol`/`atol` allow a float tolerance.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from collections.abc import Iterable, Mapping
@@ -33,11 +34,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import wardrobe_lab.services.pipeline  # noqa: F401  (registers the analyzers)
-from wardrobe_lab.analysis import base
+from wardrobe_lab.analysis import base, correction
 from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.analysis.normalise import NORMALISE_VERSION, ImageRejected, normalise
 from wardrobe_lab.experiments import REGISTRY as EXPERIMENTS
-from wardrobe_lab.services import outfits
+from wardrobe_lab.services import outfits, sessions
 from wardrobe_lab.services import similarity as sim
 from wardrobe_lab.services.isolation import load_mask, load_working
 from wardrobe_lab.services.pipeline import input_hash
@@ -46,8 +47,10 @@ from wardrobe_lab.storage.models import (
     AnalysisResult,
     CollectionSnapshot,
     Item,
+    ItemCorrection,
     ItemMask,
     OutfitRun,
+    SessionCard,
     StylingRuleSet,
 )
 from wardrobe_lab.styling import engine as eng
@@ -291,9 +294,17 @@ def _check_result(
     mask = session.get(ItemMask, r.mask_id)
     if mask is None or mask.status != "ok":
         return Check(r.analyzer, subject, "error", "its mask is missing")
-    pixels, _ = load_working(store, item.id)
+    corr = r.correction
+    if corr is None:
+        pixels, _ = load_working(store, item.id)
+    else:
+        if not store.corrected_path(item.id, corr.card_id).exists():
+            return Check(r.analyzer, subject, "error", "its corrected image is missing")
+        pixels, sha = sessions.load_corrected(store, corr)
+        if sha != corr.sha256:
+            return Check(r.analyzer, subject, "differs", "its corrected image changed since")
     mask_arr = load_mask(store, item.id, mask.version)
-    if mask.is_current and r.input_hash and r.input_hash != input_hash(store, item):
+    if mask.is_current and r.input_hash and r.input_hash != input_hash(store, item, corr):
         return Check(r.analyzer, subject, "differs", "the working image or mask changed since")
     upstream: dict[str, base.Upstream] = {}
     inputs: dict[str, Any] = dict((r.summary or {}).get("inputs") or {})  # type: ignore[call-overload]
@@ -329,6 +340,54 @@ def _check_result(
                 continue
             diffs += pixel_diff(f"artefact {name}", _read_png(path), measured.artefacts[name])
     return Check(r.analyzer, subject, "differs" if diffs else "same", diffs=diffs[:MAX_DIFFS])
+
+
+def _check_card(store: FileStore, card: SessionCard, rtol: float, atol: float) -> Check:
+    """Re-run the grey-card check on the stored card image with the stored parameters."""
+    subject = f"session {card.session_id} · card v{card.version}"
+    if card.method_version != correction.VERSION:
+        return Check(
+            card.method,
+            subject,
+            "skipped",
+            f"stored by v{card.method_version}, code is v{correction.VERSION}",
+        )
+    path = store.card_path(card.session_id, card.version)
+    if not path.exists():
+        return Check(card.method, subject, "error", "its card image is missing")
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != card.working_sha256:
+        return Check(card.method, subject, "differs", "the card image changed since")
+    pixels = _read_png(path)
+    rect = correction.Rect(**card.rect)
+    diffs: list[str] = []
+    try:
+        values: dict[str, Any] | None = correction.check_card(pixels, rect, dict(card.params))
+        reason = None
+    except correction.CardRefused as exc:
+        values, reason = None, str(exc)
+    status = "ok" if values is not None else "refused"
+    if status != card.status:
+        diffs.append(f"status: stored {card.status}, re-run {status}")
+    if (reason or "") != (card.refusal_reason or ""):
+        diffs.append(f"refusal: stored {card.refusal_reason!r}, re-run {reason!r}")
+    if values is not None and card.values is not None:
+        values = {k: v for k, v in values.items() if k != "params"}
+        diffs += diff(card.values, plain(values), rtol=rtol, atol=atol, path="values")
+    return Check(card.method, subject, "differs" if diffs else "same", diffs=diffs[:MAX_DIFFS])
+
+
+def _check_correction(store: FileStore, item: Item, corr: ItemCorrection) -> Check:
+    """Apply the card's gains to the working image again and compare with the stored
+    corrected image, pixel for pixel."""
+    subject = f"item {item.id} · corrected with card {corr.card_id}"
+    path = store.corrected_path(item.id, corr.card_id)
+    if not path.exists():
+        return Check(correction.NAME, subject, "error", "its corrected image is missing")
+    working, _ = load_working(store, item.id)
+    fixed, _ = correction.apply(working, corr.card.gains)
+    diffs = pixel_diff("corrected image", _read_png(path), fixed)
+    return Check(correction.NAME, subject, "differs" if diffs else "same", diffs=diffs)
 
 
 def _check_similarity(
@@ -452,6 +511,15 @@ def reproduce(
         results = sorted(item.results, key=lambda r: r.id)
         if not all_versions:
             results = [r for r in results if r.is_current]
+        corrections = sorted({r.correction_id for r in results if r.correction_id is not None})
+        for cid in corrections:
+            corr = session.get(ItemCorrection, cid)
+            if corr is not None:
+                report.add(
+                    _guard(
+                        correction.NAME, f"{s} · correction", _check_correction, store, item, corr
+                    )
+                )
         for r in results:
             report.add(
                 _guard(
@@ -467,6 +535,20 @@ def reproduce(
                 )
             )
     if item_ids is None:
+        cards = session.scalars(select(SessionCard).order_by(SessionCard.id)).all()
+        for card in cards:
+            if all_versions or card.is_current:
+                report.add(
+                    _guard(
+                        correction.NAME,
+                        f"session {card.session_id} · card v{card.version}",
+                        _check_card,
+                        store,
+                        card,
+                        rtol,
+                        atol,
+                    )
+                )
         snaps = session.scalars(select(CollectionSnapshot).order_by(CollectionSnapshot.id)).all()
         for snap in snaps:
             subject = f"snapshot {snap.id}"

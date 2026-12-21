@@ -63,6 +63,10 @@ export const vocabulary: Vocabulary = {
   },
 };
 
+export const AS_PHOTOGRAPHED = { kind: "as_photographed", label: "as photographed" } as const;
+
+export const NO_MIX = { corrected: [], as_photographed: [], mixed: false, note: null };
+
 export function makeItem(id: number, record: Partial<Item["record"]> = {}): Item {
   return {
     id,
@@ -196,6 +200,7 @@ export function makeColour(
       overrides: null,
       input_hash: "c".repeat(64),
       mask_version: 1,
+      basis: AS_PHOTOGRAPHED,
       duration_ms: 1840,
       created_at: "2026-12-20T07:02:00Z",
     },
@@ -843,6 +848,7 @@ export function makeFindings(over: Partial<Findings> = {}): Findings {
       cutout: `/api/items/${id}/masks/1/files/cutout`,
     })),
     excluded: [{ item_id: 7, reason: "partner piece (print family: none)" }],
+    basis: NO_MIX,
     ...over,
   };
 }

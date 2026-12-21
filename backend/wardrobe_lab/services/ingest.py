@@ -15,6 +15,7 @@ from wardrobe_lab.analysis.normalise import (
     encode_thumbnail,
     normalise,
 )
+from wardrobe_lab.services.sessions import capture_date
 from wardrobe_lab.storage.files import FileStore
 from wardrobe_lab.storage.models import Item, ItemRecord
 
@@ -80,6 +81,8 @@ def ingest(
         had_alpha=norm.had_alpha,
         low_resolution=norm.low_resolution,
         normalise_version=norm.version,
+        captured_on=capture_date(data),
+        captured_on_checked=True,
         record=ItemRecord(),
     )
     session.add(item)

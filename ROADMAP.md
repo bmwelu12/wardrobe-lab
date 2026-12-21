@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21. M12 approved on 2026-12-21; M13 in progress.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21. M12 approved on 2026-12-21. M13 built, awaiting review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -95,7 +95,7 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 - Tests: plain items rank below prints on high-frequency energy; a JPEG re-save stays within a stated distance; the near-duplicate in a 5-item fixture is flagged; `remeasure` then `reproduce` passes on the seeded collection.
 - **Checkpoint:** the before/after report on your own collection.
 
-### M13 — Photo sessions and grey-card colour correction
+### M13 — Photo sessions and grey-card colour correction ✔ (awaiting review)
 - Photo sessions: you group photos into sessions (same light, same day). Capture dates read from the original at upload can suggest the grouping; a date only, never a time or place.
 - Grey card: in one photo per session you draw a rectangle round the card. The card patch is checked for clipping and evenness, and refused with a reason if it fails.
 - `colour.correction v1`: per-channel gains in linear RGB that make the card neutral, plus an exposure scale to the card's nominal lightness. Applied to every photo in the session as a corrected working image; the uncorrected one is kept, and isolation still runs on the uncorrected image, so masks don't change.

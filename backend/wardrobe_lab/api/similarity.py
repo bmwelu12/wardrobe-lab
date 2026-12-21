@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from wardrobe_lab.api.deps import SessionDep
 from wardrobe_lab.api.items import get_item_or_404
 from wardrobe_lab.api.schemas import (
+    BasisMix,
     ColourFlow,
     CompareOut,
     Neighbour,
@@ -25,6 +26,7 @@ from wardrobe_lab.api.schemas import (
     Swatch,
     TextureComparison,
 )
+from wardrobe_lab.services import sessions
 from wardrobe_lab.services import similarity as sim
 from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item
 
@@ -170,6 +172,7 @@ def collection_similarity(
         threshold=th,
         near_duplicates=[SimilarityPair(**p) for p in sim.near_duplicates(v, th.value)],
         map=SimilarityMap(method=MAP_METHOD, **v["map"]),
+        basis=BasisMix.model_validate(sessions.basis_mix(session, v["inputs"])),
     )
 
 

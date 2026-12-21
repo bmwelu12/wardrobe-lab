@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
-from wardrobe_lab.analysis import base
+from wardrobe_lab.analysis import base, correction
 from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.analysis.normalise import NORMALISE_VERSION
 from wardrobe_lab.services import similarity as sim
@@ -45,10 +45,20 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "white_balance": False,
             },
             limitations=(
-                "No colour correction: colours are as the camera recorded them.",
+                "No colour correction at this step: colours are as the camera recorded them. "
+                "Photographs in a session with a grey card are corrected afterwards "
+                "(colour.correction).",
                 "Photographs smaller than the working size are kept as they are and flagged "
                 "low resolution.",
             ),
+        ),
+        MethodInfo(
+            name=correction.NAME,
+            version=correction.VERSION,
+            stage="preparation",
+            summary=correction.SUMMARY,
+            params=dict(correction.DEFAULT_PARAMS),
+            limitations=correction.LIMITATIONS,
         ),
         MethodInfo(
             name=seg.NAME,

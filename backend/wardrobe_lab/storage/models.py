@@ -58,6 +58,14 @@ class Item(Base):
     had_alpha: Mapped[bool]
     low_resolution: Mapped[bool]
     normalise_version: Mapped[str] = mapped_column(String(16))
+    # M13: the day the photograph was taken, read from the original's EXIF (date only, never
+    # the time or place); `captured_on_checked` once the original has been read.
+    captured_on: Mapped[date | None] = mapped_column(Date)
+    captured_on_checked: Mapped[bool] = mapped_column(Boolean, default=False)
+    # M13: the photo session (same light, same day) the photograph belongs to.
+    session_id: Mapped[int | None] = mapped_column(
+        ForeignKey("photo_sessions.id", ondelete="SET NULL"), index=True
+    )
 
     record: Mapped[ItemRecord] = relationship(
         back_populates="item", cascade="all, delete-orphan", uselist=False, lazy="joined"
@@ -75,6 +83,20 @@ class Item(Base):
         order_by="AnalysisResult.id",
         lazy="selectin",
     )
+
+    photo_session: Mapped[PhotoSession | None] = relationship(back_populates="items", lazy="joined")
+    corrections: Mapped[list[ItemCorrection]] = relationship(
+        back_populates="item", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+    @property
+    def current_card(self) -> SessionCard | None:
+        """The accepted grey card of this photograph's session, if there is one."""
+        s = self.photo_session
+        return None if s is None else s.current_card
+
+    def correction_for(self, card_id: int) -> ItemCorrection | None:
+        return next((c for c in self.corrections if c.card_id == card_id), None)
 
     @property
     def current_mask(self) -> ItemMask | None:
@@ -188,9 +210,97 @@ class AnalysisResult(Base):
     duration_ms: Mapped[int] = mapped_column(Integer)
     is_current: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # M13: the colour-corrected image the analyzer ran on; None = as photographed.
+    correction_id: Mapped[int | None] = mapped_column(
+        ForeignKey("item_corrections.id", ondelete="CASCADE"), index=True
+    )
 
     item: Mapped[Item] = relationship(back_populates="results")
     mask: Mapped[ItemMask] = relationship()
+    correction: Mapped[ItemCorrection | None] = relationship(lazy="joined")
+
+
+class PhotoSession(Base):
+    """Photographs taken together, in the same light (M13). Recorded: the owner groups
+    them, helped by capture dates."""
+
+    __tablename__ = "photo_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    items: Mapped[list[Item]] = relationship(back_populates="photo_session", order_by="Item.id")
+    cards: Mapped[list[SessionCard]] = relationship(
+        back_populates="photo_session",
+        cascade="all, delete-orphan",
+        order_by="SessionCard.version",
+        lazy="selectin",
+    )
+
+    @property
+    def current_card(self) -> SessionCard | None:
+        return next((c for c in self.cards if c.is_current and c.status == "ok"), None)
+
+
+class SessionCard(Base):
+    """One attempt at the session's grey card: the photograph, the rectangle, the checks and,
+    if accepted, the gains (measured, `colour.correction`). Every attempt is a new version;
+    refused ones are kept with their reason. At most one version per session is current."""
+
+    __tablename__ = "session_cards"
+    __table_args__ = (
+        CheckConstraint("status IN ('ok', 'refused')", name="session_card_status"),
+        CheckConstraint("source IN ('item', 'upload')", name="session_card_source"),
+        UniqueConstraint("session_id", "version", name="uq_session_card_version"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("photo_sessions.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[int] = mapped_column(Integer)
+    # The card photograph: an item's working image, or a separate upload of the card.
+    source: Mapped[str] = mapped_column(String(8))
+    source_item_id: Mapped[int | None] = mapped_column(ForeignKey("items.id", ondelete="SET NULL"))
+    rect: Mapped[dict[str, int]] = mapped_column(JSON)
+    method: Mapped[str] = mapped_column(String(64))
+    method_version: Mapped[str] = mapped_column(String(16))
+    params: Mapped[dict[str, object]] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(8))
+    refusal_reason: Mapped[str | None] = mapped_column(String(400))
+    values: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    working_sha256: Mapped[str] = mapped_column(String(64))
+    is_current: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    photo_session: Mapped[PhotoSession] = relationship(back_populates="cards")
+
+    @property
+    def gains(self) -> list[float]:
+        assert self.values is not None
+        return [float(g) for g in self.values["gains"]]  # type: ignore[attr-defined]
+
+
+class ItemCorrection(Base):
+    """A photograph corrected with a session card: the corrected working image's hash and
+    the share of pixels the correction clipped. Files: items/<id>/corrected_c<card>.png."""
+
+    __tablename__ = "item_corrections"
+    __table_args__ = (UniqueConstraint("item_id", "card_id", name="uq_item_correction"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    card_id: Mapped[int] = mapped_column(
+        ForeignKey("session_cards.id", ondelete="CASCADE"), index=True
+    )
+    sha256: Mapped[str] = mapped_column(String(64))
+    clipped_share: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    item: Mapped[Item] = relationship(back_populates="corrections")
+    card: Mapped[SessionCard] = relationship(lazy="joined")
 
 
 class Storyboard(Base):
