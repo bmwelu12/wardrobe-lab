@@ -2331,6 +2331,7 @@ export interface components {
             outfits: components["schemas"]["OutfitOut"][];
             /** Pieces */
             pieces: components["schemas"]["OutfitPiece"][];
+            pool: components["schemas"]["PoolSummary"];
             /** Rule Set */
             rule_set: {
                 [key: string]: number | null;
@@ -2361,6 +2362,23 @@ export interface components {
         PendingResult: {
             /** Queued */
             queued: number;
+        };
+        /**
+         * PoolSummary
+         * @description What the outfit pool holds (recorded types and print families), so an empty result
+         *     can say what is missing.
+         */
+        PoolSummary: {
+            /** By Type */
+            by_type: {
+                [key: string]: number;
+            };
+            /** Partners */
+            partners: number;
+            /** Pieces */
+            pieces: number;
+            /** Prints */
+            prints: number;
         };
         /** PreviewOut */
         PreviewOut: {

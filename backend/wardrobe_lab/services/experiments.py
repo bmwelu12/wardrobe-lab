@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from wardrobe_lab.experiments import REGISTRY, ExperimentDef
+from wardrobe_lab.storage import stored_once
 from wardrobe_lab.storage.models import CollectionSnapshot
 
 KIND = "experiment"
@@ -34,24 +35,29 @@ def current_fingerprint(session: Session, exp: ExperimentDef, params: Mapping[st
 
 def run(session: Session, exp: ExperimentDef, params: Mapping[str, Any]) -> CollectionSnapshot:
     assert exp.collect is not None and exp.compute is not None
-    collected = exp.collect(session, params)
-    found = session.scalar(
-        select(CollectionSnapshot).where(CollectionSnapshot.fingerprint == collected.fingerprint)
-    )
-    if found is not None:
-        return found
-    t0 = time.perf_counter()
-    values = exp.compute(collected)
-    snap = CollectionSnapshot(
-        kind=KIND,
-        method=exp.id,
-        method_version=exp.version,
-        fingerprint=collected.fingerprint,
-        params=collected.params,
-        inputs=collected.inputs,
-        values=values,
-        duration_ms=int((time.perf_counter() - t0) * 1000),
-    )
-    session.add(snap)
-    session.commit()
-    return snap
+    with stored_once.COMPUTE:
+        collected = exp.collect(session, params)
+
+        def find() -> CollectionSnapshot | None:
+            return session.scalar(
+                select(CollectionSnapshot).where(
+                    CollectionSnapshot.fingerprint == collected.fingerprint
+                )
+            )
+
+        found = find()
+        if found is not None:
+            return found
+        t0 = time.perf_counter()
+        values = exp.compute(collected)
+        snap = CollectionSnapshot(
+            kind=KIND,
+            method=exp.id,
+            method_version=exp.version,
+            fingerprint=collected.fingerprint,
+            params=collected.params,
+            inputs=collected.inputs,
+            values=values,
+            duration_ms=int((time.perf_counter() - t0) * 1000),
+        )
+        return stored_once.insert_or_existing(session, snap, find)

@@ -3833,6 +3833,9 @@
             "title": "Pieces",
             "type": "array"
           },
+          "pool": {
+            "$ref": "#/components/schemas/PoolSummary"
+          },
           "rule_set": {
             "additionalProperties": {
               "anyOf": [
@@ -3872,7 +3875,8 @@
           "stats",
           "outfits",
           "pieces",
-          "excluded"
+          "excluded",
+          "pool"
         ],
         "title": "OutfitsOut",
         "type": "object"
@@ -3934,6 +3938,38 @@
           "queued"
         ],
         "title": "PendingResult",
+        "type": "object"
+      },
+      "PoolSummary": {
+        "description": "What the outfit pool holds (recorded types and print families), so an empty result\ncan say what is missing.",
+        "properties": {
+          "by_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Type",
+            "type": "object"
+          },
+          "partners": {
+            "title": "Partners",
+            "type": "integer"
+          },
+          "pieces": {
+            "title": "Pieces",
+            "type": "integer"
+          },
+          "prints": {
+            "title": "Prints",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pieces",
+          "by_type",
+          "prints",
+          "partners"
+        ],
+        "title": "PoolSummary",
         "type": "object"
       },
       "PreviewOut": {

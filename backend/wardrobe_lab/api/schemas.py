@@ -1291,6 +1291,16 @@ class RunStats(BaseModel):
     rejected_by: dict[str, int]
 
 
+class PoolSummary(BaseModel):
+    """What the outfit pool holds (recorded types and print families), so an empty result
+    can say what is missing."""
+
+    pieces: int
+    by_type: dict[str, int]
+    prints: int
+    partners: int
+
+
 class OutfitsOut(BaseModel):
     kind: Literal[StatementKind.OPINION] = StatementKind.OPINION
     run_id: int | None
@@ -1303,6 +1313,7 @@ class OutfitsOut(BaseModel):
     outfits: list[OutfitOut]
     pieces: list[OutfitPiece]
     excluded: list[ExperimentExcluded]
+    pool: PoolSummary
 
 
 class PreviewOut(BaseModel):

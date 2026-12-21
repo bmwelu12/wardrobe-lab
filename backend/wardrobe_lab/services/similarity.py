@@ -51,6 +51,7 @@ from sqlalchemy.orm import Session
 
 from wardrobe_lab.analysis.base import REGISTRY
 from wardrobe_lab.analysis.colour_space import delta_e00
+from wardrobe_lab.storage import stored_once
 from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item
 
 FEATURES_VERSION = "1.1.0"
@@ -433,33 +434,38 @@ def gather(session: Session) -> tuple[list[Specimen], list[dict[str, Any]]]:
 def snapshot(session: Session, weights: Mapping[str, float]) -> CollectionSnapshot:
     """The snapshot for the collection as it is now and these weights; computed and stored
     on first request, reused while the inputs are unchanged."""
-    specimens, _ = gather(session)
-    if len(specimens) < MIN_N:
-        raise ValueError(f"similarity needs at least {MIN_N} measured specimens")
-    fp = fingerprint(specimens, weights)
-    found = session.scalar(select(CollectionSnapshot).where(CollectionSnapshot.fingerprint == fp))
-    if found is not None:
-        return found
-    t0 = time.perf_counter()
-    values = compute(specimens, weights)
-    snap = CollectionSnapshot(
-        kind=KIND,
-        method="similarity",
-        method_version=SIMILARITY_VERSION,
-        fingerprint=fp,
-        params={
-            "weights": dict(values["weights"]),
-            "features_version": FEATURES_VERSION,
-            "shared_delta_e00": SHARED_DELTA_E00,
-            "texture_features": list(TEXTURE_KEYS),
-        },
-        inputs=values["inputs"],
-        values=values,
-        duration_ms=int((time.perf_counter() - t0) * 1000),
-    )
-    session.add(snap)
-    session.commit()
-    return snap
+    with stored_once.COMPUTE:
+        specimens, _ = gather(session)
+        if len(specimens) < MIN_N:
+            raise ValueError(f"similarity needs at least {MIN_N} measured specimens")
+        fp = fingerprint(specimens, weights)
+
+        def find() -> CollectionSnapshot | None:
+            return session.scalar(
+                select(CollectionSnapshot).where(CollectionSnapshot.fingerprint == fp)
+            )
+
+        found = find()
+        if found is not None:
+            return found
+        t0 = time.perf_counter()
+        values = compute(specimens, weights)
+        snap = CollectionSnapshot(
+            kind=KIND,
+            method="similarity",
+            method_version=SIMILARITY_VERSION,
+            fingerprint=fp,
+            params={
+                "weights": dict(values["weights"]),
+                "features_version": FEATURES_VERSION,
+                "shared_delta_e00": SHARED_DELTA_E00,
+                "texture_features": list(TEXTURE_KEYS),
+            },
+            inputs=values["inputs"],
+            values=values,
+            duration_ms=int((time.perf_counter() - t0) * 1000),
+        )
+        return stored_once.insert_or_existing(session, snap, find)
 
 
 def current_fingerprint(session: Session, weights: Mapping[str, float]) -> str | None:

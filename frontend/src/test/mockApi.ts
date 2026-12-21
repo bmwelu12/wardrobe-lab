@@ -1019,6 +1019,7 @@ export function makeOutfits(over: Partial<Outfits> = {}): Outfits {
       piece(4, "none", "knitwear"),
     ],
     excluded: [{ item_id: 9, reason: "type not recorded" }],
+    pool: { pieces: 4, by_type: { garment: 3, bag: 1 }, prints: 3, partners: 1 },
     ...over,
   };
 }
