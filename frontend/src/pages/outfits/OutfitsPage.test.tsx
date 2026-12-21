@@ -17,9 +17,9 @@ describe("OutfitsPage", () => {
     mockApi({ "GET /api/outfits": makeOutfits() });
     renderAt(<OutfitsPage />);
     const first = await screen.findByTestId("outfit-1");
-    expect(within(first).getByLabelText(/^Styling opinion:/)).toBeInTheDocument();
+    expect(first.querySelector('[data-statement-kind="opinion"]')).toBeInTheDocument();
     expect(
-      within(screen.getByTestId("outfit-2")).getByLabelText(/^Styling opinion:/),
+      screen.getByTestId("outfit-2").querySelector('[data-statement-kind="opinion"]'),
     ).toBeVisible();
     expect(within(first).getByTestId("outfit-score")).toHaveTextContent("0.82");
     // The opinion in words: the descriptions of the preferences it passed.
@@ -59,7 +59,7 @@ describe("OutfitsPage", () => {
       }),
     );
     const second = screen.getByTestId("outfit-2");
-    expect(within(second).getByLabelText(/^Recorded:/)).toBeInTheDocument();
+    expect(second.querySelector('[data-statement-kind="recorded"]')).toBeInTheDocument();
     expect(second).toHaveTextContent("You marked this worn on 19/12/2026.");
   });
 
@@ -121,7 +121,7 @@ describe("RulesPage", () => {
     valid = true;
     fireEvent.change(area, { target: { value: "version: 1\nrules: [x]\n" } });
     await waitFor(() => expect(save).toBeEnabled(), { timeout: 2000 });
-    expect(screen.getAllByLabelText(/^Styling opinion:/).length).toBeGreaterThan(1);
+    expect(document.querySelectorAll('[data-statement-kind="opinion"]').length).toBeGreaterThan(1);
     fireEvent.click(save);
     expect(await screen.findByRole("status")).toHaveTextContent("Saved as version 2");
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({

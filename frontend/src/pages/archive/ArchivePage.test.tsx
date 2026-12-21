@@ -48,10 +48,10 @@ describe("ArchivePage", () => {
   it("lists specimens as plates with catalogue numbers and recorded fields", async () => {
     mockApi({ "GET /api/items": [coat, boots], "GET /api/vocabulary": vocabulary });
     renderArchive();
-    const coatLink = await screen.findByRole("link", { name: "No. 001, Long coat" });
+    const coatLink = await screen.findByRole("link", { name: /No\. 001.*Long coat/ });
     expect(coatLink).toHaveAttribute("href", "/specimens/1");
     expect(within(coatLink).getByText("Leopard")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "No. 002, Untitled specimen" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /No\. 002.*Untitled specimen/ })).toBeInTheDocument();
     expect(screen.getByText("n = 2 specimens")).toBeInTheDocument();
     expect(within(coatLink).getByRole("img")).toHaveAttribute("src", "/api/items/1/files/thumb");
   });
@@ -64,12 +64,12 @@ describe("ArchivePage", () => {
     );
     mockApi({ "GET /api/items": [ok, failed], "GET /api/vocabulary": vocabulary });
     renderArchive();
-    const coatLink = await screen.findByRole("link", { name: "No. 001, Long coat" });
+    const coatLink = await screen.findByRole("link", { name: /No\. 001.*Long coat/ });
     expect(within(coatLink).getByRole("img")).toHaveAttribute(
       "src",
       "/api/items/1/masks/1/files/cutout_thumb",
     );
-    const bootsLink = screen.getByRole("link", { name: "No. 002, Untitled specimen" });
+    const bootsLink = screen.getByRole("link", { name: /No\. 002.*Untitled specimen/ });
     expect(within(bootsLink).getByRole("img")).toHaveAttribute("src", "/api/items/2/files/thumb");
     expect(within(bootsLink).getByText("Isolation failed")).toBeInTheDocument();
   });
@@ -78,12 +78,12 @@ describe("ArchivePage", () => {
     const item = coloured(isolated(coat, makeMask(1, 1)), makeColour(1, 5));
     mockApi({ "GET /api/items": [item, boots], "GET /api/vocabulary": vocabulary });
     renderArchive();
-    const link = await screen.findByRole("link", { name: "No. 001, Long coat" });
+    const link = await screen.findByRole("link", { name: /No\. 001.*Long coat/ });
     const strip = within(link).getByRole("img", {
       name: /Measured palette: #C49A6C, #1C1410, #78502F/,
     });
     expect(within(strip).getAllByTestId("palette-segment")).toHaveLength(3);
-    const other = screen.getByRole("link", { name: "No. 002, Untitled specimen" });
+    const other = screen.getByRole("link", { name: /No\. 002.*Untitled specimen/ });
     expect(within(other).queryByRole("img", { name: /Measured palette/ })).toBeNull();
   });
 

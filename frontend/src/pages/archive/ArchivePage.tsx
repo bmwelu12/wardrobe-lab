@@ -4,7 +4,7 @@ import { api, type Item, type UploadResult } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
 import { SectionHeading, SpecimenPlate, StatementMarker } from "../../design";
 import { PaletteStrip } from "../../figures/PaletteStrip";
-import { catalogueLabel, displayName, plateRecords } from "../labels";
+import { displayName, plateRecords } from "../labels";
 import { Filters } from "./Filters";
 import { ItemIndex } from "./ItemIndex";
 import { PrintIndexSection } from "./PrintIndexSection";
@@ -123,7 +123,6 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
                 <Link
                   to={`/specimens/${item.id}`}
                   className="block transition-opacity hover:opacity-80"
-                  aria-label={`${catalogueLabel(item.catalogue_number)}, ${displayName(item)}`}
                 >
                   <SpecimenPlate
                     catalogueNumber={item.catalogue_number}

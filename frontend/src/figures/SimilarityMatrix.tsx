@@ -28,7 +28,14 @@ export function SimilarityMatrix({ labels, order, matrix, flagged, onSelect, tit
   const showLabels = cell >= 14;
   return (
     <div ref={ref} className="overflow-x-auto">
-      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img">
+      {/* With clickable cells it is a group of buttons; role="img" would hide them. */}
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        width={size}
+        height={size}
+        role={onSelect ? "group" : "img"}
+        aria-label={title}
+      >
         <title>{title}</title>
         {order.map((i, r) =>
           order.map((j, c) => {

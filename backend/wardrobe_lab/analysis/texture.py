@@ -206,12 +206,20 @@ class TextureGlcmFft:
                     {"distance": int(d), "angle": int(a), **{k: _r(v) for k, v in props.items()}}
                 )
         means = {
-            k: _r(float(np.mean([row[k] for row in table])))
+            k: _r(float(np.mean(np.array([row[k] for row in table], dtype=np.float64))))
             for k in ("contrast", "homogeneity", "energy", "correlation")
         }
         by_distance = {
             str(d): {
-                k: _r(float(np.mean([row[k] for row in table if row["distance"] == d])))
+                k: _r(
+                    float(
+                        np.mean(
+                            np.array(
+                                [row[k] for row in table if row["distance"] == d], dtype=np.float64
+                            )
+                        )
+                    )
+                )
                 for k in ("contrast", "homogeneity", "energy", "correlation")
             }
             for d in p["distances"]

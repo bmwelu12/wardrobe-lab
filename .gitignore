@@ -2,6 +2,9 @@
 # Never commit anything from these folders.
 /data/
 /exports/
+/.fixtures-data/
+/.fixtures-data-a11y/
+/methods.json
 *.sqlite3
 *.sqlite3-journal
 

@@ -1,0 +1,109 @@
+# Lint, type-check, test, reproduce and accessibility on every push and pull request.
+# Only synthetic fixtures are used: no real photograph is ever in the repository or in CI.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install (the README quick start's `make setup`, backend half)
+        run: make backend/.venv/.installed
+      - name: Lint and type-check
+        run: |
+          cd backend
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check .
+          .venv/bin/mypy wardrobe_lab
+      - name: Tests
+        run: make test-api
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci
+      - name: Lint and type-check
+        run: npm --prefix frontend run lint
+      - name: Tests
+        run: npm --prefix frontend test
+      - name: Build
+        run: npm --prefix frontend run build
+
+  reproduce:
+    name: Reproduce, API types and speed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: make setup
+      - name: Re-run every analysis on a synthetic collection and compare
+        run: make reproduce-fixtures
+      - name: Method export
+        run: |
+          cd backend
+          .venv/bin/python -m wardrobe_lab.cli --data-dir ../.fixtures-data export-methods --out ../methods.json
+      - name: API types match the backend
+        run: |
+          make gen-api
+          git diff --exit-code -- frontend/src/api
+      - name: Time per photograph (12 MP, limit 10 s)
+        run: make bench
+
+  a11y:
+    name: Accessibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: make setup
+      - name: Chromium for Playwright
+        run: cd frontend && npx playwright install --with-deps chromium
+      - name: axe-core and keyboard checks on every page
+        run: make a11y
