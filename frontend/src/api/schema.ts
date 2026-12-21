@@ -82,6 +82,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/{exp_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Experiment Status
+         * @description Where the findings stand; reads only, computes nothing.
+         */
+        get: operations["experiment_status_api_experiments__exp_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1556,6 +1576,41 @@ export interface components {
             /** Name */
             name: string | null;
             print_family: components["schemas"]["PrintFamily"] | null;
+        };
+        /**
+         * ExperimentStatus
+         * @description Where an experiment's findings stand (services/experiments.status).
+         */
+        ExperimentStatus: {
+            /** Computed At */
+            computed_at: string | null;
+            /** Current Fingerprint */
+            current_fingerprint: string;
+            /** Error */
+            error: string | null;
+            /** Experiment */
+            experiment: string;
+            /** Findings */
+            findings: number;
+            /** Missing Measurements */
+            missing_measurements: components["schemas"]["ExperimentExcluded"][];
+            /** Snapshot Id */
+            snapshot_id: number | null;
+            /** Snapshot Version */
+            snapshot_version: string | null;
+            /** Specimens Measured */
+            specimens_measured: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_computed" | "computing" | "complete" | "outdated" | "incomplete" | "failed";
+            /** Total Items */
+            total_items: number;
+            /** Version */
+            version: string;
+            /** Withheld */
+            withheld: string[];
         };
         /** ExperimentSummary */
         ExperimentSummary: {
@@ -3953,6 +4008,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    experiment_status_api_experiments__exp_id__status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentStatus"];
                 };
             };
             /** @description Validation Error */

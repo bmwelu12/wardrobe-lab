@@ -1158,6 +1158,25 @@ class ExperimentExcluded(BaseModel):
     reason: str
 
 
+class ExperimentStatus(BaseModel):
+    """Where an experiment's findings stand (services/experiments.status)."""
+
+    experiment: str
+    state: Literal["not_computed", "computing", "complete", "outdated", "incomplete", "failed"]
+    version: str
+    snapshot_id: int | None
+    snapshot_version: str | None
+    computed_at: datetime | None
+    current_fingerprint: str
+    total_items: int
+    # Print pieces with every measurement the findings need (partners not counted).
+    specimens_measured: int
+    missing_measurements: list[ExperimentExcluded]
+    findings: int
+    withheld: list[str]
+    error: str | None
+
+
 class FindingsOut(BaseModel):
     experiment: ExperimentSummary
     snapshot_id: int

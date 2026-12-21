@@ -39,6 +39,7 @@ export type Neighbours = Schemas["NeighboursOut"];
 export type Compare = Schemas["CompareOut"];
 export type Experiment = Schemas["ExperimentSummary"];
 export type Findings = Schemas["FindingsOut"];
+export type ExperimentStatus = Schemas["ExperimentStatus"];
 export type FindingOut = Schemas["Finding"];
 export type FindingChart = Schemas["FindingChart"];
 export type ProfileAxis = Schemas["ProfileAxis"];
@@ -126,6 +127,14 @@ async function errorFrom(res: Response): Promise<ApiError> {
   return new ApiError(res.status, message);
 }
 
+/** Fired after anything that can change the collection or its results, so views that
+ * summarise it (the masthead status line) read it again. */
+export const LAB_CHANGED = "wardrobe-lab:changed";
+
+export function notifyLabChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(LAB_CHANGED));
+}
+
 /** All API calls go to /api on the same origin; Vite proxies them to 127.0.0.1:8000. */
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -133,6 +142,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: { Accept: "application/json", ...init.headers },
   });
   if (!res.ok) throw await errorFrom(res);
+  const method = (init.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") notifyLabChanged();
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -198,8 +209,14 @@ export const api = {
       { signal },
     ),
   experiments: (signal?: AbortSignal) => request<Experiment[]>("/experiments", { signal }),
-  findings: (experiment: string, signal?: AbortSignal) =>
-    request<Findings>(`/experiments/${experiment}/findings`, { signal }),
+  findings: async (experiment: string, signal?: AbortSignal) => {
+    // Opening the findings computes them when the collection changed: say so.
+    const f = await request<Findings>(`/experiments/${experiment}/findings`, { signal });
+    notifyLabChanged();
+    return f;
+  },
+  experimentStatus: (experiment: string, signal?: AbortSignal) =>
+    request<ExperimentStatus>(`/experiments/${experiment}/status`, { signal }),
   rules: (signal?: AbortSignal) => request<RuleSet>("/styling/rules", { signal }),
   defaultRules: (signal?: AbortSignal) =>
     request<{ yaml: string }>("/styling/rules/default", { signal }),

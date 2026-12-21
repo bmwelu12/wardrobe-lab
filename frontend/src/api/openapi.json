@@ -1635,6 +1635,123 @@
         "title": "ExperimentItem",
         "type": "object"
       },
+      "ExperimentStatus": {
+        "description": "Where an experiment's findings stand (services/experiments.status).",
+        "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "current_fingerprint": {
+            "title": "Current Fingerprint",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "findings": {
+            "title": "Findings",
+            "type": "integer"
+          },
+          "missing_measurements": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentExcluded"
+            },
+            "title": "Missing Measurements",
+            "type": "array"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "snapshot_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Version"
+          },
+          "specimens_measured": {
+            "title": "Specimens Measured",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "not_computed",
+              "computing",
+              "complete",
+              "outdated",
+              "incomplete",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "withheld": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Withheld",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment",
+          "state",
+          "version",
+          "snapshot_id",
+          "snapshot_version",
+          "computed_at",
+          "current_fingerprint",
+          "total_items",
+          "specimens_measured",
+          "missing_measurements",
+          "findings",
+          "withheld",
+          "error"
+        ],
+        "title": "ExperimentStatus",
+        "type": "object"
+      },
       "ExperimentSummary": {
         "properties": {
           "id": {
@@ -8695,6 +8812,49 @@
           }
         },
         "summary": "Findings",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/experiments/{exp_id}/status": {
+      "get": {
+        "description": "Where the findings stand; reads only, computes nothing.",
+        "operationId": "experiment_status_api_experiments__exp_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exp_id",
+            "required": true,
+            "schema": {
+              "title": "Exp Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Experiment Status",
         "tags": [
           "experiments"
         ]
