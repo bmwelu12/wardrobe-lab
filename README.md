@@ -39,7 +39,7 @@ Photographs stay on the machine that runs the Lab:
 - Originals, masks, derived images and the SQLite database live in `data/`, which git ignores. The repository holds code and methods only, never photographs or results.
 - Location data (GPS) and other EXIF metadata are stripped from every derived image and export. The original upload is kept byte for byte, for reproducibility, and is never served to the browser or exported.
 - The Lab makes no network calls at runtime. Fonts are bundled.
-- The Lab is not deployed anywhere: it runs only on your own machine.
+- The Lab is not deployed anywhere: it runs only on your own machine. The one exception you can choose is `make preview`: a temporary link to the synthetic sample collection, read-only, never your photographs.
 
 ## Stack
 
@@ -74,6 +74,28 @@ If `python3` is older than 3.11, name a newer one: `make setup PYTHON=python3.13
 | `make export-methods` | `methods.json`: every method and its parameters, and each storyboard's exact sources |
 | `make bench` | time one 12-megapixel photo through the whole analysis (limit 10 s) |
 | `make a11y` | axe-core and keyboard checks on every page, in Chromium |
+| `make preview` | a temporary public link to the Lab on **sample data**, read-only (see below) |
+
+### Temporary preview link
+
+`make preview` shows the Lab to someone else without sharing your wardrobe. It needs
+[`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
+(on a Mac: `brew install cloudflared`), and no Cloudflare account.
+
+- It starts a **separate** API on `127.0.0.1:8010` with its own data folder, `.preview-data`,
+  seeded with the synthetic test collection. Your photographs in `data/` are never opened,
+  and your normal `make dev` (ports 8000 and 5173) can keep running.
+- That API is **read-only**: uploads, edits, deletes and renders are refused (403), and its
+  `/docs` and `/openapi.json` are off. The script refuses to open the tunnel unless the API
+  confirms it is read-only.
+- Only the built app on `127.0.0.1:4173` goes through the tunnel; it forwards `/api` to the
+  preview API. No environment variables, keys or other files are sent.
+- It prints an address like `https://words-words.trycloudflare.com`, new every time. Anyone
+  with it can view the sample collection while the tunnel runs.
+- **To stop it, press Ctrl-C** in that terminal: the tunnel closes and both servers stop. The
+  address stops working at once. `make clean` deletes `.preview-data`.
+
+`PREVIEW_NO_TUNNEL=1 make preview` runs everything except the tunnel, to check it locally first.
 
 ## Documents
 

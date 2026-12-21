@@ -1868,6 +1868,11 @@
       },
       "Health": {
         "properties": {
+          "read_only": {
+            "default": false,
+            "title": "Read Only",
+            "type": "boolean"
+          },
           "status": {
             "const": "ok",
             "title": "Status",

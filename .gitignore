@@ -4,6 +4,7 @@
 /exports/
 /.fixtures-data/
 /.fixtures-data-a11y/
+/.preview-data/
 /methods.json
 *.sqlite3
 *.sqlite3-journal

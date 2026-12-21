@@ -5,7 +5,7 @@ PY      := backend/.venv/bin/python
 VENV    := backend/.venv
 NPM     := npm --prefix frontend
 
-.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures export-methods bench a11y clean
+.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures export-methods bench a11y preview clean
 
 setup: $(VENV)/.installed frontend/node_modules/.installed
 
@@ -74,5 +74,10 @@ bench:
 a11y:
 	$(NPM) run a11y
 
+# A temporary public preview on SAMPLE data, read-only, through a Cloudflare quick tunnel.
+# Needs cloudflared (brew install cloudflared). Ctrl-C closes it. See scripts/preview.sh.
+preview: setup
+	scripts/preview.sh
+
 clean:
-	rm -rf frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache .fixtures-data .fixtures-data-a11y
+	rm -rf frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache .fixtures-data .fixtures-data-a11y .preview-data
