@@ -1031,7 +1031,7 @@ class SimilarityOut(BaseModel):
     texture_distance: list[list[float]] = []
     norms: dict[str, float] = {}
     features: list[SimilarityFeature] = []
-    texture_z: list[dict[str, float]] = []
+    texture_z: list[dict[str, float | None]] = []
     threshold: SimilarityThreshold | None = None
     near_duplicates: list[SimilarityPair] = []
     map: SimilarityMap | None = None
@@ -1068,10 +1068,11 @@ class TextureComparison(BaseModel):
     key: str
     label: str
     unit: str
-    a: float
-    b: float
-    z_a: float
-    z_b: float
+    # None: not measurable on that garment (never shown as 0).
+    a: float | None
+    b: float | None
+    z_a: float | None
+    z_b: float | None
 
 
 class CompareOut(BaseModel):

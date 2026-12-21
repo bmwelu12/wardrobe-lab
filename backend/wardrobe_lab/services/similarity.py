@@ -11,11 +11,18 @@ current version; an item measured with an older version is left out until `remea
 features v1.1 replaces the high-frequency share with the high-frequency energy (RMS L*) of
 texture.glcm_fft 1.1.
 
+features v1.2: a value the analyzer could not measure (the frequency measures need a square
+of at least `fft_min_side` px inside the garment, which a narrow or small garment may not
+have) stays missing. v1.1 put 0 in its place, which reads as "no high-frequency energy at
+all", i.e. a perfectly plain garment. The scaler's mean and sd use measured values only.
+
 similarity v1.1, per pair (a, b):
   - palette distance: Earth Mover's Distance between the two palettes, shares as mass,
     CIEDE2000 as ground distance (`cv2.EMD`). Units: ΔE00. It is the average colour
     difference the cheapest "repainting" of one palette into the other has to make.
-  - texture distance: Euclidean distance between the standardised texture vectors.
+  - texture distance: Euclidean distance between the standardised texture vectors. With a
+    value missing on either side (v1.2), over the K' features both have, scaled by
+    √(K ÷ K') so it stays on the scale of the full K features (pro-rated distance).
   - each distance is divided by its largest value in the snapshot, so the most different
     pair scores 1 on it; similarity = 1 − (w_p · d_palette_norm + w_t · d_texture_norm)
     ÷ (w_p + w_t). Default w_p = 0.6, w_t = 0.4.
@@ -54,8 +61,8 @@ from wardrobe_lab.analysis.colour_space import delta_e00
 from wardrobe_lab.storage import stored_once
 from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item
 
-FEATURES_VERSION = "1.1.0"
-SIMILARITY_VERSION = "1.1.0"
+FEATURES_VERSION = "1.2.0"
+SIMILARITY_VERSION = "1.2.0"
 FALLBACK_PERCENTILE = 95.0
 DEFAULT_WEIGHTS: dict[str, float] = {"palette": 0.6, "texture": 0.4}
 MIN_N = 3
@@ -64,9 +71,11 @@ NEIGHBOURS = 5
 
 # (key, label, unit, source analyzer)
 TEXTURE_FEATURES: tuple[tuple[str, str, str, str], ...] = (
-    ("edge_density", "Edge density", "edge px ÷ item px", "print.structure"),
-    ("motif_density", "Motif density", "per 10,000 px", "print.structure"),
-    ("print_scale", "Print scale", "ln(1 + median motif ⌀ px)", "print.structure"),
+    # Scale-dependent: counted in pixels at the photograph's scale, so they change with
+    # camera distance (ARCHITECTURE.md, "Measurement limits").
+    ("edge_density", "Edge density", "edge px ÷ item px, at photo scale", "print.structure"),
+    ("motif_density", "Motif density", "per 10,000 px, at photo scale", "print.structure"),
+    ("print_scale", "Print scale", "ln(1 + median motif ⌀ px), at photo scale", "print.structure"),
     ("contrast_rms", "RMS contrast", "sd(L*) ÷ 100", "print.structure"),
     ("entropy_bits", "L* entropy", "bits", "texture.glcm_fft"),
     ("glcm_contrast", "GLCM contrast", "levels²", "texture.glcm_fft"),
@@ -85,7 +94,7 @@ class Specimen:
     print_result: int
     texture_result: int
     palette: tuple[tuple[tuple[float, float, float], float], ...]  # ((L, a, b), share)
-    texture: Mapping[str, float]
+    texture: Mapping[str, float | None]
     hexes: tuple[str, ...] = ()
 
     @property
@@ -98,9 +107,11 @@ class Specimen:
         }
 
 
-def texture_features(structure: Mapping[str, Any], texture: Mapping[str, Any]) -> dict[str, float]:
+def texture_features(
+    structure: Mapping[str, Any], texture: Mapping[str, Any]
+) -> dict[str, float | None]:
     """The eight texture scalars, plus the high-frequency share, from full `print.structure`
-    and `texture.glcm_fft` values."""
+    and `texture.glcm_fft` values. None: not measurable on this garment (never 0)."""
     motifs = structure["motifs"]
     diameter = motifs.get("diameter_median_px") or 0.0  # no motifs: print scale 0
     fft = texture["fft"]
@@ -113,9 +124,9 @@ def texture_features(structure: Mapping[str, Any], texture: Mapping[str, Any]) -
         "entropy_bits": float(texture["entropy_bits"]),
         "glcm_contrast": float(texture["glcm"]["mean"]["contrast"]),
         "glcm_homogeneity": float(texture["glcm"]["mean"]["homogeneity"]),
-        "high_freq_rms": 0.0 if hf_rms is None else float(hf_rms),
+        "high_freq_rms": None if hf_rms is None else float(hf_rms),
         # Not a similarity feature (v1.1); kept for styling rules that name it.
-        "high_freq_share": 0.0 if hf is None else float(hf),
+        "high_freq_share": None if hf is None else float(hf),
     }
 
 
@@ -198,18 +209,42 @@ def fingerprint(specimens: Sequence[Specimen], weights: Mapping[str, float]) -> 
 def _scaler(specimens: Sequence[Specimen]) -> dict[str, dict[str, float]]:
     out: dict[str, dict[str, float]] = {}
     for key in TEXTURE_KEYS:
-        xs = np.array([s.texture[key] for s in specimens], np.float64)
-        out[key] = {"mean": float(xs.mean()), "sd": float(xs.std())}
+        xs = np.array([v for s in specimens if (v := s.texture[key]) is not None], np.float64)
+        out[key] = {
+            "mean": float(xs.mean()) if xs.size else 0.0,
+            "sd": float(xs.std()) if xs.size else 0.0,
+            "n": int(xs.size),
+        }
     return out
 
 
 def standardise(
-    texture: Mapping[str, float], scaler: Mapping[str, Mapping[str, float]]
-) -> dict[str, float]:
-    return {
-        k: 0.0 if not scaler[k]["sd"] else (texture[k] - scaler[k]["mean"]) / scaler[k]["sd"]
-        for k in TEXTURE_KEYS
-    }
+    texture: Mapping[str, float | None], scaler: Mapping[str, Mapping[str, float]]
+) -> dict[str, float | None]:
+    out: dict[str, float | None] = {}
+    for k in TEXTURE_KEYS:
+        x = texture[k]
+        if x is None:
+            out[k] = None
+        elif not scaler[k]["sd"]:
+            out[k] = 0.0
+        else:
+            out[k] = (x - scaler[k]["mean"]) / scaler[k]["sd"]
+    return out
+
+
+def texture_distances(z: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Pairwise Euclidean distance of standardised vectors (NaN = missing), pro-rated over
+    the features both specimens have: √(K ÷ K' · Σ over the K' shared features)."""
+    k = z.shape[1]
+    have = ~np.isnan(z)
+    zz = np.where(have, z, 0.0)
+    both = have[:, None, :] & have[None, :, :]
+    sq = np.where(both, (zz[:, None, :] - zz[None, :, :]) ** 2, 0.0).sum(-1)
+    shared = both.sum(-1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        d = np.sqrt(np.where(shared > 0, sq * k / np.maximum(shared, 1), 0.0))
+    return np.asarray(d, dtype=np.float64)
 
 
 def auto_threshold(values: NDArray[np.float64]) -> dict[str, Any]:
@@ -284,14 +319,21 @@ def compute(specimens: Sequence[Specimen], weights: Mapping[str, float]) -> dict
     n = len(specimens)
     scaler = _scaler(specimens)
     z = np.array(
-        [[standardise(s.texture, scaler)[k] for k in TEXTURE_KEYS] for s in specimens], np.float64
+        [
+            [
+                np.nan if (v := standardise(s.texture, scaler)[k]) is None else v
+                for k in TEXTURE_KEYS
+            ]
+            for s in specimens
+        ],
+        np.float64,
     )
     d_pal = np.zeros((n, n))
     for i in range(n):
         for j in range(i + 1, n):
             d, _, _ = palette_emd(specimens[i].palette, specimens[j].palette)
             d_pal[i, j] = d_pal[j, i] = d
-    d_tex = np.sqrt(((z[:, None, :] - z[None, :, :]) ** 2).sum(-1))
+    d_tex = texture_distances(z)
     pal_max, tex_max = float(np.max(d_pal)), float(np.max(d_tex))
     norm_p = d_pal / pal_max if pal_max > 0 else np.zeros_like(d_pal)
     norm_t = d_tex / tex_max if tex_max > 0 else np.zeros_like(d_tex)
@@ -311,7 +353,10 @@ def compute(specimens: Sequence[Specimen], weights: Mapping[str, float]) -> dict
                     for k, (c, sh) in enumerate(s.palette)
                 ],
                 "texture": dict(s.texture),
-                "texture_z": dict(zip(TEXTURE_KEYS, (float(x) for x in z[i]), strict=True)),
+                "texture_z": {
+                    k: None if np.isnan(x) else float(x)
+                    for k, x in zip(TEXTURE_KEYS, z[i], strict=True)
+                },
             }
             for i, s in enumerate(specimens)
         ],

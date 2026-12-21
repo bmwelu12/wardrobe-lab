@@ -144,6 +144,15 @@ const compare: Compare = {
       z_a: 1,
       z_b: 0.9,
     },
+    {
+      key: "high_freq_rms",
+      label: "High-frequency energy",
+      unit: "RMS at photo scale",
+      a: null,
+      b: 0.2,
+      z_a: null,
+      z_b: 0.3,
+    },
   ],
 };
 
@@ -162,6 +171,17 @@ describe("ComparePage", () => {
     expect(screen.getByRole("img", { name: /Palette flow/ }).querySelectorAll("path")).toHaveLength(
       2,
     );
+  });
+
+  it("shows an unmeasured texture feature as not measured, never as zero", async () => {
+    mockApi({ "GET /api/similarity/compare": compare });
+    renderAt("/similarity/compare/1/2");
+    const table = await screen.findByRole("table", { name: "Texture features compared" });
+    const row = within(table)
+      .getByText(/High-frequency energy/)
+      .closest("tr")!;
+    expect(row).toHaveTextContent("not measured");
+    expect(row).toHaveTextContent("left out");
   });
 });
 
