@@ -10,6 +10,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
+from wardrobe_lab.storage.migration_helpers import keep_autoincrement
+
 revision: str = "0008"
 down_revision: str | None = "0007"
 branch_labels: str | Sequence[str] | None = None
@@ -71,7 +73,10 @@ def upgrade() -> None:
     op.create_index(
         op.f("ix_item_corrections_card_id"), "item_corrections", ["card_id"], unique=False
     )
-    with op.batch_alter_table("items", table_kwargs={"sqlite_autoincrement": True}) as batch:
+    with (
+        keep_autoincrement("items"),
+        op.batch_alter_table("items", table_kwargs={"sqlite_autoincrement": True}) as batch,
+    ):
         batch.add_column(sa.Column("captured_on", sa.Date(), nullable=True))
         batch.add_column(
             sa.Column(
@@ -102,7 +107,10 @@ def downgrade() -> None:
         batch.drop_constraint("fk_analysis_results_correction_id", type_="foreignkey")
         batch.drop_index(batch.f("ix_analysis_results_correction_id"))
         batch.drop_column("correction_id")
-    with op.batch_alter_table("items", table_kwargs={"sqlite_autoincrement": True}) as batch:
+    with (
+        keep_autoincrement("items"),
+        op.batch_alter_table("items", table_kwargs={"sqlite_autoincrement": True}) as batch,
+    ):
         batch.drop_constraint("fk_items_session_id", type_="foreignkey")
         batch.drop_index(batch.f("ix_items_session_id"))
         for c in ("session_id", "captured_on_checked", "captured_on"):

@@ -11,7 +11,7 @@ New method: `colour.correction` 1.0.0. No existing analyzer version changed: pho
 - `colour.correction` 1.0.0: per-channel gains in linear RGB make the card neutral, and an exposure scale brings it to L* 50. Every photograph in the session gets a corrected working image; colour, print and texture are measured on it, and isolation stays on the uncorrected image, so masks do not change. Tests: neutral patches within ΔE00 1.41 under a warm tungsten cast and 1.35 under cool shade (threshold 2); coloured median 7.7 → 0.28 and 6.3 → 0.24 (threshold 3).
 - Every result's provenance has a `basis`: *colour-corrected (session, card version, card photo)* or *as photographed*, shown in the Specimen page method lines. Similarity and Experiment 001 return a `basis` summary and say when a collection mixes the two. Specimen provenance shows the capture date and session.
 - `make reproduce` re-runs each accepted card's check and re-applies its gains pixel by pixel; `export-methods` and the Methods page list `colour.correction` with its parameters and limitations.
-- Migration 0008 (`photo_sessions`, `session_cards`, `item_corrections`; new item and result columns). It keeps `items` on AUTOINCREMENT, so catalogue numbers are still never reused.
+- Migration 0008 (`photo_sessions`, `session_cards`, `item_corrections`; new item and result columns). It keeps `items` on AUTOINCREMENT and puts back SQLite's counter of the largest id ever used after rebuilding the table, so catalogue numbers are still never reused, also after the last item was deleted (`tests/test_migration_data.py` upgrades a database with data from 0007).
 
 ## 0.12.0 — M12: method fixes from Phase 1
 
