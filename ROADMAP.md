@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) proposed, awaiting approval.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21; M12 in progress.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -128,7 +128,7 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 **Order.** M12 comes first: it is small, uses the M11 tooling, and fixes known problems before more measurement is added on top. M13 comes before M14 because correction works per photo and per session. M15 stands alone and could move earlier. M16 comes last because it gains from every earlier improvement.
 
 **Decisions for you before the milestone that needs them:**
-1. M12: is the 95th-percentile fallback for near-duplicates acceptable?
+1. M12: is the 95th-percentile fallback for near-duplicates acceptable? **Yes (2026-12-21).**
 2. M13: which card you have or will buy (an 18 % grey card, or a white-balance card), and whether capture dates may be stored to suggest sessions.
 3. M15: small and fast or large and more accurate model, once licences are checked.
 
