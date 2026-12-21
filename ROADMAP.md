@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M10 and the Content Studio plan approved. M11 built, awaiting review: Phase 1 complete.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -77,7 +77,7 @@ Each milestone ends with passing tests and something visible. They are in build 
 - Tests: ffmpeg-probed size/fps/duration, location metadata removed from fixture MOV, export blocked with placeholders, keyboard reorder, default board from a fixture collection.
 - **Checkpoint:** you cut the Experiment 001 Reel end to end.
 
-### M11 — Reproducibility and polish ✔ *(awaiting review)*
+### M11 — Reproducibility and polish ✔
 - `make reproduce` (re-run all analyses, diff against stored results), `cli export-methods` (JSON of all methods and parameters for each episode).
 - CI on GitHub Actions: lint, type-check, tests, reproduce on synthetic fixtures (no real photos ever in CI).
 - Accessibility pass (axe, keyboard), performance check (< 10 s per photo), README quick start verified on a clean machine.
