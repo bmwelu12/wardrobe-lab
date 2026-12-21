@@ -61,7 +61,7 @@ wardrobe-lab/
 │   │   │   ├── db.py, models.py    # SQLAlchemy models
 │   │   │   ├── files.py            # file store, EXIF stripping
 │   │   │   └── migrations/         # Alembic
-│   │   └── cli.py                  # analyse, reproduce, export-methods
+│   │   └── cli.py                  # reproduce, export-methods
 │   └── tests/
 │       ├── fixtures/synthetic.py   # generates test images with known answers
 │       ├── analysis/ api/ styling/ experiments/
@@ -373,11 +373,35 @@ The MP4's frames are deterministic, but encoder bytes can differ between machine
 |---|---|
 | Analyzers | `tests/fixtures/synthetic.py` generates images with known properties: flat colour patches in set proportions, spot grids with set counts and sizes, stripes with set periods, black/white vs grey/grey prints, items on plain backdrops with known masks. Each test asserts the analyzer recovers the known value within a stated tolerance. |
 | Colour science | sRGB↔Lab against reference values; CIEDE2000 against the Sharma et al. 34 test pairs. |
-| Determinism | Run each analyzer twice and assert identical JSON; `make reproduce` over the fixture set in CI. |
+| Determinism | Run each analyzer twice and assert identical JSON; `make reproduce-fixtures` in CI (see "Reproducibility"). |
+| Accessibility | `make a11y`: axe-core (WCAG 2.1 A and AA rules) and a keyboard pass (everything reachable by Tab, no trap, a visible focus ring) on every page, in Chromium, on the synthetic collection. |
+| Speed | `make bench`: a 12 MP JPEG through normalise, isolation and the three analyzers; fails at 10 s or more per photo. |
 | API | FastAPI `TestClient` against a temporary data directory; assert bind host is `127.0.0.1`. |
 | Rules engine | One test per rule type; golden tests for full rule sets on a fixture collection. |
 | Frontend | Vitest + Testing Library: statement-kind labels present, figure captions present, export sizes exact. |
 | Real photos | A small owner-approved, never-committed "calibration set" for manual checks; results noted in `EXPERIMENTS.md` without images. |
+
+## Reproducibility
+
+`make reproduce` (`python -m wardrobe_lab.cli reproduce`, `services/reproduce.py`) re-runs every stored step from the files it started from and compares, without writing anything:
+
+| Step | Re-run from | Compared |
+|---|---|---|
+| normalise | the original upload | working-image pixels |
+| isolation | the working image, the stored parameters, and for owner masks the stored rectangle, strokes and base mask | mask pixels and quality figures |
+| each analyzer | working image + mask, the stored parameters (owner overrides included) and the stored upstream results | values, summary and artefact images |
+| similarity, experiments | the collection's current results, when the snapshot's fingerprint still matches | every stored value |
+| outfit runs | the run's rule set and the current results, when the fingerprint still matches | stats, ranks, scores and traces |
+
+Comparison is exact by default (`--rtol`/`--atol` allow a float tolerance, and the report states it). A step stored by an older method version is *skipped*, not failed, since a version bump declares a changed output; snapshots made from results that have since been replaced are skipped too. `--all` checks every stored mask and result version, not only the current ones. A changed upstream value shows as a difference both where it was stored and in every snapshot computed from it. Exit status 1 if anything differs.
+
+`make reproduce-fixtures` runs it on a collection built from scratch by `backend/scripts/seed_fixtures.py`: five synthetic product photos uploaded through the API, one owner-corrected mask, one owner-chosen k, records, similarity, Experiment 001 at a fixed reference date, outfits and a storyboard. CI runs this on every push.
+
+`export-methods` writes JSON with the software versions, every method and its parameters, and for each storyboard (one episode) every scene's sources: result ids, versions, parameters and owner overrides, mask parameters and corrections, snapshot parameters, and the styling rules' text and hash.
+
+## Continuous integration
+
+`.github/workflows/ci.yml`, on pushes to `main` and on pull requests: backend lint, types and tests on Python 3.11 and 3.13; frontend lint, types, tests and build on the Node version in `frontend/.nvmrc`; `make reproduce-fixtures`, the method export, a check that the generated API types match the backend, and `make bench`; and `make a11y`. Only synthetic fixtures are used.
 
 ## Extension points
 

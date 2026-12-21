@@ -2,6 +2,20 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.11.0 — M11: reproducibility and polish
+
+No analyzer, similarity, experiment or styling output changed.
+
+- `make reproduce` (`python -m wardrobe_lab.cli reproduce`, also `wardrobe-lab-cli`): re-runs normalise, isolation (owner corrections included), every analyzer, similarity and experiment snapshots and outfit runs from the stored inputs and compares, exactly unless `--rtol`/`--atol` is given; read-only; skips steps stored by an older method version; `--all`, `--item`, `--json`; exit 1 on any difference (ARCHITECTURE.md, "Reproducibility").
+- `make export-methods`: software versions, every method and its parameters, and per storyboard every scene's sources with their parameters, owner overrides, mask corrections and styling rules.
+- `backend/scripts/seed_fixtures.py` and `make reproduce-fixtures`: a synthetic collection built from scratch and reproduced.
+- `make bench`: a 12 MP photo through the whole analysis; 3.9 s for the slowest fixture on a 4-core x86-64 container (limit 10 s).
+- `make a11y`: axe-core (WCAG 2.1 A/AA) and keyboard checks on all 11 pages. Fixed on the way: statement markers now read their description as text (a `span` may not carry `aria-label`); the similarity matrix is a group of buttons rather than an image hiding them; archive plates are named by their visible text; footnote back-links are underlined and named.
+- CI (`.github/workflows/ci.yml`): backend on Python 3.11 and 3.13, frontend lint/tests/build, reproduce on fixtures, method export, API types up to date, bench, accessibility.
+- Quick start: Node.js 22.12+ is required and pinned (`frontend/.nvmrc`, `engines`); `make setup PYTHON=…` picks the Python. Verified on a fresh clone.
+- Studio: grouped comparison sources now carry their result ids.
+- Removed a leftover "Print structure · not measured yet" placeholder from the specimen page.
+
 ## 0.10.0 — M10: storyboard and video
 
 Studio video; no analyzer, similarity, experiment or styling output changed.

@@ -23,7 +23,7 @@ describe("Figure", () => {
     expect(screen.getByRole("figure", { name: /Fig\. 3\s*Palette/ })).toBeInTheDocument();
     expect(screen.getByText("Share of item pixels.")).toBeInTheDocument();
     expect(screen.getByText("colour.kmeans_lab v1.0.0")).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Measured:/)).toBeInTheDocument();
+    expect(document.querySelector('[data-statement-kind="measured"]')).toBeInTheDocument();
   });
 
   it("switches between the chart and its data table", () => {

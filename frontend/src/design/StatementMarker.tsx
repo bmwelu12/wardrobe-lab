@@ -6,11 +6,12 @@ export function StatementMarker({ kind }: { kind: MarkerKind }) {
     <span
       className={`label inline-flex items-baseline gap-1.5 whitespace-nowrap ${spec.className}`}
       title={spec.description}
-      aria-label={`${spec.label}: ${spec.description}`}
       data-statement-kind={kind}
     >
       <span aria-hidden="true">{spec.glyph}</span>
-      <span aria-hidden="true">{spec.label}</span>
+      <span>{spec.label}</span>
+      {/* Read aloud after the label; a span may not carry aria-label. */}
+      <span className="sr-only">: {spec.description}</span>
     </span>
   );
 }

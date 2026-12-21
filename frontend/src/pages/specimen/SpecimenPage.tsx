@@ -11,10 +11,6 @@ import { PrintSection } from "./print/PrintSection";
 import { Provenance } from "./Provenance";
 import { RecordForm } from "./RecordForm";
 
-const UPCOMING: Array<[string, string, string]> = [
-  ["§ 4", "Print structure", "M6: density, contrast and complexity"],
-];
-
 export function SpecimenPage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
@@ -81,19 +77,6 @@ export function SpecimenPage() {
       <ColourSection item={data} onChanged={reload} />
       <PrintSection item={data} onChanged={reload} />
       <NeighboursSection item={data} />
-
-      <section aria-label="Analysis" className="flex flex-col">
-        {UPCOMING.map(([n, title, note]) => (
-          <div
-            key={n}
-            className="grid grid-cols-[4rem_12rem_1fr] items-baseline gap-4 border-t border-bone py-4"
-          >
-            <span className="label text-taupe">{n}</span>
-            <span className="font-display text-lead text-black">{title}</span>
-            <span className="font-mono text-label text-taupe">Not measured yet · {note}</span>
-          </div>
-        ))}
-      </section>
 
       <Rule />
       <div className="self-start">

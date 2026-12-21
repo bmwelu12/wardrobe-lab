@@ -4,7 +4,7 @@
 
 The Wardrobe Lab is a fashion technology platform that applies computer vision, data analysis and plain, readable styling rules to a real wardrobe. It also runs an original TikTok series: each episode is one **experiment** on the author's own clothes, with methods anyone can repeat.
 
-> **Status:** M10 built. Photographs are uploaded, catalogued, isolated from their backdrop and colour-measured automatically (dominant colours, HEX codes, shares). Prints are measured too: edges, motifs (count, density, size), contrast, GLCM texture, entropy and frequency content, with a Print Intensity Index across the collection. Specimens are compared pairwise (palette Earth Mover's Distance in ΔE00 plus texture distance, configurable weights): a clustered similarity matrix, a map, nearest neighbours, near-duplicate flags and side-by-side comparisons. The Studio turns those measurements into TikTok and Instagram stills (title card, specimen cards, animated colour extraction and pattern analysis, garment comparison, collection insight, closing card) in 9:16, 4:5 and 1:1, exported as PNG, transparent overlay, SVG or a bundle with a sources file. Experiment 001 is answered on the Findings page: ten findings (print share, collection palette, palette concentration, ground-colour spread, redundancy, distinctiveness, Print Intensity Index, print-family mix, escalation with a permutation test, wear rate), each with its formula, *n*, statement kind and the pieces behind it, and an Obsession Profile of five percentiles against seeded null references, never one score. The Studio adds a collection insight card per finding. Outfits come from readable styling rules (YAML, editable with a live preview): every combination of two to four pieces is filtered and scored, and each outfit is labelled *styling opinion* with a "Why" trace of the rules and the measured values behind it; worn and rejected verdicts are recorded apart. The Studio adds an outfit card, from the rules or your own choice. Storyboards put scenes in order with durations, cuts, dissolves and wipes, a 30–60 s length meter and a live preview of the whole board; your own clips and photos sit under the templates (location and all other metadata removed from every copy), with trims and a voiceover recorded in the browser or uploaded. The default Experiment 001 storyboard is built from current data, with *your footage here* placeholders that block export until filled. Boards export as MP4 (whole board and each scene, H.264 30 fps with AAC), transparent overlay frame sequences and a bundle with sources and captions; ffmpeg comes bundled, nothing to install. Reproducibility and polish are next (M11). Plan and progress: [`ROADMAP.md`](ROADMAP.md).
+> **Status:** Phase 1 built (M1–M11). Photographs are uploaded, catalogued, isolated from their backdrop and colour-measured automatically (dominant colours, HEX codes, shares). Prints are measured too: edges, motifs (count, density, size), contrast, GLCM texture, entropy and frequency content, with a Print Intensity Index across the collection. Specimens are compared pairwise (palette Earth Mover's Distance in ΔE00 plus texture distance, configurable weights): a clustered similarity matrix, a map, nearest neighbours, near-duplicate flags and side-by-side comparisons. The Studio turns those measurements into TikTok and Instagram stills (title card, specimen cards, animated colour extraction and pattern analysis, garment comparison, collection insight, closing card) in 9:16, 4:5 and 1:1, exported as PNG, transparent overlay, SVG or a bundle with a sources file. Experiment 001 is answered on the Findings page: ten findings (print share, collection palette, palette concentration, ground-colour spread, redundancy, distinctiveness, Print Intensity Index, print-family mix, escalation with a permutation test, wear rate), each with its formula, *n*, statement kind and the pieces behind it, and an Obsession Profile of five percentiles against seeded null references, never one score. The Studio adds a collection insight card per finding. Outfits come from readable styling rules (YAML, editable with a live preview): every combination of two to four pieces is filtered and scored, and each outfit is labelled *styling opinion* with a "Why" trace of the rules and the measured values behind it; worn and rejected verdicts are recorded apart. The Studio adds an outfit card, from the rules or your own choice. Storyboards put scenes in order with durations, cuts, dissolves and wipes, a 30–60 s length meter and a live preview of the whole board; your own clips and photos sit under the templates (location and all other metadata removed from every copy), with trims and a voiceover recorded in the browser or uploaded. The default Experiment 001 storyboard is built from current data, with *your footage here* placeholders that block export until filled. Boards export as MP4 (whole board and each scene, H.264 30 fps with AAC), transparent overlay frame sequences and a bundle with sources and captions; ffmpeg comes bundled, nothing to install. Every stored analysis can be re-run from the originals and compared (`make reproduce`), methods and each episode's sources export as JSON, and CI checks lint, types, tests, reproduction on synthetic fixtures, speed and accessibility on every push. Phase 2 (better measurement) is next. Plan and progress: [`ROADMAP.md`](ROADMAP.md).
 
 ## Experiment 001: Can you quantify an obsession?
 
@@ -47,19 +47,33 @@ Photographs stay on the machine that runs the Lab:
 |---|---|
 | Frontend | React, TypeScript, Tailwind CSS, D3.js (Vite) |
 | Backend | Python 3.11+, FastAPI |
+| Frontend tooling | Node.js 22.12+ |
 | Image analysis | OpenCV, Pillow, NumPy, scikit-learn |
 | Storage | SQLite (through SQLAlchemy), local file store |
 | Tests | pytest, Vitest |
 
 ## Quick start
 
+You need Python 3.11 or newer, Node.js 22.12 or newer (`frontend/.nvmrc`), git and make. ffmpeg comes with the Python packages.
+
 ```bash
+git clone https://github.com/bmwelu12/wardrobe-lab.git
 cd wardrobe-lab
-make setup     # Python venv + pip install (ffmpeg comes with it), npm install
+make setup     # Python venv + pip install, npm install
 make dev       # API on 127.0.0.1:8000, app on http://localhost:5173
-make test      # pytest + vitest
-make reproduce # re-run every analysis and compare with stored results (from M4)
 ```
+
+If `python3` is older than 3.11, name a newer one: `make setup PYTHON=python3.13`.
+
+| Command | What it does |
+|---|---|
+| `make test` | pytest + vitest |
+| `make lint` | ruff, mypy, eslint, tsc, prettier |
+| `make reproduce` | re-run every stored analysis from your originals and compare; fails if anything differs (`ARGS="--all"` for every stored version) |
+| `make reproduce-fixtures` | the same on a synthetic collection built from scratch (what CI runs) |
+| `make export-methods` | `methods.json`: every method and its parameters, and each storyboard's exact sources |
+| `make bench` | time one 12-megapixel photo through the whole analysis (limit 10 s) |
+| `make a11y` | axe-core and keyboard checks on every page, in Chromium |
 
 ## Documents
 

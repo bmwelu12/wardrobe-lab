@@ -50,20 +50,20 @@ describe("FindingsPage", () => {
     expect(
       within(conc).getByText(/H = Σ sᵢ²; effective number of colours = 1\/H · n = 6/),
     ).toBeInTheDocument();
-    expect(within(conc).getAllByLabelText(/^Measured/).length).toBeGreaterThan(0);
+    expect(conc.querySelectorAll('[data-statement-kind="measured"]').length).toBeGreaterThan(0);
     expect(within(conc).getByTestId("chart-swatches")).toBeInTheDocument();
     const pieces = within(conc).getByRole("list", { name: "Pieces behind Palette concentration" });
     expect(within(pieces).getAllByRole("link")).toHaveLength(3);
 
     // A recorded finding is marked recorded, not measured.
     const fam = screen.getByTestId("finding-family_mix");
-    expect(within(fam).getAllByLabelText(/^Recorded/).length).toBeGreaterThan(0);
-    expect(within(fam).queryByLabelText(/^Measured/)).toBeNull();
+    expect(fam.querySelectorAll('[data-statement-kind="recorded"]').length).toBeGreaterThan(0);
+    expect(fam.querySelector('[data-statement-kind="measured"]')).toBeNull();
 
     // Escalation rests on both kinds and says why it is not available.
     const esc = screen.getByTestId("finding-escalation");
-    expect(within(esc).getByLabelText(/^Measured/)).toBeInTheDocument();
-    expect(within(esc).getByLabelText(/^Recorded/)).toBeInTheDocument();
+    expect(esc.querySelector('[data-statement-kind="measured"]')).toBeInTheDocument();
+    expect(esc.querySelector('[data-statement-kind="recorded"]')).toBeInTheDocument();
     expect(within(esc).getByTestId("finding-escalation-reason")).toHaveTextContent(
       "needs at least 10 print pieces",
     );

@@ -28,6 +28,10 @@ make dev        # run API + app
 make test       # all tests
 make lint       # ruff, mypy, eslint, tsc
 make reproduce  # re-run analysis on all originals; fails if any stored result differs
+make reproduce-fixtures  # the same on a synthetic collection built from scratch (CI)
+make export-methods      # methods.json: every method, and each episode's exact sources
+make bench      # time one 12 MP photo (limit 10 s)
+make a11y       # axe-core and keyboard checks on every page
 ```
 
 ## Before you open a pull request
@@ -35,4 +39,4 @@ make reproduce  # re-run analysis on all originals; fails if any stored result d
 - `make lint` and `make test` pass.
 - No file under `data/` is staged (`git status`).
 - If an analyzer's output changed: version bumped, `CHANGELOG.md` updated, `make reproduce` run.
-- If the UI changed: checked against `DESIGN.md`, with a screenshot in the PR.
+- If the UI changed: checked against `DESIGN.md`, with a screenshot in the PR, and `make a11y` passes.

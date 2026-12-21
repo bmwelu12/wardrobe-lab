@@ -11,12 +11,11 @@ describe("StatementMarker", () => {
   ] as const)("labels %s statements", (kind, glyph, label) => {
     const { container } = render(<StatementMarker kind={kind} />);
     const el = container.querySelector(`[data-statement-kind="${kind}"]`);
-    expect(el).toHaveTextContent(`${glyph}${label}`);
-    expect(screen.getByLabelText(new RegExp(`^${label}:`))).toBeInTheDocument();
+    expect(el).toHaveTextContent(new RegExp(`^${glyph}${label}: `));
   });
 
   it("tells screen readers that example data is not a measurement", () => {
     render(<StatementMarker kind="example" />);
-    expect(screen.getByLabelText(/Not a measurement/)).toBeInTheDocument();
+    expect(screen.getByText(/Not a measurement/)).toHaveClass("sr-only");
   });
 });

@@ -1,15 +1,16 @@
 # The Wardrobe Lab: common tasks. Run from the repository root.
 
+PYTHON  ?= python3
 PY      := backend/.venv/bin/python
 VENV    := backend/.venv
 NPM     := npm --prefix frontend
 
-.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce clean
+.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures export-methods bench a11y clean
 
 setup: $(VENV)/.installed frontend/node_modules/.installed
 
 $(VENV)/.installed: backend/pyproject.toml
-	python3 -m venv $(VENV)
+	$(PYTHON) -m venv $(VENV)
 	$(VENV)/bin/pip install -q --upgrade pip
 	$(VENV)/bin/pip install -q -e 'backend[dev]'
 	touch $@
@@ -49,8 +50,29 @@ gen-api:
 build:
 	$(NPM) run build
 
+# Re-run every stored analysis from the originals and compare; fails if anything differs.
+# ARGS="--all" checks every stored version; ARGS="--rtol 1e-9" allows a float tolerance.
 reproduce:
-	@echo "Nothing to reproduce yet: the first analyzer arrives in M4 (see ROADMAP.md)."
+	cd backend && .venv/bin/python -m wardrobe_lab.cli reproduce $(ARGS)
+
+# The same on a synthetic collection built from scratch (what CI runs; no real photos).
+reproduce-fixtures:
+	rm -rf .fixtures-data
+	cd backend && .venv/bin/python scripts/seed_fixtures.py ../.fixtures-data
+	cd backend && .venv/bin/python -m wardrobe_lab.cli --data-dir ../.fixtures-data reproduce
+
+# Every method and its parameters, and each storyboard's exact sources, as JSON.
+OUT ?= methods.json
+export-methods:
+	cd backend && .venv/bin/python -m wardrobe_lab.cli export-methods --out ../$(OUT)
+
+# Time the analysis of one photograph at camera size (target: under 10 s).
+bench:
+	cd backend && .venv/bin/python scripts/bench.py
+
+# Accessibility: axe-core and keyboard checks on every page, on the synthetic collection.
+a11y:
+	$(NPM) run a11y
 
 clean:
-	rm -rf frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache
+	rm -rf frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache .fixtures-data .fixtures-data-a11y

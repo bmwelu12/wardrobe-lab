@@ -905,6 +905,11 @@ def _resolve_compare(
                 "label": f"{label} mask v{x.get('mask_version')}, results "
                 f"{x.get('colour_result')}/{x.get('print_result')}/{x.get('texture_result')}",
                 "mask_version": x.get("mask_version"),
+                "result_ids": {
+                    COLOUR: x.get("colour_result"),
+                    STRUCTURE: x.get("print_result"),
+                    TEXTURE: x.get("texture_result"),
+                },
             }
         )
     now = sim.current_fingerprint(session, weights)
