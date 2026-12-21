@@ -165,11 +165,12 @@ Requires `colour.kmeans_lab` on the same mask (see "Dependent analyzers" below).
 
 *Changed while building (M6):* the plan said Canny thresholds from each item's median L* (the σ = 0.33 rule). That makes edge density incomparable across items, because a dark item gets much lower thresholds than a light one, and its fabric noise starts counting as print. Fixed thresholds mean the same thing for every item. Calibrated on synthetic steps: a sharp L* step of about 10 or more is an edge, steps of 8 or less are not, and noise up to σ = 3 L* adds no edges, on black fabric too (tested).
 
-### Texture and complexity (`texture.glcm_fft`, v1)
+### Texture and complexity (`texture.glcm_fft`, v1.1)
 
+- **Denoise (v1.1):** for the co-occurrence matrix and the entropy only, L* is smoothed with a Gaussian of σ = 1 px, mask-aware (Σ g·L·m ÷ Σ g·m, so the backdrop never bleeds into the item's edge). On the synthetic scenes re-saved as JPEG at quality 95, 85 and 75 the largest change fell from 0.70 to 0.10 bits for entropy and from 0.085 to 0.044 for GLCM homogeneity. The test bounds are 0.15 bits and 0.05. The cost is that independent per-pixel texture (finer than about 2 px) counts as noise: its GLCM contrast falls by more than 90 %, while 8 px stripes keep over 60 % of theirs. Prints in the GLCM contrast become smaller numbers overall (about half on the leopard fixtures).
 - Grey-level co-occurrence matrix on L* quantised to 32 levels, distances {1, 4}, angles {0°, 45°, 90°, 135°}, masked pixel pairs only. Contrast, homogeneity, energy, correlation. Implemented in NumPy (no extra dependency) and tested against hand-computed matrices.
 - Shannon entropy of the L* histogram (64 bins), in bits.
-- FFT of an L* patch: **the largest square that fits entirely inside the item** (chessboard distance transform), mean removed, 2-D Hann window. Share of spectral energy above 0.1 cycles/px; dominant period from the peak of the radially averaged power spectrum (rings ≥ 2), with its prominence (peak ÷ median ring). Periods with prominence below 3 are shown as "no clear repeat".
+- FFT of an L* patch: **the largest square that fits entirely inside the item** (chessboard distance transform), mean removed, 2-D Hann window, on unsmoothed L*. **High-frequency energy (v1.1)** is an RMS amplitude in L* units: by Parseval, √(Σ power above 0.1 cycles/px ÷ (n² · Σ w²)), which divides out the window's loss of energy (tested on sines of known amplitude). The AC RMS of the whole patch is stored beside it, and so is the share of spectral energy above 0.1 cycles/px (v1.0's measure, kept for reference). Dominant period from the peak of the radially averaged power spectrum (rings ≥ 2), with its prominence (peak ÷ median ring). Periods with prominence below 3 are shown as "no clear repeat".
 - Stored: the GLCM table (8 matrices' statistics), the radial profile, the patch position and a 128 px log-power spectrum image.
 
 *Changed while building (M6):* the plan said a "masked, windowed patch". Masking inside the patch puts a hard edge (the item's outline) into the transform and adds energy at every frequency, so the patch is now a square fully inside the item.
@@ -182,27 +183,26 @@ An analyzer can `require` others. The pipeline runs them in dependency order and
 
 Computed on request from stored results (`GET /api/collection/print`), never stored: six metrics (edge density, motif density, RMS contrast, L* entropy, GLCM contrast, high-frequency energy) become z-scores within the collection (population sd); the index is Σ wᵢ·zᵢ ÷ Σ wᵢ, equal weights by default, set per request. It needs at least 3 specimens with every weighted metric, and a metric with no spread contributes z = 0. It is relative to the collection and changes when the collection does.
 
-Known limitation, seen in the M6 end-to-end run: high-frequency energy is a *share*, so on a plain item, where the print contributes almost no power, sensor noise and weave make up most of what is left. The two plain test items scored 0.93 and 0.94, against about 0.23 for the leopard prints. Their period values (15 px, 24.5 px) are noise too, which is why the UI shows "no clear repeat" when prominence is below 3. With equal weights the other five metrics still put plain items last, but anyone raising the weight on high-frequency energy should know this. A fix (such as weighting the share by total AC power) would be a method version bump, planned for later.
+Fixed in v1.1 (M12): in v1.0 high-frequency energy was a *share*. On a plain item, where the print contributes almost no power, sensor noise and weave make up most of what is left, so the two plain test items scored 0.93 and 0.94 against about 0.23 for the leopard prints. Since v1.1 the index, similarity and styling rules use the RMS instead, which weights the share by the patch's total AC power: the plain black fixture scores 0.98 L* (its noise level), the prints 8–11 L*. The share is still shown, labelled as reference. Period values on plain items are still noise, which is why the UI shows "no clear repeat" when prominence is below 3.
 
-### Features and similarity (`features v1.0.0`, `similarity v1.0.0`)
+### Features and similarity (`features v1.1.0`, `similarity v1.1.0`)
 
-Computed for the collection, not per item (`services/similarity.py`), from each specimen's current colour, print and texture results. Specimens without all three are left out and listed with the reason.
+Computed for the collection, not per item (`services/similarity.py`), from each specimen's current colour, print and texture results. Specimens without all three are left out and listed with the reason. So is a specimen with any of the three from an older analyzer version ("measured with an older method version; run make remeasure"), because its numbers mean something else.
 
-- **features v1**, per specimen:
+- **features v1.1**, per specimen (v1.1: high-frequency energy as RMS replaces the share):
   - palette: the colour clusters (CIELAB centre and share);
-  - eight texture scalars: edge density, motif density, print scale = ln(1 + median motif diameter in px; 0 with no motifs), RMS contrast, L* entropy, GLCM contrast, GLCM homogeneity and high-frequency share. They are standardised within the collection (population sd; sd 0 gives z 0), and the scaler is stored.
+  - eight texture scalars: edge density, motif density, print scale = ln(1 + median motif diameter in px; 0 with no motifs), RMS contrast, L* entropy, GLCM contrast, GLCM homogeneity and high-frequency energy (RMS L*). They are standardised within the collection (population sd; sd 0 gives z 0), and the scaler is stored.
   - The CIELAB histogram stays in the colour result; v1 does not use it, because the palette EMD already compares colour distributions with a perceptual ground distance.
 - **Palette distance:** Earth Mover's Distance between the two palettes, with shares as mass and CIEDE2000 as the ground distance (`cv2.EMD`, `DIST_USER`). It is in ΔE₀₀: the mean colour change of the cheapest way to repaint one palette into the other.
 - **Texture distance:** Euclidean distance between the z-scored vectors.
 - **Similarity:** S = 1 − (w_p · d_p ÷ max d_p + w_t · d_t ÷ max d_t) ÷ (w_p + w_t), where each max is the largest distance in the collection. Defaults are w_p 0.6 and w_t 0.4; weights are set per request. Scores are relative: adding a specimen can change every score. At least 3 specimens are needed.
 - **Shared colours:** EMD flows between colours at most 5 ΔE₀₀ apart.
-- **Near-duplicates:** pairs at or above a threshold. By default it is the upper Tukey fence of all pair similarities, Q3 + 1.5 × IQR; the owner can set it on any request, without recomputing.
+- **Near-duplicates:** pairs at or above a threshold. By default it is the upper Tukey fence of all pair similarities, Q3 + 1.5 × IQR. On a small collection the fence can be 1 or more, so no pair could ever be flagged (in the M7 end-to-end run it was 1.9). Then, since similarity v1.1 (decided 2026-12-21), the threshold is the 95th percentile of the pair similarities (NumPy's linear interpolation). Which rule was used is stored with the threshold (`rule`: `fence` or `p95`, with both values) and stated wherever the threshold appears: the Similarity and Compare pages, Studio comparison scenes and the redundancy finding. The fallback flags the top 5 % of pairs by construction, so on a small collection a near-duplicate means *most alike here*, not *alike in absolute terms*. The owner can set a threshold on any request, without recomputing.
 - **Order:** average-linkage clustering on 1 − S, optimal leaf order (SciPy).
 - **Map:** principal coordinates (classical MDS, i.e. PCA on the distance matrix 1 − S). Two axes, each with its share of the variation. It is deterministic, so no seed is involved; t-SNE stays a later option.
 - **Snapshots:** every result above is stored in `collection_snapshots` under a fingerprint of method versions, weights and the input result ids, and reused while those are unchanged. Studio comparison scenes pin a snapshot and go stale when the collection's current fingerprint differs.
 - **Known limitations:**
-  - Sizes and frequencies are in working pixels. A crop that is resampled back to full size reads as a softer texture: in the test fixtures it lost to a different leopard item made with the same recipe. A plain crop into the garment is correctly the nearest neighbour. In the M7 end-to-end run, a crop of the coat photograph re-saved as JPEG (quality 92) was nearest on palette alone (0.995). At default weights it came second, 0.971 against 0.974, to a bag made with the same synthetic leopard recipe. Re-compression shifted the noise-sensitive texture features: L* entropy rose 0.2 bits (z +0.37) and GLCM homogeneity at distance 1 changed by z −0.18. A later texture version could denoise before those two measures.
-  - High-frequency share is inflated on plain items (see Print Intensity Index), which pulls plain items together on texture.
+  - Sizes and frequencies are in working pixels. A crop that is resampled back to full size reads as a softer texture: in the test fixtures it lost to a different leopard item made with the same recipe. A plain crop into the garment is correctly the nearest neighbour. In the M7 end-to-end run, a crop of the coat photograph re-saved as JPEG (quality 92) was nearest on palette alone (0.995). At default weights it came second, 0.971 against 0.974, to a bag made with the same synthetic leopard recipe. Re-compression shifted the noise-sensitive texture features: L* entropy rose 0.2 bits (z +0.37) and GLCM homogeneity at distance 1 changed by z −0.18. texture.glcm_fft v1.1 denoises before those two measures (see Texture).
 
 ## Experiments as plug-ins
 
@@ -225,14 +225,17 @@ class ExperimentDef:                     # backend/wardrobe_lab/experiments/__in
 - Frontend experiments register their routes in `src/experiments/<id>_<slug>/index.ts`, listed in `src/experiments/index.ts`.
 - Adding an analyzer or experiment requires no change to shared modules beyond registration.
 
-### Experiment 001 (`e001_obsession`, v1.0.0)
+### Experiment 001 (`e001_obsession`, v1.1.0)
+
+v1.1: redundancy uses the similarity v1.1 threshold (95th-percentile fallback) and states the rule; it reads features v1.1.
+
 
 Metric definitions are in `EXPERIMENTS.md`; the implementation is `experiments/e001_obsession/metrics.py` (pure functions, hand-checked in `tests/test_e001_metrics.py`) and `compute.py`.
 
 - **Print pieces:** every specimen whose recorded print family is not `none` (unrecorded families count as print and are listed). Partner pieces are excluded from every print metric and listed as excluded.
 - **Minimums:** 3 measured print pieces for measured findings; 3 recorded families for the family mix; 10 dated pieces with an index for escalation; 1 piece with wears and a date for wear rate. Below them the finding says what is missing; it never shows a number.
 - **Collection palette:** identical colours are merged first (summed weight), then weighted k-means (seed 42, single-threaded so near-ties cannot flip between runs), k = 2…8 by silhouette.
-- **Redundancy and distinctiveness** use similarity v1 with the default weights over the print pieces only, computed in memory (not stored as a separate similarity snapshot).
+- **Redundancy and distinctiveness** use similarity v1.1 with the default weights over the print pieces only, computed in memory (not stored as a separate similarity snapshot).
 - **Print Intensity Index:** the M6 index with equal weights over its six metrics, z-scored within the print pieces.
 - **Obsession Profile:** five percentiles, each against a seeded null reference (1,000 draws; escalation uses its 10,000 permutations), mid-rank, oriented so that higher means narrower or more repetitive than chance: palette concentration (H vs a flat Dirichlet over the same k), ground sameness (median ground ΔE00 vs grounds drawn from all the collection's colours), redundancy (textures re-paired at random with palettes, same threshold), escalation (ρ vs shuffled dates), family loyalty (Shannon H vs uniform families). No combined score.
 
@@ -396,6 +399,17 @@ The MP4's frames are deterministic, but encoder bytes can differ between machine
 Comparison is exact by default (`--rtol`/`--atol` allow a float tolerance, and the report states it). A step stored by an older method version is *skipped*, not failed, since a version bump declares a changed output; snapshots made from results that have since been replaced are skipped too. `--all` checks every stored mask and result version, not only the current ones. A changed upstream value shows as a difference both where it was stored and in every snapshot computed from it. Exit status 1 if anything differs.
 
 `make reproduce-fixtures` runs it on a collection built from scratch by `backend/scripts/seed_fixtures.py`: five synthetic product photos uploaded through the API, one owner-corrected mask, one owner-chosen k, records, similarity, Experiment 001 at a fixed reference date, outfits and a storyboard. CI runs this on every push.
+
+### Remeasuring after a method change
+
+`make remeasure` (`python -m wardrobe_lab.cli remeasure`, `services/remeasure.py`) brings stored data up to the current method versions without overwriting anything:
+
+1. It finds every item whose current result of a registered analyzer, on its current mask, is from an older version.
+2. It re-runs those analyzers and every analyzer that depends on them, in dependency order, keeping owner overrides. The new results become current. The old results stay stored, so Studio scenes pinned to them show *stale*.
+3. It recomputes the similarity snapshot at default weights, and each experiment with the parameters (reference date) of its latest stored run.
+4. It writes a before → after report to `data/reports/remeasure-<time>.md` and `.json`: each re-run result's summary values, the near-duplicate threshold (with its rule) and pairs, and every finding. "Before" is the latest stored snapshot of the same kind, whatever version made it.
+
+`ARGS=--dry-run` only lists what is outdated; `ARGS="--item 3"` limits it to some items. Outfit recommendations are not stored ahead of time: they use the new results the next time Outfits opens. After `remeasure`, `make reproduce` checks the new results and skips the old ones. Uploads after a version bump are measured with the new version straight away; until `remeasure` runs, items still on the old version are left out of similarity and Experiment 001, with the reason shown.
 
 `export-methods` writes JSON with the software versions, every method and its parameters, and for each storyboard (one episode) every scene's sources: result ids, versions, parameters and owner overrides, mask parameters and corrections, snapshot parameters, and the styling rules' text and hash.
 

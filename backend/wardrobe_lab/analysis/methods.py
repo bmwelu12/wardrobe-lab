@@ -89,7 +89,8 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 + "): Earth Mover's Distance between palettes in ΔE00, Euclidean distance "
                 "between z-scored print and texture features, each divided by its largest "
                 "value in the collection and combined with weights. Near-duplicates above a "
-                "Tukey fence (Q3 + 1.5 × IQR) or your threshold; average-linkage order; "
+                "Tukey fence (Q3 + 1.5 × IQR), or the 95th percentile of pair similarities "
+                "when the fence is 1 or more, or your threshold; average-linkage order; "
                 "principal-coordinates map."
             ),
             params={
@@ -97,6 +98,7 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "texture_features": list(sim.TEXTURE_KEYS),
                 "shared_delta_e00": sim.SHARED_DELTA_E00,
                 "min_specimens": sim.MIN_N,
+                "near_duplicate_fallback_percentile": sim.FALLBACK_PERCENTILE,
                 "linkage": "average, optimal leaf order",
                 "map": "classical MDS on 1 − similarity",
             },
@@ -105,8 +107,9 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "adding a specimen can change every score.",
                 "Sizes and frequencies are in working pixels: the same print photographed "
                 "closer or resampled reads as a different texture.",
-                "High-frequency energy is inflated on plain items (noise), which pulls plain "
-                "items together on texture.",
+                "The 95th-percentile fallback flags the top 5 % of pairs by construction: on "
+                "a small collection, near-duplicate means most alike here, not alike in "
+                "absolute terms.",
             ),
         )
     )
@@ -137,8 +140,9 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "Every measured finding inherits the limits of the analyzers behind it: "
                 "lighting, one photograph per piece, sizes in pixels.",
                 "The near-duplicate threshold comes from the collection's own similarity "
-                "distribution; on a small collection it can rise above 1, so no pair is "
-                "flagged. The redundancy curve shows every threshold.",
+                "distribution; on a small collection the fence can rise above 1, and the "
+                "95th percentile is used instead, which flags the most alike pairs whatever "
+                "they are. The redundancy curve shows every threshold.",
                 "Null references are simple: random shares, random grounds from the "
                 "collection's colours, re-paired textures, uniform print families, shuffled "
                 "dates. A percentile says how unusual a value is against that model only.",

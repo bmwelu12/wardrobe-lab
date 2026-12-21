@@ -99,7 +99,7 @@ def test_index_needs_three_complete_specimens_and_handles_ties() -> None:
         "contrast_rms",
         "entropy_bits",
         "glcm_contrast",
-        "high_freq_share",
+        "high_freq_rms",
     )
     rows = [Row(1, dict.fromkeys(keys, 1.0)), Row(2, dict.fromkeys(keys, 3.0))]
     assert all(r["index"] is None for r in index(rows, {})["rows"])

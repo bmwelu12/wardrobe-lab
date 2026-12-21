@@ -100,6 +100,10 @@ def _threshold(values: dict[str, Any], owner: float | None) -> SimilarityThresho
         value=auto["value"] if owner is None else owner,
         rule="auto" if owner is None else "owner",
         auto=auto["value"],
+        auto_rule=auto.get("rule", "fence"),
+        auto_rule_text=sim.threshold_rule_text(auto),
+        fence=auto.get("fence", auto["value"]),
+        p95=auto.get("p95"),
         q1=auto["q1"],
         q3=auto["q3"],
         iqr=auto["iqr"],
@@ -113,7 +117,14 @@ def collection_similarity(
     texture: TextureW = None,
     threshold: Annotated[
         float | None,
-        Query(ge=0, le=1, description="near-duplicate threshold; default Q3 + 1.5 IQR"),
+        Query(
+            ge=0,
+            le=1,
+            description=(
+                "near-duplicate threshold; default Q3 + 1.5 IQR, "
+                "or the 95th percentile when that is 1 or more"
+            ),
+        ),
     ] = None,
 ) -> SimilarityOut:
     """The similarity matrix of every specimen with print measured, computed once per set of
@@ -194,6 +205,7 @@ def item_neighbours(
         weights=v["weights"],
         n=len(v["item_ids"]),
         threshold=v["threshold"]["value"],
+        threshold_rule=sim.threshold_rule_text(v["threshold"]),
         neighbours=[
             Neighbour(
                 rank=rank,
@@ -258,6 +270,7 @@ def compare(
         rank_of_a_for_b=_rank(v, j, i),
         n=len(v["item_ids"]),
         threshold=v["threshold"]["value"],
+        threshold_rule=sim.threshold_rule_text(v["threshold"]),
         near_duplicate=v["similarity"][i][j] >= v["threshold"]["value"],
         flows=sorted(flows, key=lambda f: -f.mass),
         shared=[ColourFlow(**f) for f in sim.shared_colours(flow, cost)],

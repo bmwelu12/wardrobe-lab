@@ -148,6 +148,7 @@ class PrintSummary(BaseModel):
     entropy_bits: float | None = None
     glcm_contrast: float | None = None
     glcm_homogeneity: float | None = None
+    high_freq_rms: float | None = None
     high_freq_share: float | None = None
     period_px: float | None = None
     failure_reason: str | None = None
@@ -477,6 +478,7 @@ class SceneTexture(BaseModel):
     entropy_bits: float
     glcm_contrast: float
     glcm_homogeneity: float
+    high_freq_rms: float | None = None
     high_freq_share: float | None
     period_px: float | None
     peak_prominence: float | None
@@ -541,6 +543,7 @@ class SceneCompare(BaseModel):
     n: int
     weights: dict[str, float]
     threshold: float
+    threshold_rule: str = ""
     shared_delta_e00: float
     items: list[CompareItem]
     pairs: list[ComparePair]
@@ -783,6 +786,8 @@ class Patch(BaseModel):
 
 class Fft(BaseModel):
     patch: Patch | None
+    high_freq_rms: float | None = None  # texture.glcm_fft 1.1 and later
+    ac_rms: float | None = None  # texture.glcm_fft 1.1 and later
     high_freq_share: float | None
     period_px: float | None
     peak_prominence: float | None
@@ -894,6 +899,12 @@ class SimilarityThreshold(BaseModel):
     value: float
     rule: Literal["auto", "owner"]
     auto: float
+    # How the automatic threshold was chosen (similarity 1.1): the Tukey fence, or the 95th
+    # percentile when the fence is 1 or more.
+    auto_rule: Literal["fence", "p95"] = "fence"
+    auto_rule_text: str = ""
+    fence: float
+    p95: float | None = None
     q1: float
     q3: float
     iqr: float
@@ -967,6 +978,7 @@ class NeighboursOut(BaseModel):
     weights: dict[str, float]
     n: int
     threshold: float
+    threshold_rule: str = ""
     neighbours: list[Neighbour]
 
 
@@ -1003,6 +1015,7 @@ class CompareOut(BaseModel):
     rank_of_a_for_b: int
     n: int
     threshold: float
+    threshold_rule: str = ""
     near_duplicate: bool
     flows: list[ColourFlow]
     shared: list[ColourFlow]

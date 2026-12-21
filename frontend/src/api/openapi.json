@@ -745,6 +745,11 @@
             "title": "Threshold",
             "type": "number"
           },
+          "threshold_rule": {
+            "default": "",
+            "title": "Threshold Rule",
+            "type": "string"
+          },
           "weights": {
             "additionalProperties": {
               "type": "number"
@@ -1366,6 +1371,28 @@
       },
       "Fft": {
         "properties": {
+          "ac_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ac Rms"
+          },
+          "high_freq_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Rms"
+          },
           "high_freq_share": {
             "anyOf": [
               {
@@ -3040,6 +3067,11 @@
             "title": "Threshold",
             "type": "number"
           },
+          "threshold_rule": {
+            "default": "",
+            "title": "Threshold Rule",
+            "type": "string"
+          },
           "weights": {
             "additionalProperties": {
               "type": "number"
@@ -3735,6 +3767,17 @@
               }
             ],
             "title": "Glcm Homogeneity"
+          },
+          "high_freq_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Rms"
           },
           "high_freq_share": {
             "anyOf": [
@@ -4985,6 +5028,11 @@
             "title": "Threshold",
             "type": "number"
           },
+          "threshold_rule": {
+            "default": "",
+            "title": "Threshold Rule",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "string"
@@ -6075,6 +6123,17 @@
             "title": "Glcm Homogeneity",
             "type": "number"
           },
+          "high_freq_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Rms"
+          },
           "high_freq_share": {
             "anyOf": [
               {
@@ -6688,9 +6747,38 @@
             "title": "Auto",
             "type": "number"
           },
+          "auto_rule": {
+            "default": "fence",
+            "enum": [
+              "fence",
+              "p95"
+            ],
+            "title": "Auto Rule",
+            "type": "string"
+          },
+          "auto_rule_text": {
+            "default": "",
+            "title": "Auto Rule Text",
+            "type": "string"
+          },
+          "fence": {
+            "title": "Fence",
+            "type": "number"
+          },
           "iqr": {
             "title": "Iqr",
             "type": "number"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95"
           },
           "q1": {
             "title": "Q1",
@@ -6717,6 +6805,7 @@
           "value",
           "rule",
           "auto",
+          "fence",
           "q1",
           "q3",
           "iqr"
@@ -7717,7 +7806,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.11.0"
+    "version": "0.12.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8945,7 +9034,7 @@
             }
           },
           {
-            "description": "near-duplicate threshold; default Q3 + 1.5 IQR",
+            "description": "near-duplicate threshold; default Q3 + 1.5 IQR, or the 95th percentile when that is 1 or more",
             "in": "query",
             "name": "threshold",
             "required": false,
@@ -8960,7 +9049,7 @@
                   "type": "null"
                 }
               ],
-              "description": "near-duplicate threshold; default Q3 + 1.5 IQR",
+              "description": "near-duplicate threshold; default Q3 + 1.5 IQR, or the 95th percentile when that is 1 or more",
               "title": "Threshold"
             }
           }

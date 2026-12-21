@@ -79,7 +79,14 @@ def test_threshold_flags(lab: tuple[TestClient, dict[str, int]]) -> None:
     auto = client.get("/api/similarity").json()
     assert auto["threshold"]["rule"] == "auto"
     t = auto["threshold"]
-    assert t["auto"] == pytest.approx(t["q3"] + 1.5 * t["iqr"])
+    assert t["fence"] == pytest.approx(t["q3"] + 1.5 * t["iqr"])
+    # Six specimens: the fence is above 1, so the 95th percentile is the threshold.
+    assert t["fence"] >= 1 and t["auto_rule"] == "p95" and t["auto"] == t["p95"] < 1
+    assert "95th percentile" in t["auto_rule_text"]
+    # ...and the near-duplicate the fixture contains, the cropped copy, is flagged.
+    pairs = {(p["a"], p["b"]) for p in auto["near_duplicates"]}
+    coat, crop = sorted((ids["leopard coat"], ids["crop"]))
+    assert (coat, crop) in pairs
     n = len(ids)
     assert (
         len(client.get("/api/similarity?threshold=0").json()["near_duplicates"]) == n * (n - 1) // 2

@@ -212,7 +212,7 @@ def test_pattern_scene_reads_print_and_texture(client: TestClient) -> None:
     assert s["tokens"]["motifs"]["value"] == f"{sv['motifs']['count']:,}"
     assert s["tokens"]["edge_density"]["value"] == f"{sv['edges']['density'] * 100:.1f}%"
     assert s["tokens"]["motifs"]["source"].startswith("print.structure v1.0.0")
-    assert s["tokens"]["entropy"]["source"].startswith("texture.glcm_fft v1.0.0")
+    assert s["tokens"]["entropy"]["source"].startswith("texture.glcm_fft v1.1.0")
     assert s["data"]["print"]["edges"].endswith(f"/results/{pr['structure']['id']}/files/edges")
     assert s["data"]["texture"]["patch"] == tv["fft"]["patch"]
     assert len(s["data"]["print"]["motifs"]) <= 400

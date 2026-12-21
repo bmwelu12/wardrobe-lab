@@ -81,6 +81,7 @@ PRINT_KEYS = (
     "entropy_bits",
     "glcm_contrast",
     "glcm_homogeneity",
+    "high_freq_rms",
     "high_freq_share",
     "period_px",
 )

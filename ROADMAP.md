@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21; M12 in progress.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21. M12 built, awaiting your approval.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -88,7 +88,7 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 
 **How changed methods are handled.** Any change to a method's output is a version bump. Stored results are never overwritten: `make reproduce` skips (does not fail) results from an older version, a new `make remeasure` re-runs them as new versions, and its report shows every finding's value before and after. Studio scenes pinned to the old results show *stale* until you update them, as now.
 
-### M12 — Method fixes from Phase 1
+### M12 — Method fixes from Phase 1 (built)
 - `texture.glcm_fft v1.1`: high-frequency energy weighted by total AC power, so plain items stop scoring highest (ARCHITECTURE.md, "Known limitation"). A light, stated denoise before L* entropy and GLCM homogeneity, so a JPEG re-save moves them less.
 - `similarity v1.1`, near-duplicate threshold: on small collections the Tukey fence (Q3 + 1.5 × IQR) can exceed 1, so nothing is ever flagged. Proposal: when the fence is ≥ 1, fall back to the 95th percentile of pair similarities, and say which rule was used wherever the threshold appears.
 - `make remeasure` (CLI `remeasure`): re-runs outdated steps in dependency order, keeps the old versions, and writes a before → after report of results and findings.

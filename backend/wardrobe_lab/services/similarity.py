@@ -1,13 +1,17 @@
-"""Collection similarity: features v1 and similarity v1 (ARCHITECTURE.md, "Features and
+"""Collection similarity: features v1.1 and similarity v1.1 (ARCHITECTURE.md, "Features and
 similarity"; REQUIREMENTS §5).
 
-features v1, per specimen, read from its current stored results:
+features v1.1, per specimen, read from its current stored results (each at the analyzer's
+current version; an item measured with an older version is left out until `remeasure`):
   - palette: the colour clusters (CIELAB centre and share) of `colour.kmeans_lab`;
   - texture: eight print and texture scalars (TEXTURE_FEATURES), standardised within the
     collection (z = (x − mean) ÷ sd, population sd; sd = 0 gives z = 0). The scaler is
     stored with the snapshot.
 
-similarity v1, per pair (a, b):
+features v1.1 replaces the high-frequency share with the high-frequency energy (RMS L*) of
+texture.glcm_fft 1.1.
+
+similarity v1.1, per pair (a, b):
   - palette distance: Earth Mover's Distance between the two palettes, shares as mass,
     CIEDE2000 as ground distance (`cv2.EMD`). Units: ΔE00. It is the average colour
     difference the cheapest "repainting" of one palette into the other has to make.
@@ -18,7 +22,10 @@ similarity v1, per pair (a, b):
 Similarity is relative to the collection: adding a specimen can change every score.
 
 Near-duplicates: pairs at or above a threshold; by default Q3 + 1.5 × IQR of all pair
-similarities (a Tukey outlier fence), or a value the owner sets.
+similarities (a Tukey outlier fence), or a value the owner sets. On small collections the
+fence can be 1 or more, so no pair could ever be flagged; then (v1.1) the threshold is the
+95th percentile of the pair similarities instead (linear interpolation), and the rule used
+is stored with the threshold.
 Order: average-linkage hierarchical clustering on 1 − similarity, optimal leaf order.
 Map: principal coordinates (classical MDS, i.e. PCA on the distance matrix 1 − similarity),
 two axes; deterministic, no random seed involved.
@@ -42,11 +49,13 @@ from scipy.spatial.distance import squareform
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from wardrobe_lab.analysis.base import REGISTRY
 from wardrobe_lab.analysis.colour_space import delta_e00
 from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item
 
-FEATURES_VERSION = "1.0.0"
-SIMILARITY_VERSION = "1.0.0"
+FEATURES_VERSION = "1.1.0"
+SIMILARITY_VERSION = "1.1.0"
+FALLBACK_PERCENTILE = 95.0
 DEFAULT_WEIGHTS: dict[str, float] = {"palette": 0.6, "texture": 0.4}
 MIN_N = 3
 SHARED_DELTA_E00 = 5.0  # palette colours this close count as shared
@@ -61,7 +70,7 @@ TEXTURE_FEATURES: tuple[tuple[str, str, str, str], ...] = (
     ("entropy_bits", "L* entropy", "bits", "texture.glcm_fft"),
     ("glcm_contrast", "GLCM contrast", "levels²", "texture.glcm_fft"),
     ("glcm_homogeneity", "GLCM homogeneity", "0–1", "texture.glcm_fft"),
-    ("high_freq_share", "High-frequency energy", "share above 0.1 cycles/px", "texture.glcm_fft"),
+    ("high_freq_rms", "High-frequency energy", "RMS L* above 0.1 cycles/px", "texture.glcm_fft"),
 )
 TEXTURE_KEYS = tuple(f[0] for f in TEXTURE_FEATURES)
 
@@ -89,10 +98,12 @@ class Specimen:
 
 
 def texture_features(structure: Mapping[str, Any], texture: Mapping[str, Any]) -> dict[str, float]:
-    """The eight texture scalars from full `print.structure` and `texture.glcm_fft` values."""
+    """The eight texture scalars, plus the high-frequency share, from full `print.structure`
+    and `texture.glcm_fft` values."""
     motifs = structure["motifs"]
     diameter = motifs.get("diameter_median_px") or 0.0  # no motifs: print scale 0
-    hf = texture["fft"]["high_freq_share"]
+    fft = texture["fft"]
+    hf, hf_rms = fft["high_freq_share"], fft.get("high_freq_rms")
     return {
         "edge_density": float(structure["edges"]["density"]),
         "motif_density": float(motifs["density_per_10k"]),
@@ -101,6 +112,8 @@ def texture_features(structure: Mapping[str, Any], texture: Mapping[str, Any]) -
         "entropy_bits": float(texture["entropy_bits"]),
         "glcm_contrast": float(texture["glcm"]["mean"]["contrast"]),
         "glcm_homogeneity": float(texture["glcm"]["mean"]["homogeneity"]),
+        "high_freq_rms": 0.0 if hf_rms is None else float(hf_rms),
+        # Not a similarity feature (v1.1); kept for styling rules that name it.
         "high_freq_share": 0.0 if hf is None else float(hf),
     }
 
@@ -198,10 +211,32 @@ def standardise(
     }
 
 
-def auto_threshold(values: NDArray[np.float64]) -> dict[str, float]:
-    q1, q3 = (float(x) for x in np.percentile(values, [25, 75]))
+def auto_threshold(values: NDArray[np.float64]) -> dict[str, Any]:
+    """The Tukey fence Q3 + 1.5 × IQR; when that is ≥ 1 (no pair could reach it), the 95th
+    percentile of the pair similarities. `rule` says which: "fence" or "p95"."""
+    q1, q3, p95 = (float(x) for x in np.percentile(values, [25, 75, FALLBACK_PERCENTILE]))
     iqr = q3 - q1
-    return {"value": q3 + 1.5 * iqr, "q1": q1, "q3": q3, "iqr": iqr}
+    fence = q3 + 1.5 * iqr
+    rule = "fence" if fence < 1.0 else "p95"
+    return {
+        "value": fence if rule == "fence" else p95,
+        "rule": rule,
+        "fence": fence,
+        "p95": p95,
+        "q1": q1,
+        "q3": q3,
+        "iqr": iqr,
+    }
+
+
+def threshold_rule_text(threshold: Mapping[str, Any]) -> str:
+    """One line on how the automatic threshold was chosen, for figures and findings."""
+    if threshold.get("rule") == "p95":
+        return (
+            f"95th percentile of pair similarities ({threshold['value']:.3f}); the fence "
+            f"Q3 + 1.5 × IQR was {threshold['fence']:.3f}, which no pair can reach"
+        )
+    return f"Q3 + 1.5 × IQR of pair similarities ({threshold['value']:.3f})"
 
 
 def _order(dist: NDArray[np.float64]) -> list[int]:
@@ -333,6 +368,15 @@ TEXTURE = "texture.glcm_fft"
 KIND = "similarity"
 
 
+OUTDATED = "measured with an older method version; run make remeasure"
+
+
+def outdated(result: AnalysisResult) -> bool:
+    """True when the result is from an older version than the registered analyzer."""
+    a = REGISTRY.get(result.analyzer)
+    return a is not None and result.version != a.version
+
+
 def current_inputs(item: Item) -> tuple[AnalysisResult, AnalysisResult, AnalysisResult] | str:
     """The current colour, print and texture results of an item, or why there are none."""
     mask = item.current_mask
@@ -353,6 +397,8 @@ def current_inputs(item: Item) -> tuple[AnalysisResult, AnalysisResult, Analysis
         return "print not measured"
     if s.status != "ok" or t.status != "ok":
         return "print measurement failed"
+    if any(outdated(r) for r in (c, s, t)):
+        return OUTDATED
     return c, s, t
 
 

@@ -53,7 +53,7 @@ Examples, to be replaced:
 | **Ground-colour spread** | measured | Median pairwise ΔE₀₀ between the items' ground colours. | Low → the same base again and again |
 | **Redundancy rate** | measured | Share of items whose nearest neighbour's similarity exceeds the near-duplicate threshold (default chosen from the similarity distribution: Q3 + 1.5 × IQR, fixed and stated per run). | How many pieces are "another one of those" |
 | **Distinctiveness** | measured | Per item: 1 − similarity to its nearest neighbour. | The most and least unique pieces |
-| **Print Intensity Index** | measured | Mean of z-scores (within the print pieces) of edge density, motif density, RMS contrast, L* entropy, GLCM contrast and high-frequency energy: the M6 index with equal weights. Weights shown and configurable on the Archive. | Boldness ranking |
+| **Print Intensity Index** | measured | Mean of z-scores (within the print pieces) of edge density, motif density, RMS contrast, L* entropy, GLCM contrast and high-frequency energy (RMS L*, texture v1.1): the M6 index with equal weights. Weights shown and configurable on the Archive. | Boldness ranking |
 | **Print-family mix** | recorded | Counts and shares by recorded print family; Shannon diversity of families. | Leopard loyalty vs range |
 | **Escalation** | measured × recorded | Spearman correlation between acquisition date (recorded) and Print Intensity Index (measured), with a permutation p-value (10,000 permutations, seed 42). Shown only if ≥ 10 items have dates. | Is the obsession getting louder? |
 | **Wear rate** | recorded | Times worn ÷ months owned, if recorded. | Love vs hoarding |
@@ -71,7 +71,7 @@ There is deliberately **no single "obsession score"**: combining unlike quantiti
   - family loyalty: Shannon H when every piece's family is drawn uniformly from the nine print families (100 − percentile).
 - **Wear rate** uses months = days ÷ 30.4375, up to a reference date (today by default) that is part of the run's fingerprint.
 - **Print share** is shown only once at least one piece has a recorded print family; unrecorded pieces are counted as print in the measured findings and listed.
-- **Near-duplicate threshold:** the Tukey fence can exceed 1 on a small collection (seen at 1.2–2.0 with 7–8 test pieces), so no piece is flagged. The Findings page says so and the redundancy curve shows the rate at every threshold from 0.50 to 1.00.
+- **Near-duplicate threshold:** the Tukey fence can exceed 1 on a small collection (seen at 1.2–2.0 with 7–8 test pieces), so no piece could be flagged. Since e001 v1.1 (similarity v1.1) the 95th percentile of the pair similarities is used then, and the finding states which rule applied. That flags the most alike pairs of this collection whatever they are, so read it together with the redundancy curve, which shows the rate at every threshold from 0.50 to 1.00.
 
 ### Limitations
 

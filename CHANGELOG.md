@@ -2,6 +2,20 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.12.0 — M12: method fixes from Phase 1
+
+Method versions changed: `texture.glcm_fft` 1.0.0 → 1.1.0, `features` and `similarity` 1.0.0 → 1.1.0, `e001` 1.0.0 → 1.1.0. Run `make remeasure` to bring stored results up to date. Old results are kept, and the report shows every value and finding before → after.
+
+- `texture.glcm_fft` 1.1.0:
+  - New `fft.high_freq_rms`: high-frequency energy as RMS L* above 0.1 cycles/px, weighted by the patch's AC power (Parseval, window-corrected). It replaces the share in the Print Intensity Index, similarity features and Studio pattern scenes (new `{hf_energy}` token). Plain items now score lowest: the plain fixture 0.98 against 8–11 for prints, where under v1.0 it had the highest share, 0.97. The share stays, labelled as reference; styling rules may name either (`high_freq_rms`, `high_freq_share`).
+  - `fft.ac_rms` stored.
+  - Mask-aware Gaussian denoise (σ = 1 px, new parameter `denoise_sigma_px`) before GLCM and entropy. Moves under a JPEG re-save at quality 75–95: entropy ≤ 0.15 bits (was up to 0.70), homogeneity ≤ 0.05 (was up to 0.085). GLCM contrast values are about half what they were.
+- `similarity` 1.1.0:
+  - When the near-duplicate fence Q3 + 1.5 × IQR is 1 or more, the 95th percentile of the pair similarities is the threshold. The API returns `auto_rule`, `auto_rule_text`, `fence` and `p95`, plus `threshold_rule` on neighbours, compare and Studio comparison scenes, and the pages say which rule was used.
+  - Specimens with results from an older analyzer version are left out with a reason, until remeasured.
+- `e001` 1.1.0: the redundancy finding states its threshold rule and uses the fallback.
+- `make remeasure` (`cli remeasure`, `--dry-run`, `--item`): re-runs outdated results in dependency order, keeps the old ones, recomputes the snapshots, and saves a before → after report in `data/reports/`. CI runs `remeasure` then `reproduce` on the fixtures.
+
 ## 0.11.0 — M11: reproducibility and polish
 
 No analyzer, similarity, experiment or styling output changed.

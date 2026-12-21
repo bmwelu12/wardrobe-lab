@@ -4,9 +4,13 @@
                   anything differs (services/reproduce.py)
   export-methods  JSON of every method and its parameters, and for each storyboard
                   (episode) the exact results, versions and parameters it shows
+  remeasure       re-run results made by older method versions, keeping the old ones,
+                  and report every value and finding before → after
+                  (services/remeasure.py)
 
-Both read the data folder of the Settings (WARDROBE_LAB_DATA_DIR or --data-dir) and write
-nothing to it.
+All read the data folder of the Settings (WARDROBE_LAB_DATA_DIR or --data-dir).
+reproduce and export-methods write nothing to it; remeasure adds new results and
+snapshots, and saves its report in <data>/reports/.
 """
 
 from __future__ import annotations
@@ -180,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("export-methods", help="JSON of methods and of each episode's sources")
     e.add_argument("--storyboard", type=int, help="only this storyboard")
     e.add_argument("--out", type=Path, help="write here instead of standard output")
+    m = sub.add_parser("remeasure", help="re-run outdated results and report before → after")
+    m.add_argument("--item", type=int, action="append", help="only these items (repeatable)")
+    m.add_argument("--dry-run", action="store_true", help="list what is outdated; change nothing")
     args = p.parse_args(argv)
 
     settings = Settings(data_dir=args.data_dir) if args.data_dir else Settings()
@@ -202,6 +209,18 @@ def main(argv: list[str] | None = None) -> int:
             if args.json:
                 args.json.write_text(json.dumps(report.as_dict(), indent=2))
             return 0 if report.ok else 1
+        if args.command == "remeasure":
+            from wardrobe_lab.services import remeasure
+
+            rep = remeasure.remeasure(session, store, item_ids=args.item, dry_run=args.dry_run)
+            if args.dry_run:
+                session.rollback()
+                print(rep.text())
+                return 0
+            md, js = remeasure.write(rep, settings.data_dir / "reports")
+            print(rep.text())
+            print(f"Report saved: {md} and {js.name}")
+            return 1 if rep.errors else 0
         data = export_methods(session, settings, args.storyboard)
         session.rollback()
         text = json.dumps(data, indent=2, ensure_ascii=False, default=str)

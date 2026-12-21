@@ -73,6 +73,8 @@ export const printResult: PrintResult = {
       entropy_bits: 4.87,
       fft: {
         patch: { x: 260, y: 300, side: 8 },
+        high_freq_rms: 7.42,
+        ac_rms: 18.1,
         high_freq_share: 0.181,
         period_px: 38.5,
         peak_prominence: 6.2,
@@ -95,7 +97,7 @@ export function printIndex(ids: number[], weights: Record<string, number> = {}):
     "contrast_rms",
     "entropy_bits",
     "glcm_contrast",
-    "high_freq_share",
+    "high_freq_rms",
   ];
   return {
     kind: "measured",
