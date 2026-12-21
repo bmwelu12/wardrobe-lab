@@ -69,7 +69,7 @@ class Collected:
             "null_draws": NULL_DRAWS,
             "k_max": K_MAX,
             "similarity_weights": dict(sim.DEFAULT_WEIGHTS),
-            "features_version": sim.FEATURES_VERSION,
+            "features_version": sim.features_version(self.specimens),
             "similarity_version": sim.SIMILARITY_VERSION,
             "min_n": MIN_N,
             "min_dated": MIN_DATED,
@@ -116,9 +116,7 @@ def collect(session: Session, params: Mapping[str, Any]) -> Collected:
         "version": VERSION,
         "params": out.params,
         "total": out.total_items,
-        "inputs": sorted(
-            (s.item_id, s.colour_result, s.print_result, s.texture_result) for s in specimens
-        ),
+        "inputs": sorted(sim.fp_key(s) for s in specimens),
         "records": [
             (
                 r.item_id,

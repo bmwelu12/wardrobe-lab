@@ -1,15 +1,17 @@
-"""Collection similarity: features v1.1 and similarity v1.1 (ARCHITECTURE.md, "Features and
+"""Collection similarity: features v2 and similarity v1.2 (ARCHITECTURE.md, "Features and
 similarity"; REQUIREMENTS §5).
 
-features v1.1, per specimen, read from its current stored results (each at the analyzer's
-current version; an item measured with an older version is left out until `remeasure`):
-  - palette: the colour clusters (CIELAB centre and share) of `colour.kmeans_lab`;
-  - texture: eight print and texture scalars (TEXTURE_FEATURES), standardised within the
-    collection (z = (x − mean) ÷ sd, population sd; sd = 0 gives z = 0). The scaler is
-    stored with the snapshot.
+features v2, per specimen, read from the current stored results of its photographs (each at
+the analyzer's current version; a photograph measured with an older version leaves the
+specimen out until `remeasure`). Which photographs, by kind: services/views.py.
+  - palette: the colour clusters (CIELAB centre and share) of `colour.kmeans_lab` on the
+    full views (front and back), pooled by pixel count (aggregate_palette);
+  - texture: eight print and texture scalars (TEXTURE_FEATURES) from the print photograph
+    (the detail, else the front), standardised within the collection (z = (x − mean) ÷ sd,
+    population sd; sd = 0 gives z = 0). The scaler is stored with the snapshot.
 
-features v1.1 replaces the high-frequency share with the high-frequency energy (RMS L*) of
-texture.glcm_fft 1.1.
+A specimen with one photograph has exactly the features v1.2 gave it. v1.1 replaced the
+high-frequency share with the high-frequency energy (RMS L*) of texture.glcm_fft 1.1.
 
 features v1.2: a value the analyzer could not measure (the frequency measures need a square
 of at least `fft_min_side` px inside the garment, which a narrow or small garment may not
@@ -57,16 +59,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from wardrobe_lab.analysis.base import REGISTRY
-from wardrobe_lab.analysis.colour_space import delta_e00
+from wardrobe_lab.analysis.colour_space import delta_e00, hex_from_srgb, srgb_from_lab
+from wardrobe_lab.services import views
 from wardrobe_lab.storage import stored_once
-from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item
+from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item, Photo
 
-FEATURES_VERSION = "1.2.0"
+FEATURES_VERSION = "2.0.0"
+# features v2 of specimens with one photograph each are exactly features v1.2, so such a
+# collection keeps the version, fingerprints and snapshots it had (features_version()).
+SINGLE_PHOTO_FEATURES_VERSION = "1.2.0"
 SIMILARITY_VERSION = "1.2.0"
 FALLBACK_PERCENTILE = 95.0
 DEFAULT_WEIGHTS: dict[str, float] = {"palette": 0.6, "texture": 0.4}
 MIN_N = 3
 SHARED_DELTA_E00 = 5.0  # palette colours this close count as shared
+# Colours of different photographs of one specimen this close are pooled as one colour.
+POOL_DELTA_E00 = 5.0
 NEIGHBOURS = 5
 
 # (key, label, unit, source analyzer)
@@ -85,26 +93,54 @@ TEXTURE_FEATURES: tuple[tuple[str, str, str, str], ...] = (
 TEXTURE_KEYS = tuple(f[0] for f in TEXTURE_FEATURES)
 
 
+Palette = tuple[tuple[tuple[float, float, float], float], ...]  # ((L, a, b), share)
+
+
 @dataclass(frozen=True)
 class Specimen:
-    """features v1 of one specimen, with the ids of the results they came from."""
+    """The features of one specimen, with the ids of the results and photographs they came
+    from. `colour_result` is the first colour photograph's result; `colour_results` lists
+    every one pooled into the palette (one for a single photograph)."""
 
     item_id: int
     colour_result: int
     print_result: int
     texture_result: int
-    palette: tuple[tuple[tuple[float, float, float], float], ...]  # ((L, a, b), share)
+    palette: Palette
     texture: Mapping[str, float | None]
     hexes: tuple[str, ...] = ()
+    colour_results: tuple[int, ...] = ()
+    colour_photos: tuple[int, ...] = ()
+    print_photo: int | None = None
 
     @property
-    def inputs(self) -> dict[str, int]:
-        return {
+    def colours(self) -> tuple[int, ...]:
+        return self.colour_results or (self.colour_result,)
+
+    @property
+    def key(self) -> tuple[Any, ...]:
+        """What identifies these features: the item and every result they read."""
+        return (self.item_id, self.colours, self.print_result, self.texture_result)
+
+    @property
+    def inputs(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
             "item": self.item_id,
             "colour": self.colour_result,
             "print": self.print_result,
             "texture": self.texture_result,
         }
+        if len(self.colours) > 1 or self.colour_photos:
+            out["colours"] = list(self.colours)
+            out["photos"] = {"colour": list(self.colour_photos), "print": self.print_photo}
+        return out
+
+
+def input_key(row: Mapping[str, Any]) -> tuple[Any, ...]:
+    """`Specimen.key` of a stored snapshot input (snapshots before features v2 hold one
+    colour result per specimen)."""
+    colours = tuple(int(c) for c in row.get("colours") or [row["colour"]])
+    return (int(row["item"]), colours, int(row["print"]), int(row["texture"]))
 
 
 def texture_features(
@@ -139,6 +175,61 @@ def palette_of(colour: Mapping[str, Any]) -> tuple[tuple[tuple[float, float, flo
 
 def hexes_of(colour: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(str(c["hex"]) for c in colour["clusters"])
+
+
+def aggregate_palette(
+    views: Sequence[Mapping[str, Any]],
+) -> tuple[Palette, tuple[str, ...]]:
+    """One palette from the colour results of several photographs of a specimen.
+
+    Rule (features v2): every cluster carries its pixel count, so a photograph weighs by
+    the isolated area the colour method measured on it. Clusters are taken largest pixel
+    count first (ties: photograph order, then cluster order); each joins the nearest pooled
+    colour within POOL_DELTA_E00 (CIEDE2000) that holds no cluster of the same photograph
+    yet, else starts a new pooled colour. A pooled colour's centre is the pixel-weighted
+    mean of its clusters' CIELAB centres; its share is its pixel count over all pixels.
+    Pooled colours are ordered by share, largest first, so the ground is the largest.
+    Clusters of one photograph are never pooled with each other: the colour method has
+    already decided they are different colours. One photograph passes through unchanged.
+    """
+    if len(views) == 1:
+        return palette_of(views[0]), hexes_of(views[0])
+    clusters = [
+        (int(c["pixel_count"]), v, i, np.array(c["lab"], np.float64), str(c["hex"]))
+        for v, values in enumerate(views)
+        for i, c in enumerate(values["clusters"])
+    ]
+    clusters.sort(key=lambda c: (-c[0], c[1], c[2]))
+    pooled: list[dict[str, Any]] = []
+    for count, v, _, lab, hx in clusters:
+        best, best_de = None, POOL_DELTA_E00
+        for p in pooled:
+            if v in p["views"]:
+                continue
+            de = float(delta_e00(lab, p["lab"]))
+            if de <= best_de:
+                best, best_de = p, de
+        if best is None:
+            pooled.append({"count": count, "lab": lab, "views": {v}, "hexes": [hx]})
+        else:
+            total = best["count"] + count
+            best["lab"] = (best["lab"] * best["count"] + lab * count) / total
+            best["count"] = total
+            best["views"].add(v)
+            best["hexes"].append(hx)
+    total = sum(p["count"] for p in pooled)
+    pooled.sort(key=lambda p: -p["count"])
+    palette: list[tuple[tuple[float, float, float], float]] = []
+    hexes: list[str] = []
+    for p in pooled:
+        centre = (float(p["lab"][0]), float(p["lab"][1]), float(p["lab"][2]))
+        palette.append((centre, p["count"] / total))
+        if len(p["hexes"]) == 1:
+            hexes.append(p["hexes"][0])
+        else:
+            rgb, _ = srgb_from_lab(np.array(p["lab"], np.float64))
+            hexes.append(hex_from_srgb(rgb))
+    return tuple(palette), tuple(hexes)
 
 
 # --- palette distance -----------------------------------------------------------------
@@ -196,14 +287,27 @@ def parse_weights(raw: Mapping[str, float] | None) -> dict[str, float]:
 
 def fingerprint(specimens: Sequence[Specimen], weights: Mapping[str, float]) -> str:
     payload = {
-        "features": FEATURES_VERSION,
+        "features": features_version(specimens),
         "similarity": SIMILARITY_VERSION,
         "weights": {k: round(float(weights[k]), 6) for k in sorted(weights)},
-        "inputs": sorted(
-            (s.item_id, s.colour_result, s.print_result, s.texture_result) for s in specimens
-        ),
+        "inputs": sorted(fp_key(s) for s in specimens),
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def features_version(specimens: Sequence[Specimen]) -> str:
+    """The features version a set of specimens was computed with: 2.0.0 as soon as one of
+    them pools several photographs, else 1.2.0 (the two are identical then)."""
+    if any(s.print_photo is not None for s in specimens):
+        return FEATURES_VERSION
+    return SINGLE_PHOTO_FEATURES_VERSION
+
+
+def fp_key(s: Specimen) -> list[Any]:
+    """A specimen's part of a fingerprint. One colour result is written as before, so
+    single-photograph collections keep their fingerprints."""
+    colours: Any = s.colours[0] if len(s.colours) == 1 else list(s.colours)
+    return [s.item_id, colours, s.print_result, s.texture_result]
 
 
 def _scaler(specimens: Sequence[Specimen]) -> dict[str, dict[str, float]]:
@@ -423,58 +527,87 @@ def outdated(result: AnalysisResult) -> bool:
     return a is not None and result.version != a.version
 
 
-def current_inputs(item: Item) -> tuple[AnalysisResult, AnalysisResult, AnalysisResult] | str:
-    """The current colour, print and texture results of an item, or why there are none."""
-    mask = item.current_mask
+def photo_results(
+    photo: Photo, names: Sequence[str]
+) -> tuple[dict[str, AnalysisResult], str | None]:
+    """A photograph's current results of these analyzers on its current mask, or why they
+    cannot be used."""
+    mask = photo.current_mask
     if mask is None or mask.status != "ok":
-        return "not isolated"
+        return {}, "not isolated"
     if mask.confirmed_at is None:
-        return "isolation not confirmed"
-    c = item.current_result(COLOUR)
+        return {}, "isolation not confirmed"
+    out: dict[str, AnalysisResult] = {}
+    c = photo.current_result(COLOUR)
     if c is None or c.mask_id != mask.id or c.status != "ok":
-        return "colour not measured"
-    s = item.current_result(STRUCTURE)
-    t = item.current_result(TEXTURE)
-    if (
-        s is None
-        or t is None
-        or s.mask_id != mask.id
-        or t.mask_id != mask.id
-        or (s.summary or {}).get("inputs") != {COLOUR: c.id}
-    ):
-        return "print not measured"
-    if s.status != "ok" or t.status != "ok":
-        return "print measurement failed"
-    if any(outdated(r) for r in (c, s, t)):
-        return OUTDATED
-    return c, s, t
+        return {}, "colour not measured"
+    out[COLOUR] = c
+    if STRUCTURE in names:
+        s = photo.current_result(STRUCTURE)
+        t = photo.current_result(TEXTURE)
+        if (
+            s is None
+            or t is None
+            or s.mask_id != mask.id
+            or t.mask_id != mask.id
+            or (s.summary or {}).get("inputs") != {COLOUR: c.id}
+        ):
+            return {}, "print not measured"
+        if s.status != "ok" or t.status != "ok":
+            return {}, "print measurement failed"
+        out[STRUCTURE], out[TEXTURE] = s, t
+    if any(outdated(r) for r in out.values()):
+        return {}, OUTDATED
+    if any(r.values is None for r in out.values()):
+        return {}, "result values missing"
+    return out, None
+
+
+def _why(item: Item, photo: Photo, reason: str) -> str:
+    return reason if len(item.photos) == 1 else f"{photo.kind} photograph {photo.id}: {reason}"
+
+
+def specimen_of(item: Item) -> Specimen | str:
+    """features v2 of a specimen from its photographs (services/views.py), or why there are
+    none."""
+    sp = views.structure_photo(item)
+    structure, why = photo_results(sp, [COLOUR, STRUCTURE])
+    if why is not None:
+        return _why(item, sp, why)
+    colours: list[tuple[Photo, AnalysisResult]] = []
+    for photo in views.colour_photos(item):
+        got, why = (structure, None) if photo is sp else photo_results(photo, [COLOUR])
+        if why is not None:
+            return _why(item, photo, why)
+        colours.append((photo, got[COLOUR]))
+    palette, hexes = aggregate_palette([r.values for _, r in colours])  # type: ignore[misc]
+    s, t = structure[STRUCTURE], structure[TEXTURE]
+    single = len(item.photos) == 1
+    return Specimen(
+        item_id=item.id,
+        colour_result=colours[0][1].id,
+        print_result=s.id,
+        texture_result=t.id,
+        palette=palette,
+        texture=texture_features(s.values, t.values),  # type: ignore[arg-type]
+        hexes=hexes,
+        colour_results=tuple(r.id for _, r in colours),
+        colour_photos=() if single else tuple(p.id for p, _ in colours),
+        print_photo=None if single else sp.id,
+    )
 
 
 def gather(session: Session) -> tuple[list[Specimen], list[dict[str, Any]]]:
-    """features v1 for every specimen that has them; the others, with a reason."""
+    """features v2 for every specimen that has them; the others, with a reason."""
     items = sorted(session.scalars(select(Item)).unique().all(), key=lambda i: i.id)
     specimens: list[Specimen] = []
     excluded: list[dict[str, Any]] = []
     for item in items:
-        got = current_inputs(item)
+        got = specimen_of(item)
         if isinstance(got, str):
             excluded.append({"item_id": item.id, "reason": got})
-            continue
-        c, s, t = got
-        if c.values is None or s.values is None or t.values is None:
-            excluded.append({"item_id": item.id, "reason": "result values missing"})
-            continue
-        specimens.append(
-            Specimen(
-                item_id=item.id,
-                colour_result=c.id,
-                print_result=s.id,
-                texture_result=t.id,
-                palette=palette_of(c.values),
-                texture=texture_features(s.values, t.values),
-                hexes=hexes_of(c.values),
-            )
-        )
+        else:
+            specimens.append(got)
     return specimens, excluded
 
 
@@ -504,7 +637,7 @@ def snapshot(session: Session, weights: Mapping[str, float]) -> CollectionSnapsh
             fingerprint=fp,
             params={
                 "weights": dict(values["weights"]),
-                "features_version": FEATURES_VERSION,
+                "features_version": features_version(specimens),
                 "shared_delta_e00": SHARED_DELTA_E00,
                 "texture_features": list(TEXTURE_KEYS),
             },

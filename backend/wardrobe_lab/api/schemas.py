@@ -192,11 +192,30 @@ class ItemSession(BaseModel):
     corrected: bool
 
 
+class PhotoOut(BaseModel):
+    """One photograph of a specimen (M14): its own isolation, correction and measurements."""
+
+    id: int
+    kind: Literal["front", "back", "detail"]
+    is_primary: bool
+    created_at: datetime
+    # The day the photograph was taken, read from the original's EXIF; never the time.
+    captured_on: date | None = None
+    session: ItemSession | None = None
+    provenance: ItemProvenance
+    files: ItemFiles
+    isolation: Isolation
+    analysis: ItemAnalysis
+
+
 class ItemOut(BaseModel):
+    """A specimen. The top-level photograph fields (captured_on to analysis) describe its
+    primary photograph; `photos` lists every photograph, the primary one first."""
+
     id: int
     catalogue_number: int
     created_at: datetime
-    # The day the photograph was taken, read from the original's EXIF; never the time.
+    primary_photo_id: int
     captured_on: date | None = None
     session: ItemSession | None = None
     record: RecordOut
@@ -204,6 +223,13 @@ class ItemOut(BaseModel):
     files: ItemFiles
     isolation: Isolation
     analysis: ItemAnalysis
+    photos: list[PhotoOut]
+
+
+class PhotoUpdate(BaseModel):
+    kind: Literal["front", "back", "detail"] | None = None
+    # Make this the item's primary photograph (the one that stands for it in lists).
+    is_primary: Literal[True] | None = None
 
 
 class ColourCluster(BaseModel):
@@ -736,6 +762,13 @@ class SceneCreate(BaseModel):
     finding: str | None = None
     recommendation: int | None = None
     media_id: int | None = None
+    # M14: which photograph of `item_id` the scene shows; default its primary one.
+    photo_id: int | None = None
+
+
+class ScenePhoto(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    photo_id: int
 
 
 class SceneUpdate(BaseModel):
@@ -948,6 +981,8 @@ class SimilarityItem(BaseModel):
     name: str | None
     print_family: str | None
     colour_result: int
+    # M14: every colour result pooled into the palette (one per full-view photograph).
+    colour_results: list[int]
     print_result: int
     texture_result: int
     cutout: str | None
@@ -1518,11 +1553,20 @@ class CardValues(BaseModel):
     target_l_star: float
 
 
+class PhotoRef(BaseModel):
+    """One photograph of a specimen (M14)."""
+
+    photo_id: int
+    item_id: int
+    kind: Literal["front", "back", "detail"]
+
+
 class CardOut(BaseModel):
     id: int
     version: int
     source: Literal["item", "upload"]
     source_item_id: int | None
+    source_photo_id: int | None
     rect: CardRect
     method: str
     method_version: str
@@ -1543,6 +1587,8 @@ class SessionOut(BaseModel):
     name: str
     notes: str | None
     created_at: datetime
+    # Since M14 a session holds photographs; item_ids lists the specimens they show.
+    photos: list[PhotoRef]
     item_ids: list[int]
     current_card: CardOut | None
     cards: list[CardOut]
@@ -1551,24 +1597,25 @@ class SessionOut(BaseModel):
 class SessionCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=2000)
-    item_ids: list[int] = Field(default_factory=list)
+    photo_ids: list[int] = Field(default_factory=list)
 
 
 class SessionUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=2000)
+    # Photograph ids to move into or out of the session.
     add: list[int] = Field(default_factory=list)
     remove: list[int] = Field(default_factory=list)
 
 
-class CardFromItem(BaseModel):
-    item_id: int
+class CardFromPhoto(BaseModel):
+    photo_id: int
     rect: CardRect
 
 
 class SessionSuggestionGroup(BaseModel):
     captured_on: date
-    item_ids: list[int]
+    photos: list[PhotoRef]
 
 
 class SessionSuggestions(BaseModel):
@@ -1576,4 +1623,4 @@ class SessionSuggestions(BaseModel):
     A suggestion: nothing is grouped until the owner says so."""
 
     groups: list[SessionSuggestionGroup]
-    undated: list[int]
+    undated: list[PhotoRef]

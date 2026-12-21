@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
+import numpy as np
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from wardrobe_lab.analysis.colour import nearest_name
 from wardrobe_lab.api.deps import SessionDep
 from wardrobe_lab.api.items import get_item_or_404
 from wardrobe_lab.api.schemas import (
@@ -26,7 +28,7 @@ from wardrobe_lab.api.schemas import (
     Swatch,
     TextureComparison,
 )
-from wardrobe_lab.services import sessions
+from wardrobe_lab.services import sessions, views
 from wardrobe_lab.services import similarity as sim
 from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item
 
@@ -63,16 +65,17 @@ def _method() -> SimilarityMethod:
 def item_out(session: Session, values: dict[str, Any], index: int) -> SimilarityItem:
     inputs = values["inputs"][index]
     item = session.get(Item, inputs["item"])
-    colour = session.get(AnalysisResult, inputs["colour"])
-    cutout = (
-        None
-        if colour is None
-        else f"/api/items/{inputs['item']}/masks/{colour.mask.version}/files/cutout"
-    )
+    colours = [int(c) for c in inputs.get("colours") or [inputs["colour"]]]
+    colour = session.get(AnalysisResult, colours[0])
+    cutout = None if colour is None else views.cutout_url(colour.photo, colour.mask.version)
     names: list[str | None] = []
-    if colour is not None and colour.summary:
+    feats = values["features"][index]["palette"]
+    if len(colours) == 1 and colour is not None and colour.summary:
         summary: dict[str, Any] = dict(colour.summary)
         names = [p.get("name") for p in summary.get("palette", [])]
+    elif len(colours) > 1:
+        # Pooled colours have new centres: name them from the same reference list.
+        names = [nearest_name(np.array(p["lab"], np.float64))[0] for p in feats]
     palette = [
         Swatch(
             hex=p["hex"] or "#000000",
@@ -80,7 +83,7 @@ def item_out(session: Session, values: dict[str, Any], index: int) -> Similarity
             lab=p["lab"],
             name=names[k] if k < len(names) else None,
         )
-        for k, p in enumerate(values["features"][index]["palette"])
+        for k, p in enumerate(feats)
     ]
     rec = item.record if item is not None else None
     return SimilarityItem(
@@ -89,6 +92,7 @@ def item_out(session: Session, values: dict[str, Any], index: int) -> Similarity
         name=rec.name if rec else None,
         print_family=rec.print_family.value if rec and rec.print_family else None,
         colour_result=inputs["colour"],
+        colour_results=colours,
         print_result=inputs["print"],
         texture_result=inputs["texture"],
         cutout=cutout,
@@ -181,7 +185,7 @@ def _index_or_404(v: dict[str, Any], item_id: int, session: Session) -> int:
         item = session.get(Item, item_id)
         reason = "not in the collection"
         if item is not None:
-            got = sim.current_inputs(item)
+            got = sim.specimen_of(item)
             reason = got if isinstance(got, str) else "not in this snapshot"
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, f"No. {item_id:03d} has no similarity yet: {reason}"

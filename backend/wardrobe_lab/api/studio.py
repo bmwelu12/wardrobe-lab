@@ -10,6 +10,7 @@ from sqlalchemy import select
 from wardrobe_lab.api.deps import SessionDep
 from wardrobe_lab.api.schemas import (
     SceneCreate,
+    ScenePhoto,
     SceneOrder,
     SceneOut,
     SceneUpdate,
@@ -220,6 +221,7 @@ def add_scene(session: SessionDep, board_id: int, body: SceneCreate) -> Storyboa
             body.finding,
             body.recommendation,
             get_media(session, body.media_id) if body.media_id is not None else None,
+            body.photo_id,
         )
     except studio.StudioError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
@@ -301,6 +303,17 @@ def refresh_bindings(session: SessionDep, scene_id: int) -> SceneOut:
     scene = get_scene(session, scene_id)
     try:
         studio.update_bindings(session, scene)
+    except studio.StudioError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return scene_out(session, scene)
+
+
+@router.put("/scenes/{scene_id}/photo", response_model=SceneOut)
+def choose_photo(session: SessionDep, scene_id: int, body: ScenePhoto) -> SceneOut:
+    """Show another photograph of the scene's specimen (its current results are pinned)."""
+    scene = get_scene(session, scene_id)
+    try:
+        studio.set_photo(session, scene, body.photo_id)
     except studio.StudioError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return scene_out(session, scene)

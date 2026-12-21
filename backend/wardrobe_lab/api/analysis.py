@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from wardrobe_lab.analysis.methods import methods
 from wardrobe_lab.api.deps import SessionDep, SettingsDep, StoreDep
-from wardrobe_lab.api.items import get_item_or_404, print_summary
+from wardrobe_lab.api.items import PhotoParam, get_item_or_404, item_photo_or_404, print_summary
 from wardrobe_lab.api.schemas import (
     Basis,
     ColourFiles,
@@ -30,13 +30,14 @@ from wardrobe_lab.api.schemas import (
     TextureOut,
     TextureValues,
 )
-from wardrobe_lab.services import collection, pipeline, sessions
+from wardrobe_lab.services import collection, pipeline, sessions, views
 from wardrobe_lab.storage.models import (
     AnalysisResult,
     CollectionSnapshot,
     Item,
     ItemMask,
     OutfitRun,
+    Photo,
     SessionCard,
 )
 
@@ -84,13 +85,13 @@ def _common(r: AnalysisResult) -> dict[str, Any]:
 
 
 @router.get("/items/{item_id}/print", response_model=PrintResult)
-def get_print(session: SessionDep, item_id: int) -> PrintResult:
-    """Print structure and texture of the item's current mask. 404 until both exist."""
-    item = get_item_or_404(session, item_id)
-    if print_summary(item).state in ("waiting", "pending"):
+def get_print(session: SessionDep, item_id: int, photo: PhotoParam = None) -> PrintResult:
+    """Print structure and texture of a photograph's current mask. 404 until both exist."""
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    if print_summary(p).state in ("waiting", "pending"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "print not measured yet for this mask")
-    s = item.current_result(STRUCTURE)
-    t = item.current_result(TEXTURE)
+    s = p.current_result(STRUCTURE)
+    t = p.current_result(TEXTURE)
     return PrintResult(
         structure=None
         if s is None
@@ -120,7 +121,8 @@ def collection_print(
         Query(description="metric:weight pairs, e.g. edge_density:2; missing metrics weigh 1"),
     ] = None,
 ) -> PrintIndex:
-    """Every specimen's print metrics, their z-scores and the Print Intensity Index."""
+    """Every specimen's print metrics, their z-scores and the Print Intensity Index. Each
+    specimen's metrics come from its print photograph (services/views.py)."""
     parsed: dict[str, float] = {}
     for pair in weights or []:
         key, _, value = pair.partition(":")
@@ -131,7 +133,7 @@ def collection_print(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, f"bad weight {pair!r}"
             ) from None
     items = sorted(session.scalars(select(Item)).unique().all(), key=lambda i: i.catalogue_number)
-    summaries = {i.id: print_summary(i) for i in items}
+    summaries = {i.id: print_summary(views.structure_photo(i)) for i in items}
     rows = [
         collection.Row(
             item_id=i.id,
@@ -180,25 +182,31 @@ def colour_out(r: AnalysisResult) -> ColourResult:
 
 
 @router.get("/items/{item_id}/colour", response_model=ColourResult)
-def get_colour(session: SessionDep, item_id: int) -> ColourResult:
-    item = get_item_or_404(session, item_id)
-    r = item.current_result(COLOUR)
-    mask = item.current_mask
+def get_colour(session: SessionDep, item_id: int, photo: PhotoParam = None) -> ColourResult:
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    r = p.current_result(COLOUR)
+    mask = p.current_mask
     if r is None or mask is None or r.mask_id != mask.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "colour not measured yet for this mask")
     return colour_out(r)
 
 
 @router.post("/items/{item_id}/colour", response_model=ColourResult)
-def run_colour(session: SessionDep, store: StoreDep, item_id: int, body: ColourRun) -> ColourResult:
-    """Measure colour now, with the owner's k or automatic k. Reuses a stored result
-    when nothing changed."""
-    item = get_item_or_404(session, item_id)
+def run_colour(
+    session: SessionDep,
+    store: StoreDep,
+    item_id: int,
+    body: ColourRun,
+    photo: PhotoParam = None,
+) -> ColourResult:
+    """Measure a photograph's colour now, with the owner's k or automatic k. Reuses a stored
+    result when nothing changed."""
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
     try:
-        results = pipeline.analyse_item(
+        results = pipeline.analyse_photo(
             session,
             store,
-            item,
+            p,
             names=[COLOUR],
             overrides={COLOUR: None if body.k is None else {"k": body.k}},
         )
@@ -238,8 +246,8 @@ def list_methods(session: SessionDep, settings: SettingsDep) -> list[MethodOut]:
             ).group_by(AnalysisResult.analyzer)
         )
     }
-    items = session.execute(select(func.count(Item.id), func.max(Item.created_at))).one()
-    runs["normalise"] = (items[0], items[1])
+    photos = session.execute(select(func.count(Photo.id), func.max(Photo.created_at))).one()
+    runs["normalise"] = (photos[0], photos[1])
     for method, count, last in session.execute(
         select(ItemMask.method, func.count(ItemMask.id), func.max(ItemMask.created_at)).group_by(
             ItemMask.method
@@ -282,9 +290,11 @@ def list_methods(session: SessionDep, settings: SettingsDep) -> list[MethodOut]:
 def analyse_pending(
     session: SessionDep, request: Request, background: BackgroundTasks
 ) -> PendingResult:
-    """Queue isolation and analysis for every item that is missing either."""
-    items = session.scalars(select(Item)).unique().all()
-    ids = [i.id for i in items if i.current_mask is None or pipeline.needs_analysis(i)]
+    """Queue isolation and analysis for every photograph that is missing either."""
+    photos = session.scalars(select(Photo)).unique().all()
+    ids = sorted(
+        {p.item_id for p in photos if p.current_mask is None or pipeline.needs_analysis(p)}
+    )
     if ids:
         background.add_task(
             pipeline.process_pending,

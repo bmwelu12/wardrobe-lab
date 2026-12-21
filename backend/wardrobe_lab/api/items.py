@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import (
     APIRouter,
     BackgroundTasks,
     File,
+    Form,
     HTTPException,
     Query,
     Request,
@@ -29,6 +30,8 @@ from wardrobe_lab.api.schemas import (
     ItemProvenance,
     ItemSession,
     PaletteEntry,
+    PhotoOut,
+    PhotoUpdate,
     PrintSummary,
     RecordOut,
     RecordUpdate,
@@ -39,17 +42,17 @@ from wardrobe_lab.api.schemas import (
 from wardrobe_lab.services import isolation, pipeline
 from wardrobe_lab.services.ingest import Created, Duplicate, ingest
 from wardrobe_lab.storage.files import SERVED_FILES, FileKind
-from wardrobe_lab.storage.models import Item, ItemRecord
+from wardrobe_lab.storage.models import Item, ItemRecord, Photo
 from wardrobe_lab.vocab import CATEGORY_SUGGESTIONS, ItemType, PrintFamily
 
 router = APIRouter(tags=["items"])
 
 
-def isolation_summary(item: Item) -> Isolation:
+def isolation_summary(photo: Photo) -> Isolation:
     from wardrobe_lab.api.masks import mask_out  # local: masks imports this module
 
-    current = item.current_mask
-    review = isolation.review_state(item)
+    current = photo.current_mask
+    review = isolation.review_state(photo)
     note = isolation.REVIEW_NOTES[review]
     if current is None:
         return Isolation(
@@ -66,11 +69,11 @@ def isolation_summary(item: Item) -> Isolation:
     )
 
 
-def colour_summary(item: Item) -> ColourSummary:
-    mask = item.current_mask
+def colour_summary(photo: Photo) -> ColourSummary:
+    mask = photo.current_mask
     if mask is None or mask.status != "ok" or mask.confirmed_at is None:
         return ColourSummary(state="waiting")
-    r = item.current_result("colour.kmeans_lab")
+    r = photo.current_result("colour.kmeans_lab")
     if r is None or r.mask_id != mask.id:
         return ColourSummary(state="pending")
     if r.status != "ok" or r.summary is None:
@@ -100,9 +103,9 @@ PRINT_KEYS = (
 )
 
 
-def print_summary(item: Item) -> PrintSummary:
-    mask = item.current_mask
-    colour = item.current_result("colour.kmeans_lab")
+def print_summary(photo: Photo) -> PrintSummary:
+    mask = photo.current_mask
+    colour = photo.current_result("colour.kmeans_lab")
     if (
         mask is None
         or mask.status != "ok"
@@ -111,8 +114,8 @@ def print_summary(item: Item) -> PrintSummary:
         or colour.mask_id != mask.id
     ):
         return PrintSummary(state="waiting")
-    s = item.current_result("print.structure")
-    t = item.current_result("texture.glcm_fft")
+    s = photo.current_result("print.structure")
+    t = photo.current_result("texture.glcm_fft")
     ids = {"structure_id": s.id if s else None, "texture_id": t.id if t else None}
     current = [
         r is not None
@@ -132,25 +135,43 @@ def print_summary(item: Item) -> PrintSummary:
     return PrintSummary(state="ok", **ids, **{k: merged.get(k) for k in PRINT_KEYS})
 
 
+def photo_out(photo: Photo) -> PhotoOut:
+    base = f"/api/items/{photo.item_id}/files"
+    q = "" if photo.is_primary else f"?photo={photo.id}"
+    ps = photo.photo_session
+    return PhotoOut(
+        id=photo.id,
+        kind=photo.kind,
+        is_primary=photo.is_primary,
+        created_at=photo.created_at,
+        captured_on=photo.captured_on,
+        session=None
+        if ps is None
+        else ItemSession(id=ps.id, name=ps.name, corrected=photo.current_card is not None),
+        provenance=ItemProvenance.model_validate(photo, from_attributes=True),
+        files=ItemFiles(working=f"{base}/working{q}", thumb=f"{base}/thumb{q}"),
+        isolation=isolation_summary(photo),
+        analysis=ItemAnalysis(colour=colour_summary(photo), print=print_summary(photo)),
+    )
+
+
 def to_out(item: Item) -> ItemOut:
-    base = f"/api/items/{item.id}/files"
+    primary = item.primary_photo
+    photos = [photo_out(p) for p in [primary, *(p for p in item.photos if p is not primary)]]
+    first = photos[0]
     return ItemOut(
         id=item.id,
         catalogue_number=item.catalogue_number,
         created_at=item.created_at,
-        captured_on=item.captured_on,
-        session=None
-        if item.photo_session is None
-        else ItemSession(
-            id=item.photo_session.id,
-            name=item.photo_session.name,
-            corrected=item.current_card is not None,
-        ),
+        primary_photo_id=primary.id,
+        captured_on=first.captured_on,
+        session=first.session,
         record=RecordOut.model_validate(item.record),
-        provenance=ItemProvenance.model_validate(item, from_attributes=True),
-        files=ItemFiles(working=f"{base}/working", thumb=f"{base}/thumb"),
-        isolation=isolation_summary(item),
-        analysis=ItemAnalysis(colour=colour_summary(item), print=print_summary(item)),
+        provenance=first.provenance,
+        files=first.files,
+        isolation=first.isolation,
+        analysis=first.analysis,
+        photos=photos,
     )
 
 
@@ -159,6 +180,26 @@ def get_item_or_404(session: SessionDep, item_id: int) -> Item:
     if item is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"no specimen with id {item_id}")
     return item
+
+
+def get_photo_or_404(session: SessionDep, photo_id: int) -> Photo:
+    photo = session.get(Photo, photo_id)
+    if photo is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no photograph with id {photo_id}")
+    return photo
+
+
+# `?photo=<id>` on an item route picks one of its photographs; without it, the primary one.
+PhotoParam = Annotated[int | None, Query(description="Photograph id; default: the primary")]
+
+
+def item_photo_or_404(item: Item, photo_id: int | None) -> Photo:
+    photo = item.photo(photo_id)
+    if photo is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"specimen {item.id} has no photograph {photo_id}"
+        )
+    return photo
 
 
 @router.get("/vocabulary", response_model=Vocabulary)
@@ -241,7 +282,7 @@ def list_items(
                 func.lower(ItemRecord.brand).like(pattern),
                 func.lower(ItemRecord.category).like(pattern),
                 func.lower(ItemRecord.notes).like(pattern),
-                func.lower(Item.original_filename).like(pattern),
+                Item.photos.any(func.lower(Photo.original_filename).like(pattern)),
             )
         )
     return [to_out(i) for i in session.scalars(stmt).unique()]
@@ -264,6 +305,7 @@ def update_record(session: SessionDep, item_id: int, update: RecordUpdate) -> It
 
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_item(session: SessionDep, store: StoreDep, item_id: int) -> Response:
+    """Delete a specimen and every photograph of it."""
     item = get_item_or_404(session, item_id)
     session.delete(item)
     session.commit()
@@ -276,10 +318,91 @@ def delete_item(session: SessionDep, store: StoreDep, item_id: int) -> Response:
     response_class=FileResponse,
     responses={200: {"content": {"image/png": {}, "image/jpeg": {}}}},
 )
-def get_file(session: SessionDep, store: StoreDep, item_id: int, kind: FileKind) -> FileResponse:
-    get_item_or_404(session, item_id)
-    path = store.served_path(item_id, kind)
+def get_file(
+    session: SessionDep, store: StoreDep, item_id: int, kind: FileKind, photo: PhotoParam = None
+) -> FileResponse:
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    path = store.served_path(p, kind)
     if not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"{kind.value} image missing on disk")
     _, media_type = SERVED_FILES[kind]
     return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
+
+
+@router.post("/items/{item_id}/photos", response_model=ItemOut, status_code=status.HTTP_201_CREATED)
+async def add_photo(
+    item_id: int,
+    session: SessionDep,
+    store: StoreDep,
+    settings: SettingsDep,
+    request: Request,
+    background: BackgroundTasks,
+    file: Annotated[UploadFile, File(description="Another photograph of this specimen")],
+    kind: Annotated[Literal["front", "back", "detail"], Form()] = "detail",
+) -> ItemOut:
+    """Add a photograph of the same piece: its back, or a close detail of the print. It is
+    isolated and measured on its own; the specimen's aggregate uses it by its kind."""
+    item = get_item_or_404(session, item_id)
+    data = await file.read(settings.max_upload_bytes + 1)
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "file too large")
+    outcome = ingest(
+        session,
+        store,
+        file.filename,
+        data,
+        long_side=settings.working_long_side,
+        add_to=item,
+        kind=kind,
+    )
+    if isinstance(outcome, Duplicate):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"this file is already a photograph of No. {outcome.existing.catalogue_number:03d}",
+        )
+    if not isinstance(outcome, Created):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, outcome.reason)
+    background.add_task(
+        pipeline.process_pending, request.app.state.session_factory, store, [item.id]
+    )
+    session.refresh(item)
+    return to_out(item)
+
+
+@router.patch("/photos/{photo_id}", response_model=ItemOut)
+def update_photo(photo_id: int, body: PhotoUpdate, session: SessionDep) -> ItemOut:
+    """Change a photograph's kind (recorded by the owner) or make it the primary one."""
+    photo = get_photo_or_404(session, photo_id)
+    if body.kind is not None:
+        photo.kind = body.kind
+    if body.is_primary:
+        for p in photo.item.photos:
+            p.is_primary = p is photo
+    session.commit()
+    item = photo.item
+    session.refresh(item)
+    return to_out(item)
+
+
+@router.delete("/photos/{photo_id}", response_model=ItemOut)
+def delete_photo(photo_id: int, session: SessionDep, store: StoreDep) -> ItemOut:
+    """Remove one photograph and what was measured on it. A specimen keeps at least one
+    photograph: delete the specimen instead. Removing the primary one makes the oldest
+    remaining photograph primary."""
+    photo = get_photo_or_404(session, photo_id)
+    item = photo.item
+    if len(item.photos) == 1:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "this is the specimen's only photograph; delete the specimen instead",
+        )
+    result_ids = [r.id for r in photo.results]
+    if photo.is_primary:
+        rest = [p for p in item.photos if p is not photo]
+        rest[0].is_primary = True
+    item.photos.remove(photo)
+    session.delete(photo)
+    session.commit()
+    store.delete_photo(photo, result_ids)
+    session.refresh(item)
+    return to_out(item)

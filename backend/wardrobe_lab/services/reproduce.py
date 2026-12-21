@@ -50,6 +50,7 @@ from wardrobe_lab.storage.models import (
     ItemCorrection,
     ItemMask,
     OutfitRun,
+    Photo,
     SessionCard,
     StylingRuleSet,
 )
@@ -208,23 +209,30 @@ def _read_png(path: Path) -> NDArray[np.uint8]:
 # --- steps ----------------------------------------------------------------------------
 
 
-def _check_normalise(store: FileStore, item: Item, long_side: int) -> Check:
-    subject = f"item {item.id}"
-    if item.normalise_version != NORMALISE_VERSION:
+def _subject(photo: Photo) -> str:
+    """Phase 1 photographs share their item's id and keep the old subject text."""
+    if photo.id == photo.item_id and photo.folder == "":
+        return f"item {photo.item_id}"
+    return f"item {photo.item_id} · photo {photo.id}"
+
+
+def _check_normalise(store: FileStore, photo: Photo, long_side: int) -> Check:
+    subject = _subject(photo)
+    if photo.normalise_version != NORMALISE_VERSION:
         return Check(
             "normalise",
             subject,
             "skipped",
-            f"stored by normalise v{item.normalise_version}, code is v{NORMALISE_VERSION}",
+            f"stored by normalise v{photo.normalise_version}, code is v{NORMALISE_VERSION}",
         )
-    original = store.original_path(item.id)
+    original = store.original_path(photo)
     if original is None or not original.exists():
         return Check("normalise", subject, "error", "the original photograph is missing")
     try:
         norm = normalise(original.read_bytes(), long_side=long_side)
     except ImageRejected as exc:
         return Check("normalise", subject, "error", f"the original no longer opens: {exc}")
-    working, _ = load_working(store, item.id)
+    working, _ = load_working(store, photo)
     diffs = pixel_diff("working image", working, norm.pixels)
     return Check("normalise", subject, "differs" if diffs else "same", diffs=diffs)
 
@@ -234,8 +242,8 @@ def _seg_params(raw: Mapping[str, Any] | None) -> seg.Params:
     return seg.Params(**{k: v for k, v in (raw or {}).items() if k in known})
 
 
-def _check_mask(store: FileStore, item: Item, mask: ItemMask) -> Check:
-    subject = f"item {item.id} · mask v{mask.version}"
+def _check_mask(store: FileStore, photo: Photo, mask: ItemMask) -> Check:
+    subject = f"{_subject(photo)} · mask v{mask.version}"
     if mask.method != seg.NAME or mask.method_version != seg.VERSION:
         return Check(
             "isolation",
@@ -243,7 +251,7 @@ def _check_mask(store: FileStore, item: Item, mask: ItemMask) -> Check:
             "skipped",
             f"stored by {mask.method} v{mask.method_version}, code is {seg.NAME} v{seg.VERSION}",
         )
-    pixels, sha = load_working(store, item.id)
+    pixels, sha = load_working(store, photo)
     if mask.input_sha256 and mask.input_sha256 != sha:
         return Check("isolation", subject, "differs", "the working image changed since")
     params = _seg_params(mask.params)
@@ -258,15 +266,15 @@ def _check_mask(store: FileStore, item: Item, mask: ItemMask) -> Check:
         ]
         base_mask = None
         if mask.base_version is not None:
-            b = next((m for m in item.masks if m.version == mask.base_version), None)
+            b = next((m for m in photo.masks if m.version == mask.base_version), None)
             if b is not None and b.status == "ok":
-                base_mask = load_mask(store, item.id, b.version)
+                base_mask = load_mask(store, photo, b.version)
         result = seg.refine_segment(pixels, base_mask, rect, strokes, params)
     diffs: list[str] = []
     if result.status != mask.status:
         diffs.append(f"status: stored {mask.status}, re-run {result.status}")
     elif mask.status == "ok" and result.mask is not None:
-        diffs += pixel_diff("mask", load_mask(store, item.id, mask.version), result.mask)
+        diffs += pixel_diff("mask", load_mask(store, photo, mask.version), result.mask)
         from wardrobe_lab.services.isolation import quality_json
 
         diffs += diff(mask.quality, plain(quality_json(result.quality)), path="quality")
@@ -278,9 +286,9 @@ def _check_mask(store: FileStore, item: Item, mask: ItemMask) -> Check:
 
 
 def _check_result(
-    session: Session, store: FileStore, item: Item, r: AnalysisResult, rtol: float, atol: float
+    session: Session, store: FileStore, photo: Photo, r: AnalysisResult, rtol: float, atol: float
 ) -> Check:
-    subject = f"item {item.id} · result {r.id}"
+    subject = f"{_subject(photo)} · result {r.id}"
     analyzer = base.REGISTRY.get(r.analyzer)
     if analyzer is None:
         return Check(r.analyzer, subject, "skipped", "this analyzer is no longer registered")
@@ -296,15 +304,15 @@ def _check_result(
         return Check(r.analyzer, subject, "error", "its mask is missing")
     corr = r.correction
     if corr is None:
-        pixels, _ = load_working(store, item.id)
+        pixels, _ = load_working(store, photo)
     else:
-        if not store.corrected_path(item.id, corr.card_id).exists():
+        if not store.corrected_path(photo, corr.card_id).exists():
             return Check(r.analyzer, subject, "error", "its corrected image is missing")
         pixels, sha = sessions.load_corrected(store, corr)
         if sha != corr.sha256:
             return Check(r.analyzer, subject, "differs", "its corrected image changed since")
-    mask_arr = load_mask(store, item.id, mask.version)
-    if mask.is_current and r.input_hash and r.input_hash != input_hash(store, item, corr):
+    mask_arr = load_mask(store, photo, mask.version)
+    if mask.is_current and r.input_hash and r.input_hash != input_hash(store, photo, corr):
         return Check(r.analyzer, subject, "differs", "the working image or mask changed since")
     upstream: dict[str, base.Upstream] = {}
     inputs: dict[str, Any] = dict((r.summary or {}).get("inputs") or {})  # type: ignore[call-overload]
@@ -334,7 +342,7 @@ def _check_result(
         diffs.append(f"artefacts: stored {stored_names}, re-run {sorted(measured.artefacts)}")
     else:
         for name in stored_names:
-            path = store.artefact_path(item.id, r.id, name)
+            path = store.artefact_path(photo.item_id, r.id, name)
             if not path.exists():
                 diffs.append(f"artefact {name}: file missing")
                 continue
@@ -377,14 +385,14 @@ def _check_card(store: FileStore, card: SessionCard, rtol: float, atol: float) -
     return Check(card.method, subject, "differs" if diffs else "same", diffs=diffs[:MAX_DIFFS])
 
 
-def _check_correction(store: FileStore, item: Item, corr: ItemCorrection) -> Check:
+def _check_correction(store: FileStore, photo: Photo, corr: ItemCorrection) -> Check:
     """Apply the card's gains to the working image again and compare with the stored
     corrected image, pixel for pixel."""
-    subject = f"item {item.id} · corrected with card {corr.card_id}"
-    path = store.corrected_path(item.id, corr.card_id)
+    subject = f"{_subject(photo)} · corrected with card {corr.card_id}"
+    path = store.corrected_path(photo, corr.card_id)
     if not path.exists():
         return Check(correction.NAME, subject, "error", "its corrected image is missing")
-    working, _ = load_working(store, item.id)
+    working, _ = load_working(store, photo)
     fixed, _ = correction.apply(working, corr.card.gains)
     diffs = pixel_diff("corrected image", _read_png(path), fixed)
     return Check(correction.NAME, subject, "differs" if diffs else "same", diffs=diffs)
@@ -500,15 +508,17 @@ def reproduce(
     if item_ids is not None:
         stmt = stmt.where(Item.id.in_(list(item_ids)))
     items = list(session.scalars(stmt).unique().all())
-    for item in items:
-        s = f"item {item.id}"
-        report.add(_guard("normalise", s, _check_normalise, store, item, working_long_side))
-        masks = sorted(item.masks, key=lambda m: m.version)
+    for photo in (p for item in items for p in item.photos):
+        s = _subject(photo)
+        report.add(_guard("normalise", s, _check_normalise, store, photo, working_long_side))
+        masks = sorted(photo.masks, key=lambda m: m.version)
         if not all_versions:
             masks = [m for m in masks if m.is_current]
         for m in masks:
-            report.add(_guard("isolation", f"{s} · mask v{m.version}", _check_mask, store, item, m))
-        results = sorted(item.results, key=lambda r: r.id)
+            report.add(
+                _guard("isolation", f"{s} · mask v{m.version}", _check_mask, store, photo, m)
+            )
+        results = sorted(photo.results, key=lambda r: r.id)
         if not all_versions:
             results = [r for r in results if r.is_current]
         corrections = sorted({r.correction_id for r in results if r.correction_id is not None})
@@ -517,7 +527,7 @@ def reproduce(
             if corr is not None:
                 report.add(
                     _guard(
-                        correction.NAME, f"{s} · correction", _check_correction, store, item, corr
+                        correction.NAME, f"{s} · correction", _check_correction, store, photo, corr
                     )
                 )
         for r in results:
@@ -528,7 +538,7 @@ def reproduce(
                     _check_result,
                     session,
                     store,
-                    item,
+                    photo,
                     r,
                     rtol,
                     atol,

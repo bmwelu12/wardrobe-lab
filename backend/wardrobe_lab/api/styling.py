@@ -26,6 +26,7 @@ from wardrobe_lab.api.schemas import (
     RuleSummary,
 )
 from wardrobe_lab.services import outfits as svc
+from wardrobe_lab.services import views
 from wardrobe_lab.storage.models import Item, StylingRuleSet
 from wardrobe_lab.styling import default_yaml
 from wardrobe_lab.styling.rules import RulesInvalid, parse
@@ -89,7 +90,6 @@ def pieces_out(session: Session, ids: set[int], pool: svc.Pool) -> list[OutfitPi
     for item in sorted(
         session.scalars(select(Item).where(Item.id.in_(ids))).unique().all(), key=lambda i: i.id
     ):
-        mask = item.current_mask
         rec = item.record
         p = by_id.get(item.id)
         out.append(
@@ -101,11 +101,7 @@ def pieces_out(session: Session, ids: set[int], pool: svc.Pool) -> list[OutfitPi
                 category=rec.category if rec else None,
                 print_family=rec.print_family if rec else None,
                 hexes=list(p.hexes) if p else [],
-                cutout=(
-                    f"/api/items/{item.id}/masks/{mask.version}/files/cutout"
-                    if mask is not None and mask.status == "ok"
-                    else None
-                ),
+                cutout=views.cutout_url(item.primary_photo),
             )
         )
     return out
