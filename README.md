@@ -47,14 +47,14 @@ Photographs stay on the machine that runs the Lab:
 |---|---|
 | Frontend | React, TypeScript, Tailwind CSS, D3.js (Vite) |
 | Backend | Python 3.11+, FastAPI |
-| Frontend tooling | Node.js 22.12+ |
+| Frontend tooling | Node.js 22.22+ |
 | Image analysis | OpenCV, Pillow, NumPy, scikit-learn |
 | Storage | SQLite (through SQLAlchemy), local file store |
 | Tests | pytest, Vitest |
 
 ## Quick start
 
-You need Python 3.11 or newer, Node.js 22.12 or newer (`frontend/.nvmrc`), git and make. ffmpeg comes with the Python packages.
+You need Python 3.11 or newer, Node.js 22.22 or newer (`frontend/.nvmrc`), git and make. ffmpeg comes with the Python packages.
 
 ```bash
 git clone https://github.com/bmwelu12/wardrobe-lab.git
