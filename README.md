@@ -65,6 +65,10 @@ make dev       # API on 127.0.0.1:8000, app on http://localhost:5173
 
 If `python3` is older than 3.11, name a newer one: `make setup PYTHON=python3.13`.
 
+**Your data is backed up before every migration.** When the API starts on a database whose schema is behind the code, it first copies `data/lab.sqlite3` to `data/backups/lab-before-migration-<time>.sqlite3` (SQLite's online backup), then migrates. Photographs are never touched by a migration.
+
+**Isolating a garment.** Upload any photograph: a piece on a plain backdrop, or an outfit you are wearing. Automatic isolation runs, but nothing is measured until you confirm the mask. On the Specimen page (§ 2 Isolation) choose *Edit the selection*: frame the garment (F), click on it to include (I) and on skin, wall or other clothing to exclude (X), paint (B) or erase (E) exact pixels, zoom with the wheel and pan with the space bar, undo and redo with ⌘Z / ⇧⌘Z. Check the *Isolated* view, then *Confirm and save*. Measurement, comparison, findings and outfits then use that specimen; until then it is listed as "isolation not confirmed".
+
 | Command | What it does |
 |---|---|
 | `make test` | pytest + vitest |

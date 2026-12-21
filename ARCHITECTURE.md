@@ -147,6 +147,34 @@ Measured on the synthetic fixtures (`tests/fixtures/scenes.py`): IoU 0.999+ on p
 
 Why GrabCut and not a neural model: it needs no model download, runs offline, is deterministic for a given input and is explainable on camera. A learned segmenter (e.g. a locally stored U²-Net) can be added later as `segmentation.<name>` without changing any downstream code.
 
+`segmentation.grabcut` assumes **one item on a plain backdrop**. On a photograph of the owner wearing several garments in a room it keeps the body, other clothing, furniture and walls (on the owner's five mirror photographs it warned "busy backdrop" and "no clear item found", and four of the five palettes were a single near-black colour). That is why an automatic mask is never measured until the owner has reviewed it (below).
+
+### Garment isolation (`segmentation.interactive`, v1.0.0) and review
+
+The owner selects the one garment to measure in the Specimen page editor (`analysis/interactive.py`, `GarmentEditor.tsx`). An edit is an ordered list of operations in working-image pixels, applied to a base version (or an empty mask) and stored with the new version (`corrections.ops`), so the mask can be rebuilt exactly:
+
+- `box`: the garment lies inside this frame; everything outside it is background.
+- `click` include / exclude: fixes a disc (6 px) as garment or background. An exclude click also removes the selected region connected to it whose CIE76 ΔE from the click's colour is below 12, so one click takes out a wall stripe or a trouser leg.
+- `brush` add / erase, with a width: exact pixels, never second-guessed.
+- `reset`: start again from an empty mask.
+
+Each run of box and click operations re-runs GrabCut (seeded, 5 iterations at 800 px, edges refined in a ±3 px band) with the current mask as probable labels, everything outside the latest box as background and every click and brush stroke so far as fixed labels; only the regions holding an include click or brushed pixels are kept, and small holes are filled only if the owner removed nothing there, so a print's dark rosettes stay in. Brushes apply after it, exactly. With only brush operations no assistant runs: the fully manual workflow needs nothing automatic. The editor previews every change (`POST /items/{id}/masks/edit/preview`, nothing stored), with undo and redo (the whole list is resent, so undo is exact), zoom and pan, and four views: selection (tinted), original, mask, isolated.
+
+Known limit, shown by a test: a backdrop colour that lies wholly inside the frame (a wall stripe with no example outside it) gives GrabCut nothing to learn it from, so it stays selected until one exclude click removes it.
+
+**Review states** (`services/isolation.review_state`, returned as `item.isolation.review` with a note):
+
+| State | Meaning |
+|---|---|
+| Awaiting isolation | No usable mask |
+| Needs review | Automatic mask, not reviewed |
+| Manually corrected | Drawn or corrected by the owner, not yet confirmed |
+| Confirmed | Confirmed; measurements queued or running |
+| Reanalysis required | Confirmed, but the stored measurements were made on another mask, image or method version; they are being re-run |
+| Analysis complete | Confirmed and measured; counts in collection results |
+
+Only a **confirmed** mask (`masks.confirmed_at`, recorded) is analysed (`pipeline.analyse_item` refuses otherwise), and only confirmed, measured specimens enter similarity, Experiment 001 and outfits (`similarity.current_inputs` returns "isolation not confirmed"). A new mask version starts unconfirmed, so editing a confirmed mask removes the specimen from every collection result until the new mask is confirmed; its old results stay stored. Confirming queues the analysis; similarity, findings and outfits are recomputed when next opened (their fingerprints change), the experiment status reads *outdated* until then, and Studio scenes pinned to the old values show as stale. Withdrawing a confirmation keeps the mask. `Settings.confirm_auto_isolation` treats automatic masks as confirmed: for the synthetic fixtures and tests only.
+
 ### Colour (`colour.kmeans_lab`, v1)
 
 - Pixels inside the mask eroded by 3 px, to drop edge halos, converted to CIELAB (D65) with an exact NumPy implementation of IEC 61966-2-1 sRGB. Fewer than 500 pixels: failure, with the count.
@@ -193,11 +221,11 @@ An analyzer can `require` others. The pipeline runs them in dependency order and
 
 ### Print Intensity Index
 
-Computed on request from stored results (`GET /api/collection/print`), never stored: six metrics (edge density, motif density, RMS contrast, L* entropy, GLCM contrast, high-frequency energy) become z-scores within the collection (population sd); the index is Σ wᵢ·zᵢ ÷ Σ wᵢ, equal weights by default, set per request. It needs at least 3 specimens with every weighted metric, and a metric with no spread contributes z = 0. It is relative to the collection and changes when the collection does.
+Computed on request from stored results (`GET /api/collection/print`), never stored. A specimen missing any weighted component gets no index (never a zero; E001 1.2 lists them and withholds the finding when fewer than 3 pieces are complete). Six metrics (edge density, motif density, RMS contrast, L* entropy, GLCM contrast, high-frequency energy) become z-scores within the collection (population sd); the index is Σ wᵢ·zᵢ ÷ Σ wᵢ, equal weights by default, set per request. It needs at least 3 specimens with every weighted metric, and a metric with no spread contributes z = 0. It is relative to the collection and changes when the collection does.
 
 Fixed in v1.1 (M12): in v1.0 high-frequency energy was a *share*. On a plain item, where the print contributes almost no power, sensor noise and weave make up most of what is left, so the two plain test items scored 0.93 and 0.94 against about 0.23 for the leopard prints. Since v1.1 the index, similarity and styling rules use the RMS instead, which weights the share by the patch's total AC power: the plain black fixture scores 0.98 L* (its noise level), the prints 8–11 L*. The share is still shown, labelled as reference. Period values on plain items are still noise, which is why the UI shows "no clear repeat" when prominence is below 3.
 
-### Features and similarity (`features v1.1.0`, `similarity v1.1.0`)
+### Features and similarity (`features v1.2.0`, `similarity v1.2.0`)
 
 Computed for the collection, not per item (`services/similarity.py`), from each specimen's current colour, print and texture results. Specimens without all three are left out and listed with the reason. So is a specimen with any of the three from an older analyzer version ("measured with an older method version; run make remeasure"), because its numbers mean something else.
 
@@ -206,7 +234,7 @@ Computed for the collection, not per item (`services/similarity.py`), from each 
   - eight texture scalars: edge density, motif density, print scale = ln(1 + median motif diameter in px; 0 with no motifs), RMS contrast, L* entropy, GLCM contrast, GLCM homogeneity and high-frequency energy (RMS L*). They are standardised within the collection (population sd; sd 0 gives z 0), and the scaler is stored.
   - The CIELAB histogram stays in the colour result; v1 does not use it, because the palette EMD already compares colour distributions with a perceptual ground distance.
 - **Palette distance:** Earth Mover's Distance between the two palettes, with shares as mass and CIEDE2000 as the ground distance (`cv2.EMD`, `DIST_USER`). It is in ΔE₀₀: the mean colour change of the cheapest way to repaint one palette into the other.
-- **Texture distance:** Euclidean distance between the z-scored vectors.
+- **Texture distance:** Euclidean distance between the z-scored vectors. Since v1.2 a value the analyzer could not measure (the frequency measures need a square of at least 32 px inside the garment) stays missing: the scaler uses measured values only, and a pair's distance runs over the K′ features both specimens have, scaled by √(K ÷ K′). v1.1 used 0 for it, which reads as "no high-frequency energy", i.e. a plain garment.
 - **Similarity:** S = 1 − (w_p · d_p ÷ max d_p + w_t · d_t ÷ max d_t) ÷ (w_p + w_t), where each max is the largest distance in the collection. Defaults are w_p 0.6 and w_t 0.4; weights are set per request. Scores are relative: adding a specimen can change every score. At least 3 specimens are needed.
 - **Shared colours:** EMD flows between colours at most 5 ΔE₀₀ apart.
 - **Near-duplicates:** pairs at or above a threshold. By default it is the upper Tukey fence of all pair similarities, Q3 + 1.5 × IQR. On a small collection the fence can be 1 or more, so no pair could ever be flagged (in the M7 end-to-end run it was 1.9). Then, since similarity v1.1 (decided 2026-12-21), the threshold is the 95th percentile of the pair similarities (NumPy's linear interpolation). Which rule was used is stored with the threshold (`rule`: `fence` or `p95`, with both values) and stated wherever the threshold appears: the Similarity and Compare pages, Studio comparison scenes and the redundancy finding. The fallback flags the top 5 % of pairs by construction, so on a small collection a near-duplicate means *most alike here*, not *alike in absolute terms*. The owner can set a threshold on any request, without recomputing.
@@ -214,6 +242,7 @@ Computed for the collection, not per item (`services/similarity.py`), from each 
 - **Map:** principal coordinates (classical MDS, i.e. PCA on the distance matrix 1 − S). Two axes, each with its share of the variation. It is deterministic, so no seed is involved; t-SNE stays a later option.
 - **Snapshots:** every result above is stored in `collection_snapshots` under a fingerprint of method versions, weights and the input result ids, and reused while those are unchanged. Studio comparison scenes pin a snapshot and go stale when the collection's current fingerprint differs.
 - **Known limitations:**
+  - Edge density, motif density and print scale are counted in pixels at the photograph's scale. The same garment photographed from twice the distance has about four times the motif density and twice the edge density, and half the print scale. Nothing corrects for this without a physical reference in the photograph; compare pieces photographed at a similar distance (product shots with product shots), and read differences between a close-up and an outfit photograph with care. The labels say "at photo scale".
   - Sizes and frequencies are in working pixels. A crop that is resampled back to full size reads as a softer texture: in the test fixtures it lost to a different leopard item made with the same recipe. A plain crop into the garment is correctly the nearest neighbour. In the M7 end-to-end run, a crop of the coat photograph re-saved as JPEG (quality 92) was nearest on palette alone (0.995). At default weights it came second, 0.971 against 0.974, to a bag made with the same synthetic leopard recipe. Re-compression shifted the noise-sensitive texture features: L* entropy rose 0.2 bits (z +0.37) and GLCM homogeneity at distance 1 changed by z −0.18. texture.glcm_fft v1.1 denoises before those two measures (see Texture).
 
 ## Experiments as plug-ins
@@ -237,9 +266,13 @@ class ExperimentDef:                     # backend/wardrobe_lab/experiments/__in
 - Frontend experiments register their routes in `src/experiments/<id>_<slug>/index.ts`, listed in `src/experiments/index.ts`.
 - Adding an analyzer or experiment requires no change to shared modules beyond registration.
 
-### Experiment 001 (`e001_obsession`, v1.1.0)
+### Experiment 001 (`e001_obsession`, v1.2.0)
 
 v1.1: redundancy uses the similarity v1.1 threshold (95th-percentile fallback) and states the rule; it reads features v1.1.
+
+v1.2: reads features v1.2 (missing values stay missing). The Print Intensity Index finding leaves out a piece with an unmeasured component and names it, says it is withheld when fewer than 3 pieces are complete (v1.1 raised an error there), and its reading states the camera-distance limit. Only confirmed specimens count.
+
+**Status** (`GET /experiments/{id}/status`, computes nothing): *not computed* (no snapshot), *computing*, *failed* (the last computation raised), *outdated* (the latest snapshot's inputs differ from the collection now), *incomplete* (current, but specimens are left out for missing or unconfirmed measurements, or findings are withheld for too few pieces), *complete*. The masthead reads it and refreshes on navigation, after every write and after findings are computed, so it can no longer disagree with the Findings page.
 
 
 Metric definitions are in `EXPERIMENTS.md`; the implementation is `experiments/e001_obsession/metrics.py` (pure functions, hand-checked in `tests/test_e001_metrics.py`) and `compute.py`.
@@ -297,7 +330,7 @@ rules:
 |---|---|
 | `items` | id (AUTOINCREMENT, = catalogue number, never reused), created_at, sha256, original_filename, source_format, byte_size, source/working size, scale_factor, exif_orientation, had_icc_profile, had_alpha, low_resolution, normalise_version |
 | `item_records` (recorded) | item_id, name, type, category, print_family, brand, acquired_on, price, times_worn, notes, updated_at |
-| `masks` (measured) | id, item_id, version, method, method_version, params, corrections, base_version, status, failure_reason, quality, input_sha256, duration_ms, created_by (`auto`/`owner`), is_current, created_at |
+| `masks` (measured) | id, item_id, version, method (`segmentation.grabcut` / `segmentation.interactive`), method_version, params, corrections (rect and strokes, or the editor's ops), base_version, status, failure_reason, quality, input_sha256, duration_ms, created_by (`auto`/`owner`), is_current, created_at, confirmed_at (recorded: the owner's confirmation; migration 0009) |
 | `storyboards` | id, experiment_id, title, format, ground, version (raised by every change; renders name it), voiceover_id, voiceover_offset_ms, voiceover_volume, created_at, updated_at |
 | `scenes` | id, storyboard_id, position, template, duration_ms (0.1 s steps), entrance, transition (`cut`/`dissolve`/`wipe`), text_json (owner's words), bindings_json (pinned references), media_id, trim_in_ms, trim_out_ms, mute |
 | `studio_media` (your footage) | id, sha256 (unique), kind (`video`/`photo`/`audio`), original_filename, original_ext, duration_ms, width, height, has_audio, had_location, created_at |
@@ -325,6 +358,8 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `GET /items/{id}/masks` | Every mask version, with params, quality, outline polygons |
 | `POST /items/{id}/masks/auto` | Re-run automatic isolation → new version |
 | `POST /items/{id}/masks` | Submit corrections (rectangle, strokes, base version) → new version |
+| `POST /items/{id}/masks/edit/preview`, `POST /items/{id}/masks/edit` | Garment editor operations (box, include/exclude clicks, brush/erase, reset) on a base version: the resulting mask as a PNG without storing anything; or stored as a new, unconfirmed version |
+| `PUT/DELETE /items/{id}/masks/{version}/confirmation` | Confirm a mask (it becomes current and is measured) or withdraw the confirmation (nothing deleted) |
 | `PUT /items/{id}/masks/current` | Make an earlier version current |
 | `GET /items/{id}/masks/{version}/files/{mask\|cutout\|cutout_thumb}` | Mask PNG, transparent cutout, cutout thumbnail (immutable) |
 | `POST /isolation/pending` | Queue automatic isolation for items without a mask |
@@ -333,6 +368,7 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `POST /analysis/pending` | Queue isolation and analysis for items missing either |
 | `GET /collection/summary` | Collection-level distributions |
 | `GET /similarity?palette=&texture=&threshold=`, `GET /items/{id}/neighbours?k=`, `GET /similarity/compare?a=&b=` | Matrix, order, map and near-duplicates; nearest neighbours; a pair's palette flow, shared colours and texture features |
+| `GET /experiments/{id}/status` | Where the findings stand: not computed / computing / complete / outdated / incomplete / failed, with counts and exclusions (computes nothing) |
 | `GET /experiments`, `GET /experiments/{id}/findings?as_of=` | Registered experiments; every finding and the Obsession Profile on the collection as it is now (stored snapshot, reused while unchanged) |
 | `GET/PUT /styling/rules`, `GET /styling/rules/default`, `POST /styling/rules/preview` | The active rules (each save is a new version), the shipped default, recommendations for unsaved rules |
 | `GET /outfits`, `POST /outfits/evaluate`, `POST /outfits/feedback` | Recommendations with traces (stored run, reused while unchanged); the rules applied to pieces you chose; worn / rejected (recorded) |
