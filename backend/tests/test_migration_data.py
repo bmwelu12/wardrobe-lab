@@ -77,3 +77,24 @@ def test_downgrade_keeps_the_counter_too(tmp_path: Path) -> None:
     command.upgrade(alembic_config(url), "head")
     command.downgrade(alembic_config(url), "0007")
     assert counts(db)["seq"] == (3,)
+
+
+def test_a_database_with_data_is_backed_up_before_migrating(tmp_path: Path) -> None:
+    from wardrobe_lab.storage.db import migrate
+
+    url = database_url(tmp_path)
+    command.upgrade(alembic_config(url), "0007")
+    seed_0007(tmp_path / "lab.sqlite3")
+    saved = migrate(url)
+    assert saved is not None and saved.parent == tmp_path / "backups"
+    con = sqlite3.connect(saved)
+    assert con.execute("SELECT count(*) FROM items").fetchone()[0] == 2
+    assert con.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0007"
+    assert migrate(url) is None  # up to date: no new backup
+
+
+def test_a_new_database_needs_no_backup(tmp_path: Path) -> None:
+    from wardrobe_lab.storage.db import migrate
+
+    assert migrate(database_url(tmp_path)) is None
+    assert not (tmp_path / "backups").exists()

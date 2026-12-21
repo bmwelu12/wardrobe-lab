@@ -15,9 +15,10 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from wardrobe_lab.analysis import interactive
 from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.storage.files import FileStore, MaskFileKind
-from wardrobe_lab.storage.models import Item, ItemMask
+from wardrobe_lab.storage.models import Item, ItemMask, utcnow
 
 # One isolation at a time per process: versions are numbered sequentially and
 # GrabCut is CPU-bound anyway.
@@ -43,6 +44,11 @@ def _png(arr: NDArray[np.uint8], mode: str) -> bytes:
     buf = io.BytesIO()
     Image.fromarray(arr, mode).save(buf, format="PNG")
     return buf.getvalue()
+
+
+def mask_png(mask: seg.Mask) -> bytes:
+    """A mask as an 8-bit PNG: 255 = garment, 0 = background."""
+    return _png((mask > 0).astype(np.uint8) * 255, "L")
 
 
 def _mask_files(pixels: NDArray[np.uint8], mask: seg.Mask) -> dict[MaskFileKind, bytes]:
@@ -184,3 +190,153 @@ def isolate_missing(
             run_auto(session, store, item)
             done += 1
     return done
+
+
+# --- owner isolation (segmentation.interactive) ------------------------------------------
+
+
+def _base_for_edit(store: FileStore, item: Item, base_version: int | None) -> seg.Mask | None:
+    if base_version is None:
+        return None
+    m = next((m for m in item.masks if m.version == base_version), None)
+    if m is None:
+        raise IsolationError(f"no mask version {base_version}")
+    return load_mask(store, item.id, base_version) if m.status == "ok" else None
+
+
+def preview_edit(
+    store: FileStore, item: Item, base_version: int | None, ops: list[dict[str, Any]]
+) -> tuple[interactive.EditResult, list[dict[str, Any]]]:
+    """The mask the operations give, without storing anything (the editor's preview)."""
+    pixels, _ = load_working(store, item.id)
+    h, w = pixels.shape[:2]
+    try:
+        clean = interactive.validate(ops, w, h)
+    except interactive.EditRefused as exc:
+        raise IsolationError(str(exc)) from exc
+    base = _base_for_edit(store, item, base_version)
+    return interactive.edit(pixels, base, clean), clean
+
+
+def run_edit(
+    session: Session,
+    store: FileStore,
+    item: Item,
+    *,
+    base_version: int | None,
+    ops: list[dict[str, Any]],
+) -> ItemMask:
+    """Store the owner's edit as a new mask version. It becomes current (unconfirmed)."""
+    with _LOCK:
+        pixels, sha = load_working(store, item.id)
+        h, w = pixels.shape[:2]
+        try:
+            clean = interactive.validate(ops, w, h)
+        except interactive.EditRefused as exc:
+            raise IsolationError(str(exc)) from exc
+        base = _base_for_edit(store, item, base_version)
+        res = interactive.edit(pixels, base, clean)
+        version = max((m.version for m in item.masks), default=0) + 1
+        if res.status == "ok" and res.mask is not None:
+            store.write_mask_files(item.id, version, _mask_files(pixels, res.mask))
+        mask = ItemMask(
+            item_id=item.id,
+            version=version,
+            method=interactive.NAME,
+            method_version=interactive.VERSION,
+            params=res.params,
+            corrections={"ops": clean},
+            base_version=base_version,
+            status=res.status,
+            failure_reason=res.failure_reason,
+            quality={"coverage": res.stats["coverage"], "warnings": [], **res.stats},
+            input_sha256=sha,
+            duration_ms=res.duration_ms,
+            created_by="owner",
+            is_current=False,
+        )
+        session.add(mask)
+        item.masks.append(mask)
+        if res.status == "ok":
+            for m in item.masks:
+                m.is_current = m is mask
+        session.commit()
+        session.refresh(mask)
+        return mask
+
+
+def confirm(session: Session, item: Item, version: int) -> ItemMask:
+    """The owner confirms that this mask holds the garment and nothing else. It becomes
+    the current mask; collection results may now use the measurements made on it."""
+    target = next((m for m in item.masks if m.version == version), None)
+    if target is None:
+        raise IsolationError(f"no mask version {version}")
+    if target.status != "ok":
+        raise IsolationError(f"mask version {version} failed and cannot be confirmed")
+    for m in item.masks:
+        m.is_current = m is target
+    if target.confirmed_at is None:
+        target.confirmed_at = utcnow()
+    session.commit()
+    return target
+
+
+def unconfirm(session: Session, item: Item, version: int) -> ItemMask:
+    target = next((m for m in item.masks if m.version == version), None)
+    if target is None:
+        raise IsolationError(f"no mask version {version}")
+    target.confirmed_at = None
+    session.commit()
+    return target
+
+
+def confirm_automatic(factory: sessionmaker[Session], item_ids: list[int] | None = None) -> None:
+    """Confirm every current, unconfirmed automatic mask (Settings.confirm_auto_isolation:
+    synthetic fixtures and tests only)."""
+    with factory() as session:
+        stmt = select(ItemMask).where(
+            ItemMask.is_current.is_(True),
+            ItemMask.status == "ok",
+            ItemMask.created_by == "auto",
+            ItemMask.confirmed_at.is_(None),
+        )
+        if item_ids is not None:
+            stmt = stmt.where(ItemMask.item_id.in_(item_ids))
+        for m in session.scalars(stmt).all():
+            m.confirmed_at = utcnow()
+        session.commit()
+
+
+REVIEW_NOTES = {
+    "awaiting_isolation": "No usable mask yet: select the garment.",
+    "needs_review": "Automatic mask, not reviewed: it may hold background, skin or other "
+    "garments. Check it, correct it if needed and confirm it before it is measured.",
+    "manually_corrected": "Corrected by hand, not yet confirmed: confirm it to measure it.",
+    "confirmed": "Confirmed; measurements are queued or running.",
+    "reanalysis_required": "Confirmed, but the stored measurements were made on another "
+    "mask, image or method version: they are being measured again.",
+    "analysis_complete": "Confirmed and measured: counts in collection results.",
+}
+
+
+def review_state(item: Item) -> str:
+    """Where the garment isolation stands for measurement (see REVIEW_NOTES)."""
+    from wardrobe_lab.analysis import base  # local: analyzers register on import
+
+    mask = item.current_mask
+    if mask is None or mask.status != "ok":
+        return "awaiting_isolation"
+    if mask.confirmed_at is None:
+        return "manually_corrected" if mask.created_by == "owner" else "needs_review"
+    from wardrobe_lab.services import pipeline  # local: pipeline imports this module
+
+    if not pipeline.needs_analysis(item):
+        return "analysis_complete"
+    names = [a.name for a in base.ordered()]
+    on_this_mask = [r for r in item.results if r.mask_id == mask.id and r.analyzer in names]
+    earlier = [r for r in item.results if r.analyzer in names]
+    if earlier and not on_this_mask:
+        return "reanalysis_required"
+    if any(r.is_current for r in on_this_mask):
+        return "reanalysis_required"  # measured on this mask, but stale (method or image)
+    return "confirmed"

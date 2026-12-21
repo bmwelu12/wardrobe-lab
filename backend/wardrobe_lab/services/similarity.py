@@ -383,6 +383,8 @@ def current_inputs(item: Item) -> tuple[AnalysisResult, AnalysisResult, Analysis
     mask = item.current_mask
     if mask is None or mask.status != "ok":
         return "not isolated"
+    if mask.confirmed_at is None:
+        return "isolation not confirmed"
     c = item.current_result(COLOUR)
     if c is None or c.mask_id != mask.id or c.status != "ok":
         return "colour not measured"

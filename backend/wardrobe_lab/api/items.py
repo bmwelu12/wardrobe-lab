@@ -36,7 +36,7 @@ from wardrobe_lab.api.schemas import (
     UploadResult,
     Vocabulary,
 )
-from wardrobe_lab.services import pipeline
+from wardrobe_lab.services import isolation, pipeline
 from wardrobe_lab.services.ingest import Created, Duplicate, ingest
 from wardrobe_lab.storage.files import SERVED_FILES, FileKind
 from wardrobe_lab.storage.models import Item, ItemRecord
@@ -49,14 +49,26 @@ def isolation_summary(item: Item) -> Isolation:
     from wardrobe_lab.api.masks import mask_out  # local: masks imports this module
 
     current = item.current_mask
+    review = isolation.review_state(item)
+    note = isolation.REVIEW_NOTES[review]
     if current is None:
-        return Isolation(state="pending", current=None)
-    return Isolation(state="ok" if current.status == "ok" else "failed", current=mask_out(current))
+        return Isolation(
+            state="pending",
+            review=review,
+            review_note=note,
+            current=None,
+        )
+    return Isolation(
+        state="ok" if current.status == "ok" else "failed",
+        review=review,
+        review_note=note,
+        current=mask_out(current),
+    )
 
 
 def colour_summary(item: Item) -> ColourSummary:
     mask = item.current_mask
-    if mask is None or mask.status != "ok":
+    if mask is None or mask.status != "ok" or mask.confirmed_at is None:
         return ColourSummary(state="waiting")
     r = item.current_result("colour.kmeans_lab")
     if r is None or r.mask_id != mask.id:
@@ -91,7 +103,13 @@ PRINT_KEYS = (
 def print_summary(item: Item) -> PrintSummary:
     mask = item.current_mask
     colour = item.current_result("colour.kmeans_lab")
-    if mask is None or mask.status != "ok" or colour is None or colour.mask_id != mask.id:
+    if (
+        mask is None
+        or mask.status != "ok"
+        or mask.confirmed_at is None
+        or colour is None
+        or colour.mask_id != mask.id
+    ):
         return PrintSummary(state="waiting")
     s = item.current_result("print.structure")
     t = item.current_result("texture.glcm_fft")
@@ -195,6 +213,7 @@ async def upload_items(
             request.app.state.session_factory,
             store,
             [c.id for c in result.created],
+            confirm_auto=request.app.state.settings.confirm_auto_isolation,
         )
     return result
 

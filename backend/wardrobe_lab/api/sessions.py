@@ -75,6 +75,7 @@ def measure_after(background: BackgroundTasks, request: Request, item_ids: list[
             request.app.state.session_factory,
             request.app.state.store,
             item_ids,
+            confirm_auto=request.app.state.settings.confirm_auto_isolation,
         )
 
 

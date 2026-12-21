@@ -94,7 +94,10 @@ def _card_photo() -> object:
 def seed(data_dir: Path) -> dict[str, int]:
     if (data_dir / "lab.sqlite3").exists():
         raise SystemExit(f"{data_dir} already holds data; give an empty folder")
-    with TestClient(create_app(Settings(data_dir=data_dir))) as c:
+    # Synthetic product photos on a plain backdrop: their automatic masks count as
+    # confirmed (never so for real photographs, whose masks the owner reviews).
+    settings = Settings(data_dir=data_dir, confirm_auto_isolation=True)
+    with TestClient(create_app(settings)) as c:
         files = [
             ("files", (f"fixture_{i}.png", _png(sc.pixels), "image/png"))
             for i, sc in enumerate(S.scenes(), start=1)
@@ -111,6 +114,7 @@ def seed(data_dir: Path) -> dict[str, int]:
             ),
             "correction",
         )
+        _ok(c.put(f"/api/items/{ids[0]}/masks/2/confirmation"), "confirm correction")
         # A photo session for the grey coat, corrected with a separate grey-card photo taken
         # in slightly warm light (synthetic: an 18 % grey field under a mild cast).
         session = _ok(
