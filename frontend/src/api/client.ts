@@ -13,6 +13,18 @@ export type Mask = Schemas["MaskOut"];
 export type MaskDetail = Schemas["MaskDetail"];
 export type MaskCorrection = Schemas["MaskCorrection"];
 export type MaskQuality = Schemas["MaskQuality"];
+export type MaskEditOp =
+  | { op: "box"; x: number; y: number; width: number; height: number }
+  | { op: "click"; mode: "include" | "exclude"; x: number; y: number }
+  | { op: "brush"; mode: "add" | "erase"; width: number; points: Array<[number, number]> }
+  | { op: "reset" };
+export type ReviewState = Schemas["Isolation"]["review"];
+export interface MaskPreview {
+  blob: Blob;
+  pixels: number;
+  coverage: number;
+  durationMs: number;
+}
 export type ColourResult = Schemas["ColourResult"];
 export type ColourValues = Schemas["ColourValues"];
 export type ColourCluster = Schemas["ColourCluster"];
@@ -241,6 +253,37 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(correction),
     }),
+  /** The mask the operations give, computed and returned without storing anything. */
+  previewMaskEdit: async (
+    id: number,
+    baseVersion: number | null,
+    ops: MaskEditOp[],
+    signal?: AbortSignal,
+  ): Promise<MaskPreview> => {
+    const res = await fetch(`/api/items/${id}/masks/edit/preview`, {
+      method: "POST",
+      signal,
+      headers: { Accept: "image/png", "Content-Type": "application/json" },
+      body: JSON.stringify({ base_version: baseVersion, ops }),
+    });
+    if (!res.ok) throw await errorFrom(res);
+    return {
+      blob: await res.blob(),
+      pixels: Number(res.headers.get("X-Mask-Pixels") ?? 0),
+      coverage: Number(res.headers.get("X-Mask-Coverage") ?? 0),
+      durationMs: Number(res.headers.get("X-Mask-Duration-Ms") ?? 0),
+    };
+  },
+  saveMaskEdit: (id: number, baseVersion: number | null, ops: MaskEditOp[]) =>
+    request<MaskDetail>(`/items/${id}/masks/edit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ base_version: baseVersion, ops }),
+    }),
+  confirmMask: (id: number, version: number) =>
+    request<MaskDetail>(`/items/${id}/masks/${version}/confirmation`, { method: "PUT" }),
+  withdrawConfirmation: (id: number, version: number) =>
+    request<MaskDetail>(`/items/${id}/masks/${version}/confirmation`, { method: "DELETE" }),
   useMaskVersion: (id: number, version: number) =>
     request<MaskDetail>(`/items/${id}/masks/current`, {
       method: "PUT",

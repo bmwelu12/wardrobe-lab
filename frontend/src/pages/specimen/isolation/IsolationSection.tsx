@@ -1,13 +1,45 @@
 import { useEffect, useState } from "react";
-import { api, type Item, type MaskDetail } from "../../../api/client";
+import { api, type Item, type MaskDetail, type ReviewState } from "../../../api/client";
 import { useAsync } from "../../../api/useAsync";
 import { Button, StatementMarker } from "../../../design";
 import { palette } from "../../../design/tokens";
-import { MaskEditor } from "./MaskEditor";
+import { GarmentEditor } from "./GarmentEditor";
 import { outlinePath, outsidePath } from "./geometry";
 
 type View = "outline" | "cutout" | "mask";
 const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
+
+/** The six review states, in the order a specimen moves through them. */
+export const REVIEW_LABEL: Record<ReviewState, string> = {
+  awaiting_isolation: "Awaiting isolation",
+  needs_review: "Needs review",
+  manually_corrected: "Manually corrected",
+  confirmed: "Confirmed",
+  reanalysis_required: "Reanalysis required",
+  analysis_complete: "Analysis complete",
+};
+
+function opsLabel(corrections: unknown): string {
+  const n = (corrections as { ops?: unknown[] } | null)?.ops?.length ?? 0;
+  return `${n} operation${n === 1 ? "" : "s"}`;
+}
+
+function ReviewStatus({ item }: { item: Item }) {
+  const r = item.isolation.review;
+  const settled = r === "analysis_complete";
+  return (
+    <div
+      data-testid="review-status"
+      className={`flex flex-col gap-1 border-l-2 pl-4 ${settled ? "border-espresso" : "border-oxblood"}`}
+    >
+      <p className="label">
+        <span className="text-taupe">Garment isolation · </span>
+        <span className={settled ? "text-black" : "text-oxblood"}>{REVIEW_LABEL[r]}</span>
+      </p>
+      <p className="max-w-prose text-caption text-espresso">{item.isolation.review_note}</p>
+    </div>
+  );
+}
 
 export function IsolationSection({ item, onChanged }: { item: Item; onChanged: () => void }) {
   const [masks, reloadMasks] = useAsync(
@@ -59,30 +91,36 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
         <StatementMarker kind="measured" />
       </div>
 
-      {pending && <p className="label text-taupe">Isolating the item from its backdrop…</p>}
+      {pending && <p className="label text-taupe">Running automatic isolation…</p>}
       {error && (
         <p role="alert" className="font-mono text-label text-oxblood">
           {error}
         </p>
       )}
 
+      {!pending && !editing && <ReviewStatus item={item} />}
+
       {!pending && editing && (
-        <MaskEditor
+        <GarmentEditor
+          itemId={item.id}
+          catalogueNumber={item.catalogue_number}
           imageSrc={item.files.working}
           width={W}
           height={H}
-          outline={(current?.outline ?? []) as Array<Array<[number, number]>>}
-          busy={busy}
+          base={current}
           onCancel={() => setEditing(false)}
-          onRun={(c) =>
-            act(() =>
-              api.correctMask(item.id, {
-                ...c,
-                base_version: current?.status === "ok" ? current.version : null,
-              }),
-            )
-          }
+          onDone={() => {
+            setEditing(false);
+            reloadMasks();
+            onChanged();
+          }}
         />
+      )}
+
+      {!pending && !editing && !current && masks.state === "ready" && (
+        <div className="flex flex-wrap gap-6">
+          <Button onClick={() => setEditing(true)}>Select the garment</Button>
+        </div>
       )}
 
       {!pending && !editing && current && (
@@ -147,11 +185,14 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
               </div>
             </div>
             <figcaption className="font-mono text-label text-taupe">
-              {current.method} v{current.method_version} · GrabCut,{" "}
-              {String(current.params.iterations)} iterations at{" "}
-              {String(current.params.work_long_side)} px, edges refined at full size · seed{" "}
-              {String(current.params.seed)} · {(current.duration_ms / 1000).toFixed(1)} s · version{" "}
-              {current.version} ({current.created_by === "auto" ? "automatic" : "corrected by you"})
+              {current.method} v{current.method_version} ·{" "}
+              {current.method === "segmentation.interactive"
+                ? `${opsLabel(current.corrections)}, GrabCut assist ${String(current.params.iterations)} iterations at ${String(current.params.work_long_side)} px`
+                : `GrabCut, ${String(current.params.iterations)} iterations at ${String(current.params.work_long_side)} px, edges refined at full size`}{" "}
+              · seed {String(current.params.seed)} · {(current.duration_ms / 1000).toFixed(1)} s ·
+              version {current.version} (
+              {current.created_by === "auto" ? "automatic" : "drawn by you"}
+              {current.confirmed_at ? ", confirmed" : ", not confirmed"})
             </figcaption>
           </figure>
 
@@ -164,7 +205,7 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
               current.quality && (
                 <>
                   <div>
-                    <p className="label text-taupe">Item share of frame</p>
+                    <p className="label text-taupe">Garment share of photo</p>
                     <p className="font-mono text-h3 leading-none text-black">
                       {pct(current.quality.coverage)}
                     </p>
@@ -172,8 +213,9 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
                   <dl className="grid grid-cols-[11rem_1fr] gap-x-4 gap-y-1 font-mono text-label">
                     <dt className="uppercase tracking-label text-taupe">Backdrop</dt>
                     <dd className="text-espresso">
-                      {current.quality.backdrop_plain ? "plain" : "busy"} · spread ΔE{" "}
-                      {current.quality.backdrop_spread_de.toFixed(1)}
+                      {current.quality.backdrop_spread_de == null
+                        ? "not checked (drawn by you)"
+                        : `${current.quality.backdrop_plain ? "plain" : "busy"} · spread ΔE ${current.quality.backdrop_spread_de.toFixed(1)}`}
                     </dd>
                     <dt className="uppercase tracking-label text-taupe">Item vs backdrop</dt>
                     <dd className="text-espresso">
@@ -183,12 +225,14 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
                     </dd>
                     <dt className="uppercase tracking-label text-taupe">Touches edge</dt>
                     <dd className="text-espresso">
-                      {current.quality.touches_edge
-                        ? `yes · ${pct(current.quality.edge_contact)} of edge`
-                        : "no"}
+                      {current.quality.touches_edge == null
+                        ? "—"
+                        : current.quality.touches_edge
+                          ? `yes · ${pct(current.quality.edge_contact ?? 0)} of edge`
+                          : "no"}
                     </dd>
                     <dt className="uppercase tracking-label text-taupe">Frame</dt>
-                    <dd className="text-espresso">{current.quality.rect_source}</dd>
+                    <dd className="text-espresso">{current.quality.rect_source ?? "—"}</dd>
                   </dl>
                 </>
               )
@@ -205,8 +249,28 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
                 ))}
               </ul>
             )}
-            <div className="flex flex-wrap gap-6">
-              <Button onClick={() => setEditing(true)}>Correct the mask</Button>
+            <div className="flex flex-wrap items-center gap-6">
+              <Button onClick={() => setEditing(true)}>
+                {current.status === "ok" ? "Edit the selection" : "Select the garment"}
+              </Button>
+              {current.status === "ok" && !current.confirmed_at && (
+                <Button
+                  variant="text"
+                  disabled={busy}
+                  onClick={() => act(() => api.confirmMask(item.id, current.version))}
+                >
+                  Confirm this mask
+                </Button>
+              )}
+              {current.confirmed_at && (
+                <Button
+                  variant="text"
+                  disabled={busy}
+                  onClick={() => act(() => api.withdrawConfirmation(item.id, current.version))}
+                >
+                  Withdraw confirmation
+                </Button>
+              )}
               <Button
                 variant="text"
                 disabled={busy}
@@ -219,7 +283,7 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
               <table className="w-full border-y border-black text-left" aria-label="Mask versions">
                 <thead>
                   <tr className="border-b border-bone">
-                    {["Ver.", "By", "Result", "Share", ""].map((h) => (
+                    {["Ver.", "By", "Result", "Share", "Review", ""].map((h) => (
                       <th key={h} scope="col" className="label px-2 py-1.5 font-medium text-black">
                         {h}
                       </th>
@@ -231,13 +295,20 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
                     <tr key={m.version} className="even:bg-ivory-deep">
                       <td className="px-2 py-1 font-mono text-caption">v{m.version}</td>
                       <td className="px-2 py-1 text-caption">
-                        {m.created_by === "auto" ? "automatic" : "you"}
+                        {m.created_by === "auto"
+                          ? "automatic"
+                          : m.method === "segmentation.interactive"
+                            ? "you (editor)"
+                            : "you"}
                       </td>
                       <td className="px-2 py-1 text-caption">
                         {m.status === "ok" ? "ok" : `failed: ${m.failure_reason}`}
                       </td>
                       <td className="px-2 py-1 font-mono text-caption">
                         {m.quality ? pct(m.quality.coverage) : "—"}
+                      </td>
+                      <td className="px-2 py-1 text-caption">
+                        {m.confirmed_at ? "confirmed" : "—"}
                       </td>
                       <td className="px-2 py-1 text-right">
                         {m.is_current ? (
