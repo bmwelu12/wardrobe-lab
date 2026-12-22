@@ -13,6 +13,18 @@ export type Mask = Schemas["MaskOut"];
 export type MaskDetail = Schemas["MaskDetail"];
 export type MaskCorrection = Schemas["MaskCorrection"];
 export type MaskQuality = Schemas["MaskQuality"];
+export type MaskEditOp =
+  | { op: "box"; x: number; y: number; width: number; height: number }
+  | { op: "click"; mode: "include" | "exclude"; x: number; y: number }
+  | { op: "brush"; mode: "add" | "erase"; width: number; points: Array<[number, number]> }
+  | { op: "reset" };
+export type ReviewState = Schemas["Isolation"]["review"];
+export interface MaskPreview {
+  blob: Blob;
+  pixels: number;
+  coverage: number;
+  durationMs: number;
+}
 export type ColourResult = Schemas["ColourResult"];
 export type ColourValues = Schemas["ColourValues"];
 export type ColourCluster = Schemas["ColourCluster"];
@@ -39,6 +51,7 @@ export type Neighbours = Schemas["NeighboursOut"];
 export type Compare = Schemas["CompareOut"];
 export type Experiment = Schemas["ExperimentSummary"];
 export type Findings = Schemas["FindingsOut"];
+export type ExperimentStatus = Schemas["ExperimentStatus"];
 export type FindingOut = Schemas["Finding"];
 export type FindingChart = Schemas["FindingChart"];
 export type ProfileAxis = Schemas["ProfileAxis"];
@@ -126,6 +139,14 @@ async function errorFrom(res: Response): Promise<ApiError> {
   return new ApiError(res.status, message);
 }
 
+/** Fired after anything that can change the collection or its results, so views that
+ * summarise it (the masthead status line) read it again. */
+export const LAB_CHANGED = "wardrobe-lab:changed";
+
+export function notifyLabChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(LAB_CHANGED));
+}
+
 /** All API calls go to /api on the same origin; Vite proxies them to 127.0.0.1:8000. */
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -133,6 +154,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: { Accept: "application/json", ...init.headers },
   });
   if (!res.ok) throw await errorFrom(res);
+  const method = (init.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") notifyLabChanged();
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -198,8 +221,14 @@ export const api = {
       { signal },
     ),
   experiments: (signal?: AbortSignal) => request<Experiment[]>("/experiments", { signal }),
-  findings: (experiment: string, signal?: AbortSignal) =>
-    request<Findings>(`/experiments/${experiment}/findings`, { signal }),
+  findings: async (experiment: string, signal?: AbortSignal) => {
+    // Opening the findings computes them when the collection changed: say so.
+    const f = await request<Findings>(`/experiments/${experiment}/findings`, { signal });
+    notifyLabChanged();
+    return f;
+  },
+  experimentStatus: (experiment: string, signal?: AbortSignal) =>
+    request<ExperimentStatus>(`/experiments/${experiment}/status`, { signal }),
   rules: (signal?: AbortSignal) => request<RuleSet>("/styling/rules", { signal }),
   defaultRules: (signal?: AbortSignal) =>
     request<{ yaml: string }>("/styling/rules/default", { signal }),
@@ -224,6 +253,37 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(correction),
     }),
+  /** The mask the operations give, computed and returned without storing anything. */
+  previewMaskEdit: async (
+    id: number,
+    baseVersion: number | null,
+    ops: MaskEditOp[],
+    signal?: AbortSignal,
+  ): Promise<MaskPreview> => {
+    const res = await fetch(`/api/items/${id}/masks/edit/preview`, {
+      method: "POST",
+      signal,
+      headers: { Accept: "image/png", "Content-Type": "application/json" },
+      body: JSON.stringify({ base_version: baseVersion, ops }),
+    });
+    if (!res.ok) throw await errorFrom(res);
+    return {
+      blob: await res.blob(),
+      pixels: Number(res.headers.get("X-Mask-Pixels") ?? 0),
+      coverage: Number(res.headers.get("X-Mask-Coverage") ?? 0),
+      durationMs: Number(res.headers.get("X-Mask-Duration-Ms") ?? 0),
+    };
+  },
+  saveMaskEdit: (id: number, baseVersion: number | null, ops: MaskEditOp[]) =>
+    request<MaskDetail>(`/items/${id}/masks/edit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ base_version: baseVersion, ops }),
+    }),
+  confirmMask: (id: number, version: number) =>
+    request<MaskDetail>(`/items/${id}/masks/${version}/confirmation`, { method: "PUT" }),
+  withdrawConfirmation: (id: number, version: number) =>
+    request<MaskDetail>(`/items/${id}/masks/${version}/confirmation`, { method: "DELETE" }),
   useMaskVersion: (id: number, version: number) =>
     request<MaskDetail>(`/items/${id}/masks/current`, {
       method: "PUT",

@@ -62,18 +62,24 @@ class RectModel(BaseModel):
 
 
 class MaskQuality(BaseModel):
+    """Checks on a mask. Automatic runs (segmentation.grabcut) fill every field; a mask
+    the owner drew (segmentation.interactive) has coverage and pixel counts only: the
+    backdrop checks do not apply to it."""
+
     coverage: float
-    touches_edge: bool
-    edge_contact: float
-    regions_before_cleanup: int
-    discarded_share: float
-    missed_share: float
-    backdrop_plain: bool
-    backdrop_spread_de: float
-    item_backdrop_de: float | None
-    low_contrast: bool
-    rect_source: Literal["auto", "fallback", "owner", "previous"]
-    rect: RectModel
+    touches_edge: bool | None = None
+    edge_contact: float | None = None
+    regions_before_cleanup: int | None = None
+    discarded_share: float | None = None
+    missed_share: float | None = None
+    backdrop_plain: bool | None = None
+    backdrop_spread_de: float | None = None
+    item_backdrop_de: float | None = None
+    low_contrast: bool | None = None
+    rect_source: Literal["auto", "fallback", "owner", "previous"] | None = None
+    rect: RectModel | None = None
+    pixels: int | None = None
+    assisted_runs: int | None = None
     warnings: list[str]
 
 
@@ -99,6 +105,8 @@ class MaskOut(BaseModel):
     quality: MaskQuality | None
     duration_ms: int
     created_at: datetime
+    # When the owner confirmed this mask holds the garment and nothing else (recorded).
+    confirmed_at: datetime | None
     files: MaskFiles | None
 
 
@@ -108,8 +116,24 @@ class MaskDetail(MaskOut):
     outline: list[list[tuple[int, int]]]
 
 
+ReviewState = Literal[
+    "awaiting_isolation",
+    "needs_review",
+    "manually_corrected",
+    "confirmed",
+    "reanalysis_required",
+    "analysis_complete",
+]
+
+
 class Isolation(BaseModel):
+    """`state`: whether the current mask run worked. `review`: where the garment isolation
+    stands for measurement (services/isolation.review_state); only a confirmed mask is
+    measured, and only a measured confirmed mask counts in collection results."""
+
     state: Literal["pending", "ok", "failed"]
+    review: ReviewState
+    review_note: str
     current: MaskOut | None
 
 
@@ -120,7 +144,7 @@ class PaletteEntry(BaseModel):
 
 
 class ColourSummary(BaseModel):
-    """Where an item's colour analysis stands. `waiting`: no usable mask yet;
+    """Where an item's colour analysis stands. `waiting`: no usable, confirmed mask yet;
     `pending`: queued or running for the current mask."""
 
     kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
@@ -311,6 +335,20 @@ class MaskCorrection(BaseModel):
 
 class CurrentMask(BaseModel):
     version: int
+
+
+class MaskEdit(BaseModel):
+    """The owner's isolation edit (segmentation.interactive), in working-image pixels.
+
+    `ops` are applied in order to `base_version` (None: an empty mask). Each is one of
+    {"op": "box", x, y, width, height}, {"op": "click", mode: include|exclude, x, y},
+    {"op": "brush", mode: add|erase, width, points: [[x, y], ...]} or {"op": "reset"}.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_version: int | None = None
+    ops: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=2000)]
 
 
 class PendingResult(BaseModel):
@@ -993,7 +1031,7 @@ class SimilarityOut(BaseModel):
     texture_distance: list[list[float]] = []
     norms: dict[str, float] = {}
     features: list[SimilarityFeature] = []
-    texture_z: list[dict[str, float]] = []
+    texture_z: list[dict[str, float | None]] = []
     threshold: SimilarityThreshold | None = None
     near_duplicates: list[SimilarityPair] = []
     map: SimilarityMap | None = None
@@ -1030,10 +1068,11 @@ class TextureComparison(BaseModel):
     key: str
     label: str
     unit: str
-    a: float
-    b: float
-    z_a: float
-    z_b: float
+    # None: not measurable on that garment (never shown as 0).
+    a: float | None
+    b: float | None
+    z_a: float | None
+    z_b: float | None
 
 
 class CompareOut(BaseModel):
@@ -1156,6 +1195,25 @@ class ExperimentItem(BaseModel):
 class ExperimentExcluded(BaseModel):
     item_id: int
     reason: str
+
+
+class ExperimentStatus(BaseModel):
+    """Where an experiment's findings stand (services/experiments.status)."""
+
+    experiment: str
+    state: Literal["not_computed", "computing", "complete", "outdated", "incomplete", "failed"]
+    version: str
+    snapshot_id: int | None
+    snapshot_version: str | None
+    computed_at: datetime | None
+    current_fingerprint: str
+    total_items: int
+    # Print pieces with every measurement the findings need (partners not counted).
+    specimens_measured: int
+    missing_measurements: list[ExperimentExcluded]
+    findings: int
+    withheld: list[str]
+    error: str | None
 
 
 class FindingsOut(BaseModel):
@@ -1291,6 +1349,16 @@ class RunStats(BaseModel):
     rejected_by: dict[str, int]
 
 
+class PoolSummary(BaseModel):
+    """What the outfit pool holds (recorded types and print families), so an empty result
+    can say what is missing."""
+
+    pieces: int
+    by_type: dict[str, int]
+    prints: int
+    partners: int
+
+
 class OutfitsOut(BaseModel):
     kind: Literal[StatementKind.OPINION] = StatementKind.OPINION
     run_id: int | None
@@ -1303,6 +1371,7 @@ class OutfitsOut(BaseModel):
     outfits: list[OutfitOut]
     pieces: list[OutfitPiece]
     excluded: list[ExperimentExcluded]
+    pool: PoolSummary
 
 
 class PreviewOut(BaseModel):

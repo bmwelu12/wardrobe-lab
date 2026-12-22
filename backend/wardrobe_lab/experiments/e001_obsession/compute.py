@@ -29,7 +29,7 @@ from wardrobe_lab.statements import StatementKind
 from wardrobe_lab.storage.models import Item
 from wardrobe_lab.vocab import PrintFamily
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 MIN_N = 3  # measured collection metrics
 MIN_DATED = 10  # escalation (EXPERIMENTS.md)
 SEED = 42
@@ -546,7 +546,11 @@ def compute(c: Collected) -> dict[str, Any]:
         "density, RMS contrast, L* entropy, GLCM contrast and high-frequency energy; equal "
         "weights",
         "Boldness ranking. Relative: the collection's mean is 0 by construction, so the "
-        "index ranks pieces against each other, not against other wardrobes.",
+        "index ranks pieces against each other, not against other wardrobes. Edge and motif "
+        "density are counted per garment pixel at the photograph's scale, so the same "
+        "garment photographed from further away scores higher: compare pieces photographed "
+        "at a similar distance. A piece missing any component (a garment too narrow for the "
+        "frequency patch) gets no index rather than a zero.",
         unit="boldest piece",
     )
     pii: dict[int, float] = {}
@@ -564,6 +568,11 @@ def compute(c: Collected) -> dict[str, Any]:
         )
         pii = {r["item_id"]: float(r["index"]) for r in out["rows"] if r["index"] is not None}
         ranked = sorted(pii, key=lambda i: (-pii[i], i))
+        left_out = sorted(r["item_id"] for r in out["rows"] if r["index"] is None)
+    if n >= MIN_N and len(pii) < MIN_N:
+        complete = sum(all(s.texture[k] is not None for k in collection.METRIC_KEYS) for s in specs)
+        _too_few(f, complete, MIN_N, "print pieces with every intensity component measured")
+    elif n >= MIN_N:
         f.update(
             status="ok",
             value=pii[ranked[0]],
@@ -574,6 +583,11 @@ def compute(c: Collected) -> dict[str, Any]:
                 _stat("Boldest", f"{_no(ranked[0])}, {pii[ranked[0]]:+.2f}"),
                 _stat("Quietest", f"{_no(ranked[-1])}, {pii[ranked[-1]]:+.2f}"),
                 _stat("Range", f"{pii[ranked[0]] - pii[ranked[-1]]:.2f}"),
+                *(
+                    [_stat("No index (a component unmeasured)", ", ".join(map(_no, left_out)))]
+                    if left_out
+                    else []
+                ),
             ],
             chart={
                 "type": "bars",

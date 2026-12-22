@@ -14,6 +14,7 @@ import pytest
 
 from scripts.seed_fixtures import seed
 from wardrobe_lab import cli
+from wardrobe_lab.services.similarity import SIMILARITY_VERSION
 
 TABLES = ("analysis_results", "masks", "collection_snapshots", "outfit_runs")
 
@@ -113,8 +114,8 @@ def test_remeasure_rerun_keeps_old_and_reports(
 
     sim = rep["similarity"]
     # "Before" is the latest stored snapshot; the fixture faked only the texture version,
-    # so it was made by similarity 1.1 too, from the results now outdated.
-    assert sim["before"] is not None and sim["after"]["version"] == "1.1.0"
+    # so it was made by the current similarity version too, from the results now outdated.
+    assert sim["before"] is not None and sim["after"]["version"] == SIMILARITY_VERSION
     assert sim["after"]["snapshot_id"] != sim["before"]["snapshot_id"]
     assert sim["after"]["threshold_rule"] == "p95" and sim["after"]["threshold"] < 1
     assert sim["after"]["near_duplicates"]  # five specimens: the fallback flags the top pair

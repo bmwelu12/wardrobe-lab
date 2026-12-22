@@ -11,6 +11,7 @@ import { PrintIndexSection } from "./PrintIndexSection";
 import { UploadReport } from "./UploadReport";
 import { UploadZone } from "./UploadZone";
 import { useFilters } from "./useFilters";
+import { REVIEW_LABEL } from "../specimen/isolation/IsolationSection";
 
 type View = "plates" | "index";
 
@@ -28,7 +29,11 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
   const anyPending =
     items.state === "ready" &&
     items.data.some(
-      (i) => i.isolation.state === "pending" || i.analysis.colour.state === "pending",
+      (i) =>
+        i.isolation.state === "pending" ||
+        i.analysis.colour.state === "pending" ||
+        i.isolation.review === "confirmed" ||
+        i.isolation.review === "reanalysis_required",
     );
 
   // New uploads are isolated and measured in the background; refresh until they are done.
@@ -74,6 +79,17 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
         </p>
       )}
       {report && <UploadReport result={report} onDismiss={() => setReport(null)} />}
+      {all.state === "ready" && reviewBacklog(all.data) > 0 && (
+        <p
+          data-testid="review-backlog"
+          className="border-l-2 border-oxblood pl-4 text-caption text-espresso"
+        >
+          <span className="label text-oxblood">Isolation review · </span>
+          {reviewBacklog(all.data)} of {all.data.length} specimen
+          {all.data.length === 1 ? "" : "s"} not yet confirmed. Open each one, select the garment
+          and confirm it: unconfirmed specimens are left out of measurements and findings.
+        </p>
+      )}
 
       <Filters
         vocabulary={vocab.state === "ready" ? vocab.data : undefined}
@@ -111,7 +127,7 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
         <p className="max-w-measure text-lead text-espresso">
           {active
             ? "No specimen matches these filters."
-            : "The archive is empty. Photograph each piece on a plain backdrop and drop the files above."}
+            : "The archive is empty. Drop photographs above: a piece on a plain backdrop, or an outfit you are wearing. On each specimen page you select the one garment to measure."}
         </p>
       )}
       {items.state === "ready" &&
@@ -169,10 +185,28 @@ function IsolationNote({ item }: { item: Item }) {
   const iso = item.isolation;
   if (iso.state === "pending") return <p className="label text-taupe">Isolating…</p>;
   if (iso.state === "failed") return <p className="label text-oxblood">Isolation failed</p>;
+  if (iso.review !== "analysis_complete")
+    return (
+      <p
+        className={`label ${iso.review === "confirmed" || iso.review === "reanalysis_required" ? "text-taupe" : "text-oxblood"}`}
+      >
+        {REVIEW_LABEL[iso.review]}
+      </p>
+    );
   const warnings = iso.current?.quality?.warnings.length ?? 0;
   return warnings > 0 ? (
     <p className="label text-oxblood">
       Check isolation · {warnings} warning{warnings > 1 ? "s" : ""}
     </p>
   ) : null;
+}
+
+/** How many specimens still need the owner's garment review: shown above the archive. */
+export function reviewBacklog(items: Item[]): number {
+  return items.filter(
+    (i) =>
+      i.isolation.review === "awaiting_isolation" ||
+      i.isolation.review === "needs_review" ||
+      i.isolation.review === "manually_corrected",
+  ).length;
 }

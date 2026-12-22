@@ -194,7 +194,8 @@ function CompareView({ data }: { data: Compare }) {
         <p className="max-w-measure text-caption text-espresso">
           The features behind the texture distance. z is the distance from the collection mean in
           standard deviations; the texture distance is the straight-line distance between the two
-          columns of z.
+          columns of z. A feature not measured on either piece is left out, and the distance over
+          the remaining features is scaled up to the full set (Methods).
         </p>
         <DataTable<Record<string, unknown>>
           caption="Texture features compared"
@@ -208,11 +209,11 @@ function CompareView({ data }: { data: Compare }) {
           ]}
           rows={data.texture.map((t) => ({
             f: `${t.label} (${t.unit})`,
-            a: t.a.toPrecision(3),
-            b: t.b.toPrecision(3),
-            za: t.z_a.toFixed(2),
-            zb: t.z_b.toFixed(2),
-            d: Math.abs(t.z_a - t.z_b).toFixed(2),
+            a: t.a === null ? "not measured" : t.a.toPrecision(3),
+            b: t.b === null ? "not measured" : t.b.toPrecision(3),
+            za: t.z_a === null ? "—" : t.z_a.toFixed(2),
+            zb: t.z_b === null ? "—" : t.z_b.toFixed(2),
+            d: t.z_a === null || t.z_b === null ? "left out" : Math.abs(t.z_a - t.z_b).toFixed(2),
           }))}
         />
       </section>

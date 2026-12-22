@@ -79,6 +79,10 @@ def analyse_item(
     mask = item.current_mask
     if mask is None or mask.status != "ok":
         raise AnalysisError("the item has no usable mask yet; isolate it first")
+    if mask.confirmed_at is None:
+        raise AnalysisError(
+            "the garment isolation is not confirmed; review and confirm the mask first"
+        )
     out: list[AnalysisResult] = []
     with _LOCK:
         # The session's grey-card correction, if any: measured on the corrected image, with
@@ -187,7 +191,7 @@ def _upstream(
 
 def needs_analysis(item: Item) -> bool:
     mask = item.current_mask
-    if mask is None or mask.status != "ok":
+    if mask is None or mask.status != "ok" or mask.confirmed_at is None:
         return False
     card = item.current_card
     want_card = None if card is None else card.id
@@ -209,11 +213,19 @@ def needs_analysis(item: Item) -> bool:
 
 
 def process_pending(
-    factory: sessionmaker[Session], store: FileStore, item_ids: list[int] | None = None
+    factory: sessionmaker[Session],
+    store: FileStore,
+    item_ids: list[int] | None = None,
+    *,
+    confirm_auto: bool = False,
 ) -> int:
-    """Isolate items without a mask, then analyse items whose analysis is missing or
-    stale. Runs in the background after uploads and mask changes. Returns items analysed."""
+    """Isolate items without a mask, then analyse items whose confirmed mask has missing
+    or stale analysis. Runs in the background after uploads and mask changes. Returns
+    items analysed. `confirm_auto` (Settings.confirm_auto_isolation, fixtures only)
+    confirms new automatic masks."""
     isolation.isolate_missing(factory, store, item_ids)
+    if confirm_auto:
+        isolation.confirm_automatic(factory, item_ids)
     done = 0
     with factory() as session:
         stmt = select(Item).order_by(Item.id)

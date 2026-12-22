@@ -103,7 +103,12 @@ export function makeItem(id: number, record: Partial<Item["record"]> = {}): Item
       normalise_version: "1.0.0",
     },
     files: { working: `/api/items/${id}/files/working`, thumb: `/api/items/${id}/files/thumb` },
-    isolation: { state: "pending", current: null },
+    isolation: {
+      state: "pending",
+      review: "awaiting_isolation",
+      review_note: "No usable mask yet: select the garment.",
+      current: null,
+    },
     analysis: {
       colour: { kind: "measured", state: "waiting" },
       print: { kind: "measured", state: "waiting" },
@@ -124,6 +129,7 @@ export function makeMask(
     params: { iterations: 5, work_long_side: 640, seed: 42 },
     status: "ok",
     failure_reason: null,
+    confirmed_at: "2026-12-01T10:00:00Z",
     created_by: "auto",
     base_version: null,
     is_current: true,
@@ -166,10 +172,20 @@ export function isolated(item: Item, mask: MaskDetail): Item {
   const current: Partial<MaskDetail> = { ...mask };
   delete current.outline;
   delete current.corrections;
+  const review: Item["isolation"]["review"] =
+    mask.status !== "ok"
+      ? "awaiting_isolation"
+      : mask.confirmed_at
+        ? "analysis_complete"
+        : mask.created_by === "owner"
+          ? "manually_corrected"
+          : "needs_review";
   return {
     ...item,
     isolation: {
       state: mask.status === "ok" ? "ok" : "failed",
+      review: review,
+      review_note: `mock note: ${review}`,
       current: current as Item["isolation"]["current"],
     },
   };
@@ -1019,6 +1035,7 @@ export function makeOutfits(over: Partial<Outfits> = {}): Outfits {
       piece(4, "none", "knitwear"),
     ],
     excluded: [{ item_id: 9, reason: "type not recorded" }],
+    pool: { pieces: 4, by_type: { garment: 3, bag: 1 }, prints: 3, partners: 1 },
     ...over,
   };
 }

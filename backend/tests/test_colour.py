@@ -215,3 +215,46 @@ def test_gap_ratio() -> None:
     far = rng.normal(0, 1, (2000, 3)) + np.array([12, 0, 0])
     apart = gap_ratio(rng.normal(0, 1, (2000, 3)), far)
     assert apart < 0.05
+
+
+def soft_two_tone() -> tuple[np.ndarray, np.ndarray]:
+    """Dark rosettes on a tan ground, one hue, edges blurred so tones run into each other
+    with no density gap between them (a fur print as a phone photographs it)."""
+    rng = np.random.default_rng(11)
+    img = np.zeros((H, W, 3), np.uint8)
+    img[:] = (146, 121, 91)  # tan ground
+    for _ in range(260):
+        y, x = int(rng.integers(0, H)), int(rng.integers(0, W))
+        cv2.circle(img, (x, y), int(rng.integers(6, 16)), (35, 27, 21), -1)
+    img = cv2.GaussianBlur(img, (0, 0), 6)
+    img = np.clip(img + rng.normal(0, 3, img.shape), 0, 255).astype(np.uint8)
+    mask = np.zeros((H, W), np.uint8)
+    mask[100:900, 150:650] = 1
+    return img, mask
+
+
+def test_owner_k_is_not_undone_by_the_no_gap_merge() -> None:
+    img, mask = soft_two_tone()
+    auto = run(img, mask)
+    assert auto.values is not None
+    # Colour alone shows no gap: the automatic method calls it one colour, recorded.
+    assert auto.values["k"] == 1
+    assert [m["reason"] for m in auto.values["merges"]] == ["no_gap"]
+    owner = run(img, mask, k=2)
+    assert owner.values is not None
+    assert owner.values["k_method"] == "owner" and owner.values["k"] == 2
+    assert owner.values["merges"] == []
+    ground, spots = (c["hex"] for c in owner.values["clusters"])
+    assert de(ground, (146, 121, 91)) < 5  # the ground, recovered
+    # The spot cluster takes in the blurred edge tones too, so it is lighter than the
+    # pure spot colour, but far darker than the ground.
+    assert de(spots, (35, 27, 21)) < 15 and de(spots, (146, 121, 91)) > 20
+
+
+def test_owner_k_still_merges_identical_colours() -> None:
+    img, mask, _ = three_bands()
+    r = run(img, mask, k=6)
+    assert r.values is not None
+    # Clusters under ΔE00 3 apart still merge; the no-gap test is not applied.
+    assert 3 <= r.values["k"] < 6
+    assert r.values["merges"] and {m["reason"] for m in r.values["merges"]} == {"close"}

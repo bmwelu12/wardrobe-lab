@@ -31,7 +31,9 @@ def fetch_mask(client: TestClient, url: str) -> np.ndarray:
 def test_upload_isolates_automatically(client: TestClient) -> None:
     scene = S.scenes()[0]
     created = upload_scene(client, scene)
-    assert created["isolation"] == {"state": "pending", "current": None}
+    assert created["isolation"]["state"] == "pending"
+    assert created["isolation"]["review"] == "awaiting_isolation"
+    assert created["isolation"]["current"] is None
     item = client.get(f"/api/items/{created['id']}").json()  # background task has run
     iso = item["isolation"]
     assert iso["state"] == "ok"

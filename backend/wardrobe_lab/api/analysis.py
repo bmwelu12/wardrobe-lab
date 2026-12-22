@@ -238,10 +238,14 @@ def list_methods(session: SessionDep, settings: SettingsDep) -> list[MethodOut]:
             ).group_by(AnalysisResult.analyzer)
         )
     }
-    masks = session.execute(select(func.count(ItemMask.id), func.max(ItemMask.created_at))).one()
     items = session.execute(select(func.count(Item.id), func.max(Item.created_at))).one()
     runs["normalise"] = (items[0], items[1])
-    runs["segmentation.grabcut"] = (masks[0], masks[1])
+    for method, count, last in session.execute(
+        select(ItemMask.method, func.count(ItemMask.id), func.max(ItemMask.created_at)).group_by(
+            ItemMask.method
+        )
+    ):
+        runs[method] = (count, last)
     cards = session.execute(
         select(func.count(SessionCard.id), func.max(SessionCard.created_at))
     ).one()
@@ -287,5 +291,6 @@ def analyse_pending(
             request.app.state.session_factory,
             request.app.state.store,
             ids,
+            confirm_auto=request.app.state.settings.confirm_auto_isolation,
         )
     return PendingResult(queued=len(ids))

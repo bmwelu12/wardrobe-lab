@@ -103,6 +103,13 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 - Tests: synthetic colour casts (warm tungsten, cool shade) on reference patches. After correction the neutral patches land within ΔE00 2 of neutral and the coloured patches move closer to their true values (thresholds fixed before the test is written); clipped and uneven cards refused; correction covered by `make reproduce`.
 - **Checkpoint:** you photograph one session with a grey card; we compare palettes before and after.
 
+### Fixes after the visual review (0.13.1) ✔
+- Garment isolation editor (`segmentation.interactive`), review states, measurement of confirmed masks only, backup before migrations.
+- Outfits HTTP 500 (concurrent first computations), editorial empty state.
+- One findings status for the whole app (`/experiments/{id}/status`).
+- Audit: missing texture values no longer read as zero (features/similarity 1.2, e001 1.2); camera-distance limit documented and labelled.
+- M14 resumes after this; its migration becomes 0010.
+
 ### M14 — Several photos per item
 - Data model: a `photos` table (front, back, detail; one primary). The migration makes each item's existing photograph its primary photo with the same files and results, so `make reproduce` gives identical answers on Phase 1 data.
 - Add photos to a specimen; isolation, correction and analysis run per photo.
@@ -112,6 +119,8 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 - **Checkpoint:** back and detail photos for three pieces.
 
 ### M15 — Optional learned segmenter
+- Since 0.13.1 the editor already speaks the prompt language of promptable segmenters: a frame and include/exclude points. M15 adds a local model as an optional *assistant* behind the same operations, so the editor, the stored operations and the manual workflow do not change.
+- Candidates, from the investigation in 0.13.1 (not benchmarked yet; the cloud session could not download weights): **MobileSAM** (Apache-2.0 code and weights; about 40 MB; image encoder light enough for a laptop CPU; exported to ONNX by the community) and **SAM 2.1 tiny/small** (Apache-2.0; about 150–180 MB; PyTorch, ONNX exports exist; better edges, heavier). Both are promptable by box and points. Clothing-parsing models (e.g. SegFormer trained on ATR/LIP) would label garments without clicks, but their training data carry research-only licences: check before use. No option needs a network call at runtime.
 - `segmentation.<model> v1` on ONNX Runtime (CPU), as an optional install (`pip install -e "backend[segmenter]"`). `make model` downloads one pinned model file once, checks its SHA-256 and stores it under `data/models/`. Nothing downloads at runtime, and the Lab works fully without it.
 - Model choice at the start of the milestone, after a licence check: a small U²-Net-family model (a few MB) or a larger, more accurate one (about 170 MB). Chosen on IoU against the synthetic fixtures and your calibration set, within the 10 s per photo budget.
 - Per item: run either method, compare the two masks side by side (IoU between them, quality warnings), and pick one. The mask records its method, and the correction tool works on either.
@@ -130,7 +139,7 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 **Decisions for you before the milestone that needs them:**
 1. M12: is the 95th-percentile fallback for near-duplicates acceptable? **Yes (2026-12-21).**
 2. M13: which card you have or will buy (an 18 % grey card, or a white-balance card), and whether capture dates may be stored to suggest sessions. **An 18 % grey card; capture dates (day only) may be stored (2026-12-21).**
-3. M15: small and fast or large and more accurate model, once licences are checked.
+3. M15: small and fast (MobileSAM) or larger and more accurate (SAM 2.1 small) model, once licences and speed on your Mac are checked.
 
 ## Phase 3 — More experiments
 Experiments 002–006 in `EXPERIMENTS.md`; whole-wardrobe catalogue; wear log; outfit graph.

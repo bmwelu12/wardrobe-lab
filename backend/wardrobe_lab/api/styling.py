@@ -18,6 +18,7 @@ from wardrobe_lab.api.schemas import (
     OutfitOut,
     OutfitPiece,
     OutfitsOut,
+    PoolSummary,
     PreviewOut,
     RuleErrorOut,
     RuleSetOut,
@@ -110,6 +111,19 @@ def pieces_out(session: Session, ids: set[int], pool: svc.Pool) -> list[OutfitPi
     return out
 
 
+def pool_summary(pool: svc.Pool) -> PoolSummary:
+    by_type: dict[str, int] = {}
+    for p in pool.pieces:
+        by_type[str(p.type)] = by_type.get(str(p.type), 0) + 1
+    prints = sum(1 for p in pool.pieces if p.is_print)
+    return PoolSummary(
+        pieces=len(pool.pieces),
+        by_type=by_type,
+        prints=prints,
+        partners=len(pool.pieces) - prints,
+    )
+
+
 def _feedback(latest: dict[str, Any], item_ids: list[int]) -> Feedback | None:
     got = latest.get(svc.items_key(item_ids))
     return None if got is None else Feedback(verdict=got[0], created_at=got[1])
@@ -145,6 +159,7 @@ def get_outfits(session: SessionDep) -> OutfitsOut:
         ],
         pieces=pieces_out(session, ids, pool),
         excluded=run.excluded,
+        pool=pool_summary(pool),
     )
 
 
@@ -184,6 +199,7 @@ def preview(session: SessionDep, body: RulesIn) -> PreviewOut:
             ],
             pieces=pieces_out(session, ids, pool),
             excluded=pool.excluded,
+            pool=pool_summary(pool),
         ),
     )
 

@@ -1,5 +1,6 @@
 import { Outlet, Route, Routes, useLocation } from "react-router-dom";
-import { api } from "./api/client";
+import { useEffect, useState } from "react";
+import { api, LAB_CHANGED } from "./api/client";
 import { useAsync } from "./api/useAsync";
 import { useApiStatus } from "./api/useApiStatus";
 import { Masthead, Nav, Rule } from "./design";
@@ -44,17 +45,36 @@ function ApiStatusLine() {
   );
 }
 
+/** Bumps whenever the client changed something (any successful write, or findings that
+ * were just computed), so summaries of the collection are read again. */
+function useLabChanges(): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    window.addEventListener(LAB_CHANGED, bump);
+    return () => window.removeEventListener(LAB_CHANGED, bump);
+  }, []);
+  return tick;
+}
+
 function Layout() {
-  // Refreshed on every navigation, so the counts follow uploads and analysis.
+  // Refreshed on every navigation and after every change, so the counts and the findings
+  // status follow uploads, edits, deletions and recomputation. The status comes from the
+  // API (GET /experiments/e001/status), the same source the Findings page reads.
   const { pathname } = useLocation();
-  const [items] = useAsync((s) => api.listItems({}, s), `masthead-${pathname}`);
+  const tick = useLabChanges();
+  const key = `masthead-${pathname}-${tick}`;
+  const [items] = useAsync((s) => api.listItems({}, s), key);
+  const [status] = useAsync((s) => api.experimentStatus("e001", s), key);
   const list = items.state === "ready" ? items.data : undefined;
+  const st = status.state === "ready" ? status.data : undefined;
   return (
     <div className="mx-auto max-w-page px-6 md:px-16">
       <Masthead
         experiment="001"
         specimens={list?.length}
         measured={list?.filter((i) => i.analysis.colour.state === "ok").length}
+        findings={st && { state: st.state, version: st.snapshot_version }}
       />
       <Nav items={sections} />
       <Rule className="mt-4" />

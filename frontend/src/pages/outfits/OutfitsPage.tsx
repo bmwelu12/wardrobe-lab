@@ -82,11 +82,7 @@ export function OutfitsView({
         {runLine(data)}
       </p>
       {data.outfits.length === 0 ? (
-        <p className="max-w-measure text-body text-espresso" data-testid="no-outfits">
-          {data.stats.pieces < 2
-            ? "No outfits yet: a piece joins the pool once its type is recorded and its colours and print are measured."
-            : "The rules allow none of the combinations. Loosen a constraint in the rules."}
-        </p>
+        <EmptyOutfits data={data} />
       ) : (
         <ol className="flex flex-col">
           {data.outfits.map((o) => (
@@ -129,5 +125,82 @@ export function OutfitsView({
         </p>
       )}
     </>
+  );
+}
+
+/** What each reason for leaving a specimen out of the pool asks of the owner. */
+const REMEDY: [RegExp, string][] = [
+  [/type not recorded/, "record its type (garment, accessory, shoe or bag) on its specimen page"],
+  [/not isolated|isolation/, "isolate the garment and confirm the mask on its specimen page"],
+  [
+    /not measured|values missing|failed/,
+    "let the analysis finish, or correct the mask and measure again",
+  ],
+  [/older method version|remeasure/, "run make remeasure"],
+];
+
+function remedy(reason: string): string | null {
+  return REMEDY.find(([re]) => re.test(reason))?.[1] ?? null;
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** No outfit to show: say exactly what is missing. Nothing is proposed to fill the space. */
+export function EmptyOutfits({ data }: { data: Outfits }) {
+  const pool = data.pool;
+  const groups = new Map<string, number[]>();
+  for (const e of data.excluded) {
+    groups.set(e.reason, [...(groups.get(e.reason) ?? []), e.item_id]);
+  }
+  const types = Object.entries(pool.by_type)
+    .map(([t, n]) => plural(n, t))
+    .join(", ");
+  let why: string;
+  if (pool.pieces === 0) {
+    why =
+      "The outfit pool is empty. A specimen joins it once its type is recorded and its colours and print are measured on a confirmed mask.";
+  } else if (pool.pieces === 1) {
+    why = "The pool holds one piece; an outfit needs at least two.";
+  } else {
+    why =
+      `The pool holds ${plural(pool.pieces, "piece")} (${types}; ${pool.prints} print, ` +
+      `${plural(pool.partners, "partner")}). The active rules allow none of their combinations: ` +
+      "the table below shows which constraint removed them. Add pieces the rules ask for, or edit the rules.";
+  }
+  return (
+    <section
+      aria-labelledby="no-outfits-title"
+      className="flex max-w-measure flex-col gap-4 border-l border-oxblood pl-6"
+      data-testid="no-outfits"
+    >
+      <h2 id="no-outfits-title" className="font-display text-h3 italic text-black">
+        No outfit can be proposed yet
+      </h2>
+      <p className="text-body text-espresso">{why}</p>
+      {groups.size > 0 && (
+        <ul className="flex flex-col gap-2 font-mono text-label text-espresso">
+          {[...groups.entries()].map(([reason, ids]) => (
+            <li key={reason}>
+              {ids.map((id, k) => (
+                <span key={id}>
+                  {k > 0 && ", "}
+                  <Link to={`/specimens/${id}`} className="text-oxblood underline">
+                    {no(id)}
+                  </Link>
+                </span>
+              ))}
+              {": "}
+              {reason}
+              {remedy(reason) && <span className="text-taupe"> — {remedy(reason)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="label text-taupe">
+        Nothing is invented to fill this page: an outfit appears only when the rules allow it.
+      </p>
+    </section>
   );
 }

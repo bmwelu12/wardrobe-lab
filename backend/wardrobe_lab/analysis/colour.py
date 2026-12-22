@@ -10,7 +10,10 @@
    of all assigned pixels.
 5. Merge clusters that are one colour, and record each merge: centres closer than
    ΔE₀₀ 3, or no gap between them (`gap_ratio`; noise or shading that K-means cut in
-   two). Order by share.
+   two). The no-gap test sees colour only, so it cannot tell shading from a soft-edged
+   two-tone print of one hue (dark rosettes on a tan fur): when the owner sets k, only
+   the ΔE₀₀ 3 merge applies (v1.1.0; in v1.0.0 the no-gap merge undid the owner's k).
+   Order by share.
 6. Report HEX, sRGB, CIELAB, share and the nearest named colour (CIEDE2000) for each
    cluster, an 8×8×8 CIELAB histogram, a seeded sample of pixels with their cluster,
    and a low-resolution label map (for the Studio animation).
@@ -147,7 +150,7 @@ def _hex(lab: NDArray[np.float64]) -> str:
 
 class KMeansLab:
     name = "colour.kmeans_lab"
-    version = "1.0.0"
+    version = "1.1.0"
     requires: tuple[str, ...] = ()
     summary = (
         "Dominant colours of the isolated item: K-means clustering of its pixels in CIELAB, "
@@ -161,6 +164,10 @@ class KMeansLab:
         "Silhouette scoring tends to prefer fewer clusters, so k is the largest within 5 % of "
         "the best score; a colour covering only a few percent can still be absorbed. The "
         "scores for every k are stored, and k can be set by hand.",
+        "The no-gap merge sees colour only: a soft-edged print whose two tones share a hue "
+        "(dark rosettes on tan fur) looks like shading and is merged to one colour by the "
+        "automatic k. The merge is recorded; set k by hand for such prints, and then only "
+        "colours under ΔE00 3 merge.",
         "Colour names come from the CSS named-colour list and are approximate; the ΔE₀₀ to "
         "the named colour is shown with each name.",
     )
@@ -249,7 +256,8 @@ class KMeansLab:
         k_fitted = len(labs)
         fit_assigned = assigned[fit_idx]
         points = [fit[fit_assigned == c] for c in present]
-        no_gap = p["merge_no_gap_ratio"]
+        # The owner has judged the colours distinct: only identical colours merge then.
+        no_gap = None if k_method == "owner" else p["merge_no_gap_ratio"]
         labs, counts, members, merges = _merge(
             labs,
             counts,

@@ -838,7 +838,7 @@
         "type": "object"
       },
       "ColourSummary": {
-        "description": "Where an item's colour analysis stands. `waiting`: no usable mask yet;\n`pending`: queued or running for the current mask.",
+        "description": "Where an item's colour analysis stands. `waiting`: no usable, confirmed mask yet;\n`pending`: queued or running for the current mask.",
         "properties": {
           "failure_reason": {
             "anyOf": [
@@ -1633,6 +1633,123 @@
           "cutout"
         ],
         "title": "ExperimentItem",
+        "type": "object"
+      },
+      "ExperimentStatus": {
+        "description": "Where an experiment's findings stand (services/experiments.status).",
+        "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "current_fingerprint": {
+            "title": "Current Fingerprint",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "findings": {
+            "title": "Findings",
+            "type": "integer"
+          },
+          "missing_measurements": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentExcluded"
+            },
+            "title": "Missing Measurements",
+            "type": "array"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "snapshot_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Version"
+          },
+          "specimens_measured": {
+            "title": "Specimens Measured",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "not_computed",
+              "computing",
+              "complete",
+              "outdated",
+              "incomplete",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "withheld": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Withheld",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment",
+          "state",
+          "version",
+          "snapshot_id",
+          "snapshot_version",
+          "computed_at",
+          "current_fingerprint",
+          "total_items",
+          "specimens_measured",
+          "missing_measurements",
+          "findings",
+          "withheld",
+          "error"
+        ],
+        "title": "ExperimentStatus",
         "type": "object"
       },
       "ExperimentSummary": {
@@ -2522,6 +2639,7 @@
         "type": "object"
       },
       "Isolation": {
+        "description": "`state`: whether the current mask run worked. `review`: where the garment isolation\nstands for measurement (services/isolation.review_state); only a confirmed mask is\nmeasured, and only a measured confirmed mask counts in collection results.",
         "properties": {
           "current": {
             "anyOf": [
@@ -2532,6 +2650,22 @@
                 "type": "null"
               }
             ]
+          },
+          "review": {
+            "enum": [
+              "awaiting_isolation",
+              "needs_review",
+              "manually_corrected",
+              "confirmed",
+              "reanalysis_required",
+              "analysis_complete"
+            ],
+            "title": "Review",
+            "type": "string"
+          },
+          "review_note": {
+            "title": "Review Note",
+            "type": "string"
           },
           "state": {
             "enum": [
@@ -2545,6 +2679,8 @@
         },
         "required": [
           "state",
+          "review",
+          "review_note",
           "current"
         ],
         "title": "Isolation",
@@ -2814,6 +2950,18 @@
             ],
             "title": "Base Version"
           },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
           "corrections": {
             "anyOf": [
               {
@@ -2943,11 +3091,44 @@
           "quality",
           "duration_ms",
           "created_at",
+          "confirmed_at",
           "files",
           "corrections",
           "outline"
         ],
         "title": "MaskDetail",
+        "type": "object"
+      },
+      "MaskEdit": {
+        "additionalProperties": false,
+        "description": "The owner's isolation edit (segmentation.interactive), in working-image pixels.\n\n`ops` are applied in order to `base_version` (None: an empty mask). Each is one of\n{\"op\": \"box\", x, y, width, height}, {\"op\": \"click\", mode: include|exclude, x, y},\n{\"op\": \"brush\", mode: add|erase, width, points: [[x, y], ...]} or {\"op\": \"reset\"}.",
+        "properties": {
+          "base_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Version"
+          },
+          "ops": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ops"
+        ],
+        "title": "MaskEdit",
         "type": "object"
       },
       "MaskFileKind": {
@@ -2995,6 +3176,18 @@
               }
             ],
             "title": "Base Version"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
           },
           "created_at": {
             "format": "date-time",
@@ -3093,32 +3286,73 @@
           "quality",
           "duration_ms",
           "created_at",
+          "confirmed_at",
           "files"
         ],
         "title": "MaskOut",
         "type": "object"
       },
       "MaskQuality": {
+        "description": "Checks on a mask. Automatic runs (segmentation.grabcut) fill every field; a mask\nthe owner drew (segmentation.interactive) has coverage and pixel counts only: the\nbackdrop checks do not apply to it.",
         "properties": {
+          "assisted_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assisted Runs"
+          },
           "backdrop_plain": {
-            "title": "Backdrop Plain",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Plain"
           },
           "backdrop_spread_de": {
-            "title": "Backdrop Spread De",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Spread De"
           },
           "coverage": {
             "title": "Coverage",
             "type": "number"
           },
           "discarded_share": {
-            "title": "Discarded Share",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discarded Share"
           },
           "edge_contact": {
-            "title": "Edge Contact",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edge Contact"
           },
           "item_backdrop_de": {
             "anyOf": [
@@ -3132,33 +3366,86 @@
             "title": "Item Backdrop De"
           },
           "low_contrast": {
-            "title": "Low Contrast",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Contrast"
           },
           "missed_share": {
-            "title": "Missed Share",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missed Share"
+          },
+          "pixels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixels"
           },
           "rect": {
-            "$ref": "#/components/schemas/RectModel"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RectModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rect_source": {
-            "enum": [
-              "auto",
-              "fallback",
-              "owner",
-              "previous"
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "fallback",
+                  "owner",
+                  "previous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Rect Source",
-            "type": "string"
+            "title": "Rect Source"
           },
           "regions_before_cleanup": {
-            "title": "Regions Before Cleanup",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regions Before Cleanup"
           },
           "touches_edge": {
-            "title": "Touches Edge",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touches Edge"
           },
           "warnings": {
             "items": {
@@ -3170,17 +3457,6 @@
         },
         "required": [
           "coverage",
-          "touches_edge",
-          "edge_contact",
-          "regions_before_cleanup",
-          "discarded_share",
-          "missed_share",
-          "backdrop_plain",
-          "backdrop_spread_de",
-          "item_backdrop_de",
-          "low_contrast",
-          "rect_source",
-          "rect",
           "warnings"
         ],
         "title": "MaskQuality",
@@ -3833,6 +4109,9 @@
             "title": "Pieces",
             "type": "array"
           },
+          "pool": {
+            "$ref": "#/components/schemas/PoolSummary"
+          },
           "rule_set": {
             "additionalProperties": {
               "anyOf": [
@@ -3872,7 +4151,8 @@
           "stats",
           "outfits",
           "pieces",
-          "excluded"
+          "excluded",
+          "pool"
         ],
         "title": "OutfitsOut",
         "type": "object"
@@ -3934,6 +4214,38 @@
           "queued"
         ],
         "title": "PendingResult",
+        "type": "object"
+      },
+      "PoolSummary": {
+        "description": "What the outfit pool holds (recorded types and print families), so an empty result\ncan say what is missing.",
+        "properties": {
+          "by_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Type",
+            "type": "object"
+          },
+          "partners": {
+            "title": "Partners",
+            "type": "integer"
+          },
+          "pieces": {
+            "title": "Pieces",
+            "type": "integer"
+          },
+          "prints": {
+            "title": "Prints",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pieces",
+          "by_type",
+          "prints",
+          "partners"
+        ],
+        "title": "PoolSummary",
         "type": "object"
       },
       "PreviewOut": {
@@ -7371,7 +7683,14 @@
             "default": [],
             "items": {
               "additionalProperties": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "type": "object"
             },
@@ -7918,12 +8237,26 @@
       "TextureComparison": {
         "properties": {
           "a": {
-            "title": "A",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A"
           },
           "b": {
-            "title": "B",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B"
           },
           "key": {
             "title": "Key",
@@ -7938,12 +8271,26 @@
             "type": "string"
           },
           "z_a": {
-            "title": "Z A",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z A"
           },
           "z_b": {
-            "title": "Z B",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z B"
           }
         },
         "required": [
@@ -8496,7 +8843,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.13.0"
+    "version": "0.13.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8659,6 +9006,49 @@
           }
         },
         "summary": "Findings",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/experiments/{exp_id}/status": {
+      "get": {
+        "description": "Where the findings stand; reads only, computes nothing.",
+        "operationId": "experiment_status_api_experiments__exp_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exp_id",
+            "required": true,
+            "schema": {
+              "title": "Exp Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Experiment Status",
         "tags": [
           "experiments"
         ]
@@ -9334,6 +9724,210 @@
           }
         },
         "summary": "Choose Mask",
+        "tags": [
+          "isolation"
+        ]
+      }
+    },
+    "/api/items/{item_id}/masks/edit": {
+      "post": {
+        "description": "Store the owner's edit as a new mask version. It becomes current, unconfirmed: it is\nmeasured only once confirmed.",
+        "operationId": "save_edit_api_items__item_id__masks_edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaskEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Edit",
+        "tags": [
+          "isolation"
+        ]
+      }
+    },
+    "/api/items/{item_id}/masks/edit/preview": {
+      "post": {
+        "description": "The mask the operations give, as a PNG (white = garment), without storing anything.\nHeaders give the selected pixel count and share of the photo.",
+        "operationId": "preview_edit_api_items__item_id__masks_edit_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaskEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Edit",
+        "tags": [
+          "isolation"
+        ]
+      }
+    },
+    "/api/items/{item_id}/masks/{version}/confirmation": {
+      "delete": {
+        "description": "Withdraw the confirmation: the mask's measurements stop counting in collection\nresults until it is confirmed again. Nothing is deleted.",
+        "operationId": "withdraw_confirmation_api_items__item_id__masks__version__confirmation_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Confirmation",
+        "tags": [
+          "isolation"
+        ]
+      },
+      "put": {
+        "description": "The owner confirms the mask holds the garment and nothing else. It becomes current\nand is measured; collection results then use those measurements.",
+        "operationId": "confirm_mask_api_items__item_id__masks__version__confirmation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Mask",
         "tags": [
           "isolation"
         ]

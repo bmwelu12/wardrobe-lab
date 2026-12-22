@@ -131,3 +131,28 @@ def test_insight_scene_for_an_unavailable_finding_is_missing(client: TestClient)
     s = res.json()["scenes"][-1]
     assert s["status"] == "missing"
     assert "needs at least 10" in s["issues"][0]["message"]
+
+
+def test_status_follows_the_collection(tmp_path: Path) -> None:
+    """One source of truth for the findings: not computed → complete/incomplete after the
+    findings are opened → outdated once a record changes → current again after reopening."""
+    with TestClient(create_app(Settings(data_dir=tmp_path / "data"))) as client:
+        st = client.get("/api/experiments/e001/status").json()
+        assert st["state"] == "not_computed" and st["total_items"] == 0
+        ids = [upload_scene(client, sc, f"{i}.png")["id"] for i, sc in enumerate(S.scenes()[:3])]
+        assert client.get("/api/experiments/e001/status").json()["state"] == "not_computed"
+        f = client.get("/api/experiments/e001/findings").json()
+        st = client.get("/api/experiments/e001/status").json()
+        assert st["snapshot_id"] == f["snapshot_id"]
+        assert st["state"] in ("complete", "incomplete")
+        assert st["total_items"] == 3 and st["specimens_measured"] == 3
+        # Findings withheld for lack of data (no acquisition dates) make it incomplete.
+        assert st["state"] == ("incomplete" if st["withheld"] else "complete")
+        client.patch(f"/api/items/{ids[0]}", json={"print_family": "none"})
+        st = client.get("/api/experiments/e001/status").json()
+        assert st["state"] == "outdated" and st["snapshot_id"] == f["snapshot_id"]
+        f2 = client.get("/api/experiments/e001/findings").json()
+        st = client.get("/api/experiments/e001/status").json()
+        assert st["state"] != "outdated" and st["snapshot_id"] == f2["snapshot_id"]
+        client.delete(f"/api/items/{ids[1]}")
+        assert client.get("/api/experiments/e001/status").json()["state"] == "outdated"

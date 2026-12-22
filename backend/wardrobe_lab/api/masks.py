@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import numpy as np
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 
 from wardrobe_lab.analysis import segmentation as seg
@@ -13,6 +14,7 @@ from wardrobe_lab.api.schemas import (
     CurrentMask,
     MaskCorrection,
     MaskDetail,
+    MaskEdit,
     MaskFiles,
     MaskOut,
     MaskQuality,
@@ -40,6 +42,7 @@ def mask_out(m: ItemMask) -> MaskOut:
         quality=None if m.quality is None else MaskQuality.model_validate(m.quality),
         duration_ms=m.duration_ms,
         created_at=m.created_at,
+        confirmed_at=m.confirmed_at,
         files=None
         if m.status != "ok"
         else MaskFiles(
@@ -62,6 +65,7 @@ def analyse_after(background: BackgroundTasks, request: Request, item_id: int) -
         request.app.state.session_factory,
         request.app.state.store,
         [item_id],
+        confirm_auto=request.app.state.settings.confirm_auto_isolation,
     )
 
 
@@ -136,6 +140,82 @@ def choose_mask(
     return mask_detail(m, store)
 
 
+def _edit_error(exc: isolation.IsolationError) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
+
+
+@router.post(
+    "/items/{item_id}/masks/edit/preview",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+)
+def preview_edit(session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit) -> Response:
+    """The mask the operations give, as a PNG (white = garment), without storing anything.
+    Headers give the selected pixel count and share of the photo."""
+    item = get_item_or_404(session, item_id)
+    try:
+        res, _ = isolation.preview_edit(store, item, body.base_version, body.ops)
+    except isolation.IsolationError as exc:
+        raise _edit_error(exc) from exc
+    h, w = isolation.load_working(store, item.id)[0].shape[:2]
+    mask = res.mask if res.mask is not None else np.zeros((h, w), np.uint8)
+    return Response(
+        isolation.mask_png(mask),
+        media_type="image/png",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Mask-Pixels": str(res.stats["pixels"]),
+            "X-Mask-Coverage": str(res.stats["coverage"]),
+            "X-Mask-Duration-Ms": str(res.duration_ms),
+        },
+    )
+
+
+@router.post("/items/{item_id}/masks/edit", response_model=MaskDetail)
+def save_edit(session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit) -> MaskDetail:
+    """Store the owner's edit as a new mask version. It becomes current, unconfirmed: it is
+    measured only once confirmed."""
+    item = get_item_or_404(session, item_id)
+    try:
+        m = isolation.run_edit(session, store, item, base_version=body.base_version, ops=body.ops)
+    except isolation.IsolationError as exc:
+        raise _edit_error(exc) from exc
+    return mask_detail(m, store)
+
+
+@router.put("/items/{item_id}/masks/{version}/confirmation", response_model=MaskDetail)
+def confirm_mask(
+    session: SessionDep,
+    store: StoreDep,
+    request: Request,
+    background: BackgroundTasks,
+    item_id: int,
+    version: int,
+) -> MaskDetail:
+    """The owner confirms the mask holds the garment and nothing else. It becomes current
+    and is measured; collection results then use those measurements."""
+    item = get_item_or_404(session, item_id)
+    get_mask_or_404(item, version)
+    try:
+        m = isolation.confirm(session, item, version)
+    except isolation.IsolationError as exc:
+        raise _edit_error(exc) from exc
+    analyse_after(background, request, item_id)
+    return mask_detail(m, store)
+
+
+@router.delete("/items/{item_id}/masks/{version}/confirmation", response_model=MaskDetail)
+def withdraw_confirmation(
+    session: SessionDep, store: StoreDep, item_id: int, version: int
+) -> MaskDetail:
+    """Withdraw the confirmation: the mask's measurements stop counting in collection
+    results until it is confirmed again. Nothing is deleted."""
+    item = get_item_or_404(session, item_id)
+    get_mask_or_404(item, version)
+    m = isolation.unconfirm(session, item, version)
+    return mask_detail(m, store)
+
+
 @router.get(
     "/items/{item_id}/masks/{version}/files/{kind}",
     response_class=FileResponse,
@@ -169,5 +249,6 @@ def isolate_pending(
             request.app.state.session_factory,
             request.app.state.store,
             ids,
+            confirm_auto=request.app.state.settings.confirm_auto_isolation,
         )
     return PendingResult(queued=len(ids))

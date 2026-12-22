@@ -177,6 +177,9 @@ class ItemMask(Base):
     created_by: Mapped[str] = mapped_column(String(8))
     is_current: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # When the owner confirmed that this mask holds the garment and nothing else (recorded).
+    # Collection results (similarity, findings, outfits) use only confirmed masks.
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     item: Mapped[Item] = relationship(back_populates="masks")
 

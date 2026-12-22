@@ -27,7 +27,7 @@ def test_upload_isolates_then_measures_colour(client: TestClient) -> None:
     result = colour(client, created["id"])
     assert result["kind"] == "measured" and result["status"] == "ok"
     prov = result["provenance"]
-    assert prov["analyzer"] == "colour.kmeans_lab" and prov["version"] == "1.0.0"
+    assert prov["analyzer"] == "colour.kmeans_lab" and prov["version"] == "1.1.0"
     assert prov["mask_version"] == 1 and prov["params"]["seed"] == 42 and prov["overrides"] is None
     values = result["values"]
     assert values["k_method"] == "silhouette" and len(values["clusters"]) == 3
@@ -110,6 +110,7 @@ def test_methods_lists_every_method_with_run_counts(client: TestClient) -> None:
         "normalise",
         "colour.correction",
         "segmentation.grabcut",
+        "segmentation.interactive",
         "colour.kmeans_lab",
         "print.structure",
         "texture.glcm_fft",
@@ -117,6 +118,8 @@ def test_methods_lists_every_method_with_run_counts(client: TestClient) -> None:
         "experiment.e001",
         "styling.rules",
     ]
+    assert methods["segmentation.grabcut"]["runs"] == 1
+    assert methods["segmentation.interactive"]["runs"] == 0  # hand edits counted apart
     assert methods["similarity"]["stage"] == "collection" and methods["similarity"]["runs"] == 0
     assert methods["experiment.e001"]["stage"] == "experiment"
     corr = methods["colour.correction"]

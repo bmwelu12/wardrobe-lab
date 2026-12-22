@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -28,7 +30,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     url = database_url(settings.data_dir)
-    migrate(url)
+    saved = migrate(url)
+    if saved is not None:
+        logging.getLogger("wardrobe_lab").warning(
+            "database backed up to %s before migrating", saved
+        )
     engine = make_engine(url)
     app = FastAPI(
         title="The Wardrobe Lab",

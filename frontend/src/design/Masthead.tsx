@@ -6,12 +6,30 @@ export interface MastheadProps {
   specimens?: number;
   /** Specimens whose colour has been measured. */
   measured?: number;
-  /** Version of the experiment's findings; omit until they have been computed. */
-  findingsVersion?: string;
+  /** Where the experiment's findings stand (GET /experiments/{id}/status); omit while
+   * unknown. */
+  findings?: { state: FindingsState; version: string | null };
+}
+
+export type FindingsState =
+  "not_computed" | "computing" | "complete" | "outdated" | "incomplete" | "failed";
+
+const FINDINGS_TEXT: Record<FindingsState, string> = {
+  not_computed: "Findings not yet computed",
+  computing: "Findings computing",
+  complete: "Findings v{v} · complete",
+  incomplete: "Findings v{v} · incomplete",
+  outdated: "Findings v{v} · outdated",
+  failed: "Findings failed",
+};
+
+export function findingsText(f: MastheadProps["findings"]): string | null {
+  if (!f) return null;
+  return FINDINGS_TEXT[f.state].replace("{v}", f.version ?? "?");
 }
 
 /** The status line states only what is true now: counts come from the API. */
-export function mastheadParts({ experiment, specimens, measured, findingsVersion }: MastheadProps) {
+export function mastheadParts({ experiment, specimens, measured, findings }: MastheadProps) {
   return [
     `Experiment ${experiment}`,
     specimens === undefined
@@ -20,7 +38,7 @@ export function mastheadParts({ experiment, specimens, measured, findingsVersion
         ? "No specimens yet"
         : `n = ${specimens} specimen${specimens === 1 ? "" : "s"}`,
     specimens ? `${measured ?? 0} colour-measured` : null,
-    findingsVersion ? `Findings v${findingsVersion}` : "Findings not yet computed",
+    findingsText(findings),
   ].filter((p): p is string => p !== null);
 }
 
