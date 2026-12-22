@@ -13,6 +13,7 @@ from wardrobe_lab.analysis.methods import methods
 from wardrobe_lab.api.deps import SessionDep, SettingsDep, StoreDep
 from wardrobe_lab.api.items import get_item_or_404, print_summary
 from wardrobe_lab.api.schemas import (
+    Basis,
     ColourFiles,
     ColourResult,
     ColourRun,
@@ -29,13 +30,14 @@ from wardrobe_lab.api.schemas import (
     TextureOut,
     TextureValues,
 )
-from wardrobe_lab.services import collection, pipeline
+from wardrobe_lab.services import collection, pipeline, sessions
 from wardrobe_lab.storage.models import (
     AnalysisResult,
     CollectionSnapshot,
     Item,
     ItemMask,
     OutfitRun,
+    SessionCard,
 )
 
 router = APIRouter(tags=["analysis"])
@@ -53,6 +55,7 @@ def provenance(r: AnalysisResult) -> ResultProvenance:
         overrides=r.overrides,
         input_hash=r.input_hash,
         mask_version=r.mask.version,
+        basis=Basis.model_validate(sessions.basis(r.correction)),
         duration_ms=r.duration_ms,
         created_at=r.created_at,
     )
@@ -235,10 +238,18 @@ def list_methods(session: SessionDep, settings: SettingsDep) -> list[MethodOut]:
             ).group_by(AnalysisResult.analyzer)
         )
     }
-    masks = session.execute(select(func.count(ItemMask.id), func.max(ItemMask.created_at))).one()
     items = session.execute(select(func.count(Item.id), func.max(Item.created_at))).one()
     runs["normalise"] = (items[0], items[1])
-    runs["segmentation.grabcut"] = (masks[0], masks[1])
+    for method, count, last in session.execute(
+        select(ItemMask.method, func.count(ItemMask.id), func.max(ItemMask.created_at)).group_by(
+            ItemMask.method
+        )
+    ):
+        runs[method] = (count, last)
+    cards = session.execute(
+        select(func.count(SessionCard.id), func.max(SessionCard.created_at))
+    ).one()
+    runs["colour.correction"] = (cards[0], cards[1])
     for method, count, last in session.execute(
         select(
             CollectionSnapshot.method,
@@ -280,5 +291,6 @@ def analyse_pending(
             request.app.state.session_factory,
             request.app.state.store,
             ids,
+            confirm_auto=request.app.state.settings.confirm_auto_isolation,
         )
     return PendingResult(queued=len(ids))

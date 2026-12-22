@@ -82,6 +82,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/{exp_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Experiment Status
+         * @description Where the findings stand; reads only, computes nothing.
+         */
+        get: operations["experiment_status_api_experiments__exp_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -178,6 +198,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/corrected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Corrected File
+         * @description The item's working image corrected with its session's current card.
+         */
+        get: operations["corrected_file_api_items__item_id__corrected_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/files/{kind}": {
         parameters: {
             query?: never;
@@ -242,6 +282,74 @@ export interface paths {
         put: operations["choose_mask_api_items__item_id__masks_current_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/masks/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Edit
+         * @description Store the owner's edit as a new mask version. It becomes current, unconfirmed: it is
+         *     measured only once confirmed.
+         */
+        post: operations["save_edit_api_items__item_id__masks_edit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/masks/edit/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Edit
+         * @description The mask the operations give, as a PNG (white = garment), without storing anything.
+         *     Headers give the selected pixel count and share of the photo.
+         */
+        post: operations["preview_edit_api_items__item_id__masks_edit_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/masks/{version}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm Mask
+         * @description The owner confirms the mask holds the garment and nothing else. It becomes current
+         *     and is measured; collection results then use those measurements.
+         */
+        put: operations["confirm_mask_api_items__item_id__masks__version__confirmation_put"];
+        post?: never;
+        /**
+         * Withdraw Confirmation
+         * @description Withdraw the confirmation: the mask's measurements stop counting in collection
+         *     results until it is confirmed again. Nothing is deleted.
+         */
+        delete: operations["withdraw_confirmation_api_items__item_id__masks__version__confirmation_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -391,6 +499,119 @@ export interface paths {
          *     it never changes a measurement, a rule or a score.
          */
         post: operations["feedback_api_outfits_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_api_sessions_get"];
+        put?: never;
+        /** Create Session */
+        post: operations["create_session_api_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggestions */
+        get: operations["suggestions_api_sessions_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_api_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Session */
+        delete: operations["delete_session_api_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Session */
+        patch: operations["update_session_api_sessions__session_id__patch"];
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Card From Item
+         * @description Mark the grey card in one of the session's photographs. A refused card is stored
+         *     with the reason and changes nothing else.
+         */
+        post: operations["card_from_item_api_sessions__session_id__card_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/card/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Card From Upload
+         * @description A separate photograph of the card, taken in the session's light. The rectangle is
+         *     on its working image (normalised like any upload).
+         */
+        post: operations["card_from_upload_api_sessions__session_id__card_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/cards/{version}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Card File */
+        get: operations["card_file_api_sessions__session_id__cards__version__file_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -843,6 +1064,64 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Basis
+         * @description How the image a result was measured on was prepared (a fact about the file).
+         */
+        Basis: {
+            /** Card Id */
+            card_id?: number | null;
+            /** Card Version */
+            card_version?: number | null;
+            /** Clipped Share */
+            clipped_share?: number | null;
+            /** Correction Id */
+            correction_id?: number | null;
+            /** Gains */
+            gains?: number[] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "corrected" | "as_photographed";
+            /** Label */
+            label: string;
+            /** Session Id */
+            session_id?: number | null;
+            /** Session Name */
+            session_name?: string | null;
+        };
+        /**
+         * BasisMix
+         * @description Which specimens were measured on grey-card-corrected images (facts about the files).
+         */
+        BasisMix: {
+            /** As Photographed */
+            as_photographed: number[];
+            /** Corrected */
+            corrected: number[];
+            /** Mixed */
+            mixed: boolean;
+            /** Note */
+            note: string | null;
+        };
+        /** Body_card_from_upload_api_sessions__session_id__card_upload_post */
+        Body_card_from_upload_api_sessions__session_id__card_upload_post: {
+            /**
+             * File
+             * Format: binary
+             * @description A photograph of the grey card
+             */
+            file: string;
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** Body_upload_items_api_items_post */
         Body_upload_items_api_items_post: {
             /**
@@ -858,6 +1137,102 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** CardFromItem */
+        CardFromItem: {
+            /** Item Id */
+            item_id: number;
+            rect: components["schemas"]["CardRect"];
+        };
+        /** CardOut */
+        CardOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File */
+            file: string;
+            /** Id */
+            id: number;
+            /** Is Current */
+            is_current: boolean;
+            /** Method */
+            method: string;
+            /** Method Version */
+            method_version: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            rect: components["schemas"]["CardRect"];
+            /** Refusal Reason */
+            refusal_reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "item" | "upload";
+            /** Source Item Id */
+            source_item_id: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "refused";
+            values: components["schemas"]["CardValues"] | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * CardRect
+         * @description The grey card's rectangle on the working image, in pixels.
+         */
+        CardRect: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * CardValues
+         * @description What the card check measured (statement kind: measured).
+         */
+        CardValues: {
+            /** Block Spread */
+            block_spread: number;
+            /** Clipped Share */
+            clipped_share: number;
+            /** Exposure */
+            exposure: number;
+            /** Gains */
+            gains: number[];
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** L Sd */
+            l_sd: number;
+            /** Mean Lab */
+            mean_lab: number[];
+            /** Mean Linear */
+            mean_linear: number[];
+            /** Mean Srgb */
+            mean_srgb: number[];
+            /** Patch */
+            patch: {
+                [key: string]: number;
+            };
+            /** Target L Star */
+            target_l_star: number;
+            /** White Balance */
+            white_balance: number[];
         };
         /** ChartRow */
         ChartRow: {
@@ -990,7 +1365,7 @@ export interface components {
         };
         /**
          * ColourSummary
-         * @description Where an item's colour analysis stands. `waiting`: no usable mask yet;
+         * @description Where an item's colour analysis stands. `waiting`: no usable, confirmed mask yet;
          *     `pending`: queued or running for the current mask.
          */
         ColourSummary: {
@@ -1120,6 +1495,11 @@ export interface components {
             texture_norm: number;
             /** Threshold */
             threshold: number;
+            /**
+             * Threshold Rule
+             * @default
+             */
+            threshold_rule: string;
             /** Weights */
             weights: {
                 [key: string]: number;
@@ -1265,6 +1645,41 @@ export interface components {
             name: string | null;
             print_family: components["schemas"]["PrintFamily"] | null;
         };
+        /**
+         * ExperimentStatus
+         * @description Where an experiment's findings stand (services/experiments.status).
+         */
+        ExperimentStatus: {
+            /** Computed At */
+            computed_at: string | null;
+            /** Current Fingerprint */
+            current_fingerprint: string;
+            /** Error */
+            error: string | null;
+            /** Experiment */
+            experiment: string;
+            /** Findings */
+            findings: number;
+            /** Missing Measurements */
+            missing_measurements: components["schemas"]["ExperimentExcluded"][];
+            /** Snapshot Id */
+            snapshot_id: number | null;
+            /** Snapshot Version */
+            snapshot_version: string | null;
+            /** Specimens Measured */
+            specimens_measured: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_computed" | "computing" | "complete" | "outdated" | "incomplete" | "failed";
+            /** Total Items */
+            total_items: number;
+            /** Version */
+            version: string;
+            /** Withheld */
+            withheld: string[];
+        };
         /** ExperimentSummary */
         ExperimentSummary: {
             /** Id */
@@ -1338,6 +1753,10 @@ export interface components {
         };
         /** Fft */
         Fft: {
+            /** Ac Rms */
+            ac_rms?: number | null;
+            /** High Freq Rms */
+            high_freq_rms?: number | null;
             /** High Freq Share */
             high_freq_share: number | null;
             /** Note */
@@ -1427,6 +1846,7 @@ export interface components {
              * Format: date
              */
             as_of: string;
+            basis: components["schemas"]["BasisMix"];
             /**
              * Created At
              * Format: date-time
@@ -1574,9 +1994,21 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** Isolation */
+        /**
+         * Isolation
+         * @description `state`: whether the current mask run worked. `review`: where the garment isolation
+         *     stands for measurement (services/isolation.review_state); only a confirmed mask is
+         *     measured, and only a measured confirmed mask counts in collection results.
+         */
         Isolation: {
             current: components["schemas"]["MaskOut"] | null;
+            /**
+             * Review
+             * @enum {string}
+             */
+            review: "awaiting_isolation" | "needs_review" | "manually_corrected" | "confirmed" | "reanalysis_required" | "analysis_complete";
+            /** Review Note */
+            review_note: string;
             /**
              * State
              * @enum {string}
@@ -1598,6 +2030,8 @@ export interface components {
         /** ItemOut */
         ItemOut: {
             analysis: components["schemas"]["ItemAnalysis"];
+            /** Captured On */
+            captured_on?: string | null;
             /** Catalogue Number */
             catalogue_number: number;
             /**
@@ -1611,6 +2045,7 @@ export interface components {
             isolation: components["schemas"]["Isolation"];
             provenance: components["schemas"]["ItemProvenance"];
             record: components["schemas"]["RecordOut"];
+            session?: components["schemas"]["ItemSession"] | null;
         };
         /**
          * ItemProvenance
@@ -1647,6 +2082,19 @@ export interface components {
             working_width: number;
         };
         /**
+         * ItemSession
+         * @description The photo session the photograph is in (recorded by the owner) and whether its grey
+         *     card has been accepted.
+         */
+        ItemSession: {
+            /** Corrected */
+            corrected: boolean;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
          * ItemType
          * @enum {string}
          */
@@ -1669,6 +2117,8 @@ export interface components {
         MaskDetail: {
             /** Base Version */
             base_version: number | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
             /** Corrections */
             corrections: {
                 [key: string]: unknown;
@@ -1719,6 +2169,22 @@ export interface components {
             version: number;
         };
         /**
+         * MaskEdit
+         * @description The owner's isolation edit (segmentation.interactive), in working-image pixels.
+         *
+         *     `ops` are applied in order to `base_version` (None: an empty mask). Each is one of
+         *     {"op": "box", x, y, width, height}, {"op": "click", mode: include|exclude, x, y},
+         *     {"op": "brush", mode: add|erase, width, points: [[x, y], ...]} or {"op": "reset"}.
+         */
+        MaskEdit: {
+            /** Base Version */
+            base_version?: number | null;
+            /** Ops */
+            ops: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
          * MaskFileKind
          * @enum {string}
          */
@@ -1739,6 +2205,8 @@ export interface components {
         MaskOut: {
             /** Base Version */
             base_version: number | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1779,34 +2247,40 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** MaskQuality */
+        /**
+         * MaskQuality
+         * @description Checks on a mask. Automatic runs (segmentation.grabcut) fill every field; a mask
+         *     the owner drew (segmentation.interactive) has coverage and pixel counts only: the
+         *     backdrop checks do not apply to it.
+         */
         MaskQuality: {
+            /** Assisted Runs */
+            assisted_runs?: number | null;
             /** Backdrop Plain */
-            backdrop_plain: boolean;
+            backdrop_plain?: boolean | null;
             /** Backdrop Spread De */
-            backdrop_spread_de: number;
+            backdrop_spread_de?: number | null;
             /** Coverage */
             coverage: number;
             /** Discarded Share */
-            discarded_share: number;
+            discarded_share?: number | null;
             /** Edge Contact */
-            edge_contact: number;
+            edge_contact?: number | null;
             /** Item Backdrop De */
-            item_backdrop_de: number | null;
+            item_backdrop_de?: number | null;
             /** Low Contrast */
-            low_contrast: boolean;
+            low_contrast?: boolean | null;
             /** Missed Share */
-            missed_share: number;
-            rect: components["schemas"]["RectModel"];
-            /**
-             * Rect Source
-             * @enum {string}
-             */
-            rect_source: "auto" | "fallback" | "owner" | "previous";
+            missed_share?: number | null;
+            /** Pixels */
+            pixels?: number | null;
+            rect?: components["schemas"]["RectModel"] | null;
+            /** Rect Source */
+            rect_source?: ("auto" | "fallback" | "owner" | "previous") | null;
             /** Regions Before Cleanup */
-            regions_before_cleanup: number;
+            regions_before_cleanup?: number | null;
             /** Touches Edge */
-            touches_edge: boolean;
+            touches_edge?: boolean | null;
             /** Warnings */
             warnings: string[];
         };
@@ -1928,6 +2402,11 @@ export interface components {
             snapshot_id: number;
             /** Threshold */
             threshold: number;
+            /**
+             * Threshold Rule
+             * @default
+             */
+            threshold_rule: string;
             /** Weights */
             weights: {
                 [key: string]: number;
@@ -2018,6 +2497,7 @@ export interface components {
             outfits: components["schemas"]["OutfitOut"][];
             /** Pieces */
             pieces: components["schemas"]["OutfitPiece"][];
+            pool: components["schemas"]["PoolSummary"];
             /** Rule Set */
             rule_set: {
                 [key: string]: number | null;
@@ -2048,6 +2528,23 @@ export interface components {
         PendingResult: {
             /** Queued */
             queued: number;
+        };
+        /**
+         * PoolSummary
+         * @description What the outfit pool holds (recorded types and print families), so an empty result
+         *     can say what is missing.
+         */
+        PoolSummary: {
+            /** By Type */
+            by_type: {
+                [key: string]: number;
+            };
+            /** Partners */
+            partners: number;
+            /** Pieces */
+            pieces: number;
+            /** Prints */
+            prints: number;
         };
         /** PreviewOut */
         PreviewOut: {
@@ -2150,6 +2647,8 @@ export interface components {
             glcm_contrast?: number | null;
             /** Glcm Homogeneity */
             glcm_homogeneity?: number | null;
+            /** High Freq Rms */
+            high_freq_rms?: number | null;
             /** High Freq Share */
             high_freq_share?: number | null;
             /**
@@ -2414,6 +2913,7 @@ export interface components {
         ResultProvenance: {
             /** Analyzer */
             analyzer: string;
+            basis: components["schemas"]["Basis"];
             /**
              * Created At
              * Format: date-time
@@ -2578,6 +3078,11 @@ export interface components {
             snapshot_id: number;
             /** Threshold */
             threshold: number;
+            /**
+             * Threshold Rule
+             * @default
+             */
+            threshold_rule: string;
             /** Version */
             version: string;
             /** Weights */
@@ -2888,6 +3393,8 @@ export interface components {
             glcm_contrast: number;
             /** Glcm Homogeneity */
             glcm_homogeneity: number;
+            /** High Freq Rms */
+            high_freq_rms?: number | null;
             /** High Freq Share */
             high_freq_share: number | null;
             patch: components["schemas"]["ScenePatch"] | null;
@@ -2922,6 +3429,75 @@ export interface components {
             trim_in_ms?: number | null;
             /** Trim Out Ms */
             trim_out_ms?: number | null;
+        };
+        /** SessionCreate */
+        SessionCreate: {
+            /** Item Ids */
+            item_ids?: number[];
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * SessionOut
+         * @description A photo session: photographs the owner says were taken in the same light (recorded).
+         */
+        SessionOut: {
+            /** Cards */
+            cards: components["schemas"]["CardOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            current_card: components["schemas"]["CardOut"] | null;
+            /** Id */
+            id: number;
+            /** Item Ids */
+            item_ids: number[];
+            /**
+             * Kind
+             * @default recorded
+             * @constant
+             */
+            kind: "recorded";
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+        };
+        /** SessionSuggestionGroup */
+        SessionSuggestionGroup: {
+            /**
+             * Captured On
+             * Format: date
+             */
+            captured_on: string;
+            /** Item Ids */
+            item_ids: number[];
+        };
+        /**
+         * SessionSuggestions
+         * @description Photographs in no session, grouped by the capture date read from each original.
+         *     A suggestion: nothing is grouped until the owner says so.
+         */
+        SessionSuggestions: {
+            /** Groups */
+            groups: components["schemas"]["SessionSuggestionGroup"][];
+            /** Undated */
+            undated: number[];
+        };
+        /** SessionUpdate */
+        SessionUpdate: {
+            /** Add */
+            add?: number[];
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Remove */
+            remove?: number[];
         };
         /** SimilarityExcluded */
         SimilarityExcluded: {
@@ -2990,6 +3566,7 @@ export interface components {
         };
         /** SimilarityOut */
         SimilarityOut: {
+            basis?: components["schemas"]["BasisMix"] | null;
             /** Created At */
             created_at?: string | null;
             /** Duration Ms */
@@ -3061,7 +3638,7 @@ export interface components {
              * @default []
              */
             texture_z: {
-                [key: string]: number;
+                [key: string]: number | null;
             }[];
             threshold?: components["schemas"]["SimilarityThreshold"] | null;
             /** Weights */
@@ -3082,8 +3659,23 @@ export interface components {
         SimilarityThreshold: {
             /** Auto */
             auto: number;
+            /**
+             * Auto Rule
+             * @default fence
+             * @enum {string}
+             */
+            auto_rule: "fence" | "p95";
+            /**
+             * Auto Rule Text
+             * @default
+             */
+            auto_rule_text: string;
+            /** Fence */
+            fence: number;
             /** Iqr */
             iqr: number;
+            /** P95 */
+            p95?: number | null;
             /** Q1 */
             q1: number;
             /** Q3 */
@@ -3234,9 +3826,9 @@ export interface components {
         /** TextureComparison */
         TextureComparison: {
             /** A */
-            a: number;
+            a: number | null;
             /** B */
-            b: number;
+            b: number | null;
             /** Key */
             key: string;
             /** Label */
@@ -3244,9 +3836,9 @@ export interface components {
             /** Unit */
             unit: string;
             /** Z A */
-            z_a: number;
+            z_a: number | null;
             /** Z B */
-            z_b: number;
+            z_b: number | null;
         };
         /** TextureOut */
         TextureOut: {
@@ -3540,6 +4132,37 @@ export interface operations {
             };
         };
     };
+    experiment_status_api_experiments__exp_id__status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -3808,6 +4431,35 @@ export interface operations {
             };
         };
     };
+    corrected_file_api_items__item_id__corrected_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_file_api_items__item_id__files__kind__get: {
         parameters: {
             query?: never;
@@ -3952,6 +4604,140 @@ export interface operations {
                 "application/json": components["schemas"]["CurrentMask"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_edit_api_items__item_id__masks_edit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaskEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_edit_api_items__item_id__masks_edit_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaskEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_mask_api_items__item_id__masks__version__confirmation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_confirmation_api_items__item_id__masks__version__confirmation_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -4213,6 +4999,274 @@ export interface operations {
             };
         };
     };
+    list_sessions_api_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"][];
+                };
+            };
+        };
+    };
+    create_session_api_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggestions_api_sessions_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSuggestions"];
+                };
+            };
+        };
+    };
+    get_session_api_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_session_api_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_session_api_sessions__session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_from_item_api_sessions__session_id__card_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardFromItem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_from_upload_api_sessions__session_id__card_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_card_from_upload_api_sessions__session_id__card_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_file_api_sessions__session_id__cards__version__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     collection_similarity_api_similarity_get: {
         parameters: {
             query?: {
@@ -4220,7 +5274,7 @@ export interface operations {
                 palette?: number | null;
                 /** @description texture weight (default 0.4) */
                 texture?: number | null;
-                /** @description near-duplicate threshold; default Q3 + 1.5 IQR */
+                /** @description near-duplicate threshold; default Q3 + 1.5 IQR, or the 95th percentile when that is 1 or more */
                 threshold?: number | null;
             };
             header?: never;

@@ -162,3 +162,32 @@ def test_fixture_grounds_are_hand_checkable() -> None:
     # L 34 vs 38 at L̄ = 36: S_L = 1 + 0.015·196 / √(20 + 196) = 1.200041 → 3.3332
     assert m.pairwise_delta_e00([(34, 0, 0), (38, 0, 0)])[0] == pytest.approx(3.3332, abs=1e-4)
     assert np.isfinite(e.compute(collection())["findings"][3]["value"])
+
+
+def _without_energy(c: e.Collected, ids: set[int]) -> e.Collected:
+    c.specimens = [
+        Specimen(
+            s.item_id,
+            s.colour_result,
+            s.print_result,
+            s.texture_result,
+            s.palette,
+            {**s.texture, "high_freq_rms": None} if s.item_id in ids else s.texture,
+        )
+        for s in c.specimens
+    ]
+    return c
+
+
+def test_a_piece_with_an_unmeasured_component_gets_no_intensity_not_zero() -> None:
+    f = by_key(e.compute(_without_energy(collection(), {10})))["intensity"]
+    assert f["status"] == "ok" and 10 not in f["items"] and f["n"] == 9
+    assert f["display"] == "No. 009"  # ranked among the measured, not pulled to the bottom
+    assert any(s["label"].startswith("No index") and "010" in s["value"] for s in f["stats"])
+
+
+def test_too_few_complete_pieces_withholds_the_intensity_index() -> None:
+    res = e.compute(_without_energy(collection(n=4), {1, 2}))  # used to raise IndexError
+    f = by_key(res)["intensity"]
+    assert f["status"] == "insufficient" and f["value"] is None
+    assert "every intensity component" in f["reason"] and "2 so far" in f["reason"]

@@ -8,6 +8,9 @@ Layout (all under the git-ignored data directory):
     items/<item_id>/mask_v<n>.png    isolation mask, version n
     items/<item_id>/cutout_v<n>.png  item on transparency, version n
     items/<item_id>/cutout_thumb_v<n>.png
+    items/<item_id>/corrected_c<card_id>.png   colour-corrected working image (M13)
+    sessions/<session_id>/card_v<n>.png         the grey-card photograph, working image
+    sessions/<session_id>/card_v<n>_original.<ext>   an uploaded card photo, byte for byte
 
 The original is kept unchanged so every measurement can be reproduced from
 it. It may contain EXIF location data, so the API never serves it and no
@@ -44,6 +47,7 @@ EXTENSIONS = {"JPEG": "jpg", "MPO": "jpg", "PNG": "png", "WEBP": "webp", "HEIF":
 
 class FileStore:
     def __init__(self, data_dir: Path) -> None:
+        self.data_dir = data_dir
         self.root = data_dir / "items"
         self.root.mkdir(parents=True, exist_ok=True)
 
@@ -100,6 +104,40 @@ class FileStore:
 
     def working_path(self, item_id: int) -> Path:
         return self.item_dir(item_id) / "working.png"
+
+    def corrected_path(self, item_id: int, card_id: int) -> Path:
+        return self.item_dir(item_id) / f"corrected_c{int(card_id)}.png"
+
+    def write_corrected(self, item_id: int, card_id: int, data: bytes) -> None:
+        self._write_atomic(self.corrected_path(item_id, card_id), data)
+
+    def session_dir(self, session_id: int) -> Path:
+        return self.data_dir / "sessions" / str(int(session_id))
+
+    def card_path(self, session_id: int, version: int) -> Path:
+        return self.session_dir(session_id) / f"card_v{int(version)}.png"
+
+    def card_original_path(self, session_id: int, version: int) -> Path | None:
+        matches = sorted(self.session_dir(session_id).glob(f"card_v{int(version)}_original.*"))
+        return matches[0] if matches else None
+
+    def write_card(
+        self,
+        session_id: int,
+        version: int,
+        *,
+        working: bytes,
+        original: bytes | None = None,
+        source_format: str | None = None,
+    ) -> None:
+        self._write_atomic(self.card_path(session_id, version), working)
+        if original is not None:
+            ext = EXTENSIONS.get(source_format or "", "bin")
+            path = self.session_dir(session_id) / f"card_v{int(version)}_original.{ext}"
+            self._write_atomic(path, original)
+
+    def delete_session(self, session_id: int) -> None:
+        shutil.rmtree(self.session_dir(session_id), ignore_errors=True)
 
     def delete_item(self, item_id: int) -> None:
         shutil.rmtree(self.item_dir(item_id), ignore_errors=True)

@@ -2,6 +2,45 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.13.1 — Experiment 001 fixes after a visual review
+
+Method versions changed: new `segmentation.interactive` 1.0.0; `colour.kmeans_lab` 1.0.0 → 1.1.0; `features` and `similarity` 1.1.0 → 1.2.0; `e001` 1.1.0 → 1.2.0. Run `make remeasure` once your masks are confirmed: colour results from 1.0.0 are kept, re-run under 1.1.0 (automatic k gives the same palette; an owner's k may now keep more colours), and the report shows before → after. Similarity and findings are recomputed under the new versions the next time they are opened.
+
+- **Garment isolation.** New Specimen page editor and method `segmentation.interactive` 1.0.0: frame, include and exclude clicks (an exclude click removes the connected similar-coloured region), exact brush and eraser with a size, reset, undo/redo, zoom and pan, and selection / original / mask / isolated views, with a live preview computed by the API (nothing stored until saved). Each saved edit is a new mask version holding its operations, so it is reproducible; originals and earlier versions are kept.
+- **Review states and confirmation.** Awaiting isolation, Needs review, Manually corrected, Confirmed, Reanalysis required, Analysis complete. Only a confirmed mask is measured, and only confirmed, measured specimens count in similarity, Experiment 001 and outfits. A new mask version starts unconfirmed; confirming queues analysis and marks collection results outdated until recomputed. The archive shows each specimen's state and how many still need review. Migration 0009 adds `masks.confirmed_at`; existing masks start unconfirmed ("Needs review"), so the five existing specimens are left out until reviewed.
+- **Backup before migrating.** The API copies the database to `data/backups/` before applying any migration to a database with data.
+- **Outfits HTTP 500 fixed.** Root cause: pages that open together (Outfits, the masthead, Findings) each asked for the same not-yet-stored result at the same moment; the second insert hit a UNIQUE constraint (`styling_rule_sets.version`, `collection_snapshots.fingerprint`, `outfit_runs.fingerprint`) and the request failed. Reproduced against a running server (6 of 9 concurrent requests failed). Collection computations now run one at a time per process, and a lost insert returns the stored row. The empty Outfits page explains what is missing (pool size by type, prints, partners, excluded pieces with their remedy) and never fills the page with invented outfits.
+- **Findings status.** The masthead never received a findings version, so it always read "Findings not yet computed". New `GET /experiments/{id}/status` (not computed / computing / complete / outdated / incomplete / failed, with counts) is the one source the masthead reads, refreshed on navigation and after every change.
+- **The owner's k is no longer undone.** `colour.kmeans_lab` 1.1.0: when you set k, only colours under ΔE₀₀ 3 merge. In 1.0.0 the "no gap" merge also applied and folded a soft-edged two-tone print back into one colour, which overstates palette concentration. Found on a real leopard-fur photo (dark rosettes and tan ground, ΔE₀₀ 34 apart, merged to one). The automatic k still merges such prints; this limit is documented, and the palette shows the merge.
+- **Review state and method versions.** A specimen whose results are from an older method version reads "Reanalysis required" (with `make remeasure`), because collection results leave it out; it read "Analysis complete" before.
+- **Editor details.** Previews reuse the computed state of the operations already applied (a brush stroke now previews in milliseconds, a click in about a second, against about 5 s). An exclude click on skin no longer removes a garment of a similar colour around it. Compare shows an unmeasured texture value as "not measured", where it would have crashed. A Studio footage placeholder reads "Waiting for your footage", not "Waiting for analysis".
+- **Missing values are no longer zeros.** `features` 1.2: a texture value the analyzer could not measure (no 32 px square fits inside a narrow garment) stays missing; v1.1 used 0, which reads as a perfectly plain garment. The scaler uses measured values; the texture distance is pro-rated over the features both specimens have. The Print Intensity Index then skips such a piece, and `e001` 1.2 names it, and withholds the finding when fewer than 3 pieces are complete, where v1.1 would have raised an error. Its reading now states the camera-distance limit of edge and motif density; the similarity labels say "at photo scale".
+
+## 0.13.0 — M13: photo sessions and grey-card colour correction
+
+New method: `colour.correction` 1.0.0. No existing analyzer version changed: photographs in no session, or in a session without an accepted card, measure exactly as before.
+
+- Photo sessions (Sessions page, `/api/sessions`): you group photographs taken in the same light. The capture date (day only) is read from each original's EXIF and suggests groups; older uploads are read on first visit.
+- Grey card: mark an 18 % grey card in one of the session's photographs, or in a separate photo of the card. It is checked for size, clipping, darkness, uniformity and evenness, and refused with the reason if it fails; a refused card leaves the previous one in use. Each attempt is a new card version.
+- `colour.correction` 1.0.0: per-channel gains in linear RGB make the card neutral, and an exposure scale brings it to L* 50. Every photograph in the session gets a corrected working image; colour, print and texture are measured on it, and isolation stays on the uncorrected image, so masks do not change. Tests: neutral patches within ΔE00 1.41 under a warm tungsten cast and 1.35 under cool shade (threshold 2); coloured median 7.7 → 0.28 and 6.3 → 0.24 (threshold 3).
+- Every result's provenance has a `basis`: *colour-corrected (session, card version, card photo)* or *as photographed*, shown in the Specimen page method lines. Similarity and Experiment 001 return a `basis` summary and say when a collection mixes the two. Specimen provenance shows the capture date and session.
+- `make reproduce` re-runs each accepted card's check and re-applies its gains pixel by pixel; `export-methods` and the Methods page list `colour.correction` with its parameters and limitations.
+- Migration 0008 (`photo_sessions`, `session_cards`, `item_corrections`; new item and result columns). It keeps `items` on AUTOINCREMENT and puts back SQLite's counter of the largest id ever used after rebuilding the table, so catalogue numbers are still never reused, also after the last item was deleted (`tests/test_migration_data.py` upgrades a database with data from 0007).
+
+## 0.12.0 — M12: method fixes from Phase 1
+
+Method versions changed: `texture.glcm_fft` 1.0.0 → 1.1.0, `features` and `similarity` 1.0.0 → 1.1.0, `e001` 1.0.0 → 1.1.0. Run `make remeasure` to bring stored results up to date. Old results are kept, and the report shows every value and finding before → after.
+
+- `texture.glcm_fft` 1.1.0:
+  - New `fft.high_freq_rms`: high-frequency energy as RMS L* above 0.1 cycles/px, weighted by the patch's AC power (Parseval, window-corrected). It replaces the share in the Print Intensity Index, similarity features and Studio pattern scenes (new `{hf_energy}` token). Plain items now score lowest: the plain fixture 0.98 against 8–11 for prints, where under v1.0 it had the highest share, 0.97. The share stays, labelled as reference; styling rules may name either (`high_freq_rms`, `high_freq_share`).
+  - `fft.ac_rms` stored.
+  - Mask-aware Gaussian denoise (σ = 1 px, new parameter `denoise_sigma_px`) before GLCM and entropy. Moves under a JPEG re-save at quality 75–95: entropy ≤ 0.15 bits (was up to 0.70), homogeneity ≤ 0.05 (was up to 0.085). GLCM contrast values are about half what they were.
+- `similarity` 1.1.0:
+  - When the near-duplicate fence Q3 + 1.5 × IQR is 1 or more, the 95th percentile of the pair similarities is the threshold. The API returns `auto_rule`, `auto_rule_text`, `fence` and `p95`, plus `threshold_rule` on neighbours, compare and Studio comparison scenes, and the pages say which rule was used.
+  - Specimens with results from an older analyzer version are left out with a reason, until remeasured.
+- `e001` 1.1.0: the redundancy finding states its threshold rule and uses the fallback.
+- `make remeasure` (`cli remeasure`, `--dry-run`, `--item`): re-runs outdated results in dependency order, keeps the old ones, recomputes the snapshots, and saves a before → after report in `data/reports/`. CI runs `remeasure` then `reproduce` on the fixtures.
+
 ## 0.11.0 — M11: reproducibility and polish
 
 No analyzer, similarity, experiment or styling output changed.

@@ -35,9 +35,20 @@ const today = () => new Date().toISOString().slice(0, 10);
 const STATUS: Record<Scene["status"], string> = {
   ok: "Current",
   stale: "Newer measurement available",
-  missing: "Waiting for analysis",
+  missing: "Waiting for data",
   broken: "Source removed",
 };
+
+/** A scene's status in words; a footage placeholder waits for your clip, not for data. */
+function statusText(s: Scene, templates: Array<{ name: string; needs_media?: boolean }>) {
+  if (
+    s.status === "missing" &&
+    !s.data.media &&
+    templates.find((t) => t.name === s.template)?.needs_media
+  )
+    return "Waiting for your footage";
+  return STATUS[s.status];
+}
 
 const ENTRANCES = ["none", "fade", "rise", "draw", "type"] as const;
 const TRANSITIONS = ["cut", "dissolve", "wipe"] as const;
@@ -440,7 +451,7 @@ export function BoardEditor({
                     {s.data.item
                       ? `No. ${String(s.data.item.catalogue_number).padStart(3, "0")} · `
                       : ""}
-                    {STATUS[s.status]}
+                    {statusText(s, templates)}
                   </span>
                 </button>
                 <button
@@ -703,7 +714,7 @@ export function BoardEditor({
               <p
                 className={`font-mono text-label uppercase tracking-label ${scene.status === "ok" ? "text-black" : "text-oxblood"}`}
               >
-                {STATUS[scene.status]}
+                {statusText(scene, templates)}
               </p>
               {scene.issues.map((i, k) => (
                 <p

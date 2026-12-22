@@ -1,6 +1,10 @@
 """`texture.glcm_fft`: visual complexity of the isolated item (ARCHITECTURE.md, "Texture").
 
-All on L* (CIELAB lightness) inside the mask eroded by 3 px:
+All on L* (CIELAB lightness) inside the mask eroded by 3 px.
+
+Denoise (v1.1): for the co-occurrence matrices and the entropy, L* is first smoothed with a
+Gaussian of σ = 1 px, mask-aware (normalised convolution: only item pixels contribute), so
+sensor noise and JPEG blocking move them less. The frequency measures use unsmoothed L*.
 
 1. Grey-level co-occurrence matrices: L* quantised to 32 levels, distances {1, 4},
    angles {0°, 45°, 90°, 135°}, counting only pairs whose two pixels are both in the item;
@@ -8,9 +12,16 @@ All on L* (CIELAB lightness) inside the mask eroded by 3 px:
    (scikit-image definitions), and their means.
 2. Shannon entropy of the L* histogram (64 bins over 0–100), in bits.
 3. Frequency content: the largest square that fits entirely inside the item (so the
-   outline adds no energy), mean removed, Hann-windowed, FFT. Reported: the share of
-   spectral energy above 0.1 cycles/px, and the dominant period from the peak of the
-   radially averaged power spectrum, with the peak's prominence.
+   outline adds no energy), mean removed, Hann-windowed, FFT. Reported: the high-frequency
+   energy as an RMS amplitude in L* units (v1.1; by Parseval, the square root of the mean
+   power above 0.1 cycles/px, corrected for the window), the share of spectral energy above
+   0.1 cycles/px, and the dominant period from the peak of the radially averaged power
+   spectrum, with the peak's prominence.
+
+Why the RMS (v1.1): the share is a ratio. On a plain item almost all of the little energy
+there is comes from sensor noise, which is high-frequency, so a plain item scored the
+highest share (v1.0). The RMS weights the share by the patch's total AC power: plain items
+score near the noise level (about 1 L*), prints well above it.
 """
 
 from __future__ import annotations
@@ -87,6 +98,20 @@ def glcm_props(p: NDArray[np.float64]) -> dict[str, float]:
     }
 
 
+def denoise(
+    l_star: NDArray[np.float64], inside: NDArray[np.bool_], sigma: float
+) -> NDArray[np.float64]:
+    """Mask-aware Gaussian smoothing: Σ g·L·m ÷ Σ g·m, so the backdrop never bleeds in.
+    Pixels outside the mask are returned unchanged. σ = 0 returns L* as it is."""
+    if sigma <= 0:
+        return l_star
+    m = inside.astype(np.float64)
+    num = np.asarray(cv2.GaussianBlur(l_star * m, (0, 0), sigma, borderType=cv2.BORDER_REFLECT))
+    den = np.asarray(cv2.GaussianBlur(m, (0, 0), sigma, borderType=cv2.BORDER_REFLECT))
+    out = np.where(inside & (den > 1e-9), num / np.maximum(den, 1e-9), l_star)
+    return np.asarray(out, dtype=np.float64)
+
+
 def entropy_bits(values: NDArray[np.float64], bins: int) -> float:
     h, _ = np.histogram(values, bins=bins, range=(0.0, 100.0))
     p = h[h > 0] / h.sum()
@@ -106,12 +131,35 @@ def inscribed_square(valid: NDArray[np.bool_]) -> tuple[int, int, int]:
     return int(cx) - half, int(cy) - half, 2 * half + 1
 
 
+def band_rms(
+    power: NDArray[np.float64], window: NDArray[np.float64], cutoff: float
+) -> tuple[float, float]:
+    """(RMS amplitude above `cutoff` cycles/px, RMS of all AC power), in the patch's units.
+
+    Parseval for numpy's unnormalised FFT: Σ|X|² = N·Σx², N = n² pixels. Dividing by
+    N·Σw² instead of N² undoes the Hann window's loss of energy (on average)."""
+    n = power.shape[0]
+    f = np.fft.fftfreq(n)
+    r = np.sqrt(f[None, :] ** 2 + f[:, None] ** 2)
+    scale = n * n * float((window**2).sum())
+    if scale <= 0:
+        return 0.0, 0.0
+    return (
+        float(np.sqrt(power[r > cutoff].sum() / scale)),
+        float(np.sqrt(power[r > 0].sum() / scale)),
+    )
+
+
+def hann2(n: int) -> NDArray[np.float64]:
+    return np.asarray(np.outer(np.hanning(n), np.hanning(n)), dtype=np.float64)
+
+
 def spectrum(
     patch: NDArray[np.float64], cutoff: float
 ) -> tuple[float, float | None, float | None, NDArray[np.float64], NDArray[np.float64]]:
     """(high-frequency share, dominant period px, peak prominence, radial profile, power)."""
     n = patch.shape[0]
-    win = np.outer(np.hanning(n), np.hanning(n))
+    win = hann2(n)
     power = np.abs(np.fft.fft2((patch - patch.mean()) * win)) ** 2
     f = np.fft.fftfreq(n)
     r = np.sqrt(f[None, :] ** 2 + f[:, None] ** 2)
@@ -146,13 +194,15 @@ def spectrum_image(power: NDArray[np.float64], size: int) -> NDArray[np.uint8]:
 
 class TextureGlcmFft:
     name = "texture.glcm_fft"
-    version = "1.0.0"
+    version = "1.1.0"
     requires: tuple[str, ...] = ()
     summary = (
         "Visual complexity from lightness (L*): grey-level co-occurrence statistics "
         "(contrast, homogeneity, energy, correlation; 32 levels, distances 1 and 4, four "
-        "directions), entropy of the L* histogram, and the frequency content of the largest "
-        "square inside the item (share of energy above 0.1 cycles/px, dominant period)."
+        "directions) and entropy of the L* histogram, both after a mask-aware Gaussian "
+        "denoise (σ 1 px); and the frequency content of the largest square inside the item "
+        "(high-frequency energy as RMS L* above 0.1 cycles/px, its share of all energy, "
+        "dominant period)."
     )
     limitations: tuple[str, ...] = (
         "Lightness only: two prints in different colours but equal lightness look alike here.",
@@ -162,9 +212,14 @@ class TextureGlcmFft:
         "depend on how much of the frame the item fills.",
         "The frequency measures use one square patch; a print that changes across the item is "
         "represented by that patch only.",
+        "The denoise also softens the finest real detail (about 2 px and below), and a JPEG "
+        "re-save still moves entropy and homogeneity a little (see the tests for the bounds).",
+        "The high-frequency share is kept for reference; on plain items it is mostly noise. "
+        "Use the high-frequency energy (RMS) to compare items.",
     )
     default_params: Mapping[str, Any] = {
         "erode_px": 3,
+        "denoise_sigma_px": 1.0,
         "min_pixels": 500,
         "levels": 32,
         "distances": [1, 4],
@@ -194,8 +249,9 @@ class TextureGlcmFft:
                 ),
             )
         l_star = lightness(ctx.pixels)
+        smooth = denoise(l_star, ctx.mask > 0, float(p["denoise_sigma_px"]))
         levels = int(p["levels"])
-        q = quantise(l_star, levels)
+        q = quantise(smooth, levels)
         table = []
         for d in p["distances"]:
             for a in p["angles"]:
@@ -224,7 +280,7 @@ class TextureGlcmFft:
             }
             for d in p["distances"]
         }
-        ent = entropy_bits(l_star[valid], int(p["entropy_bins"]))
+        ent = entropy_bits(smooth[valid], int(p["entropy_bins"]))
 
         x, y, side = inscribed_square(valid)
         side = min(side, int(p["fft_max_side"]))
@@ -233,6 +289,8 @@ class TextureGlcmFft:
         if side < p["fft_min_side"]:
             fft = {
                 "patch": None,
+                "high_freq_rms": None,
+                "ac_rms": None,
                 "high_freq_share": None,
                 "period_px": None,
                 "peak_prominence": None,
@@ -242,9 +300,12 @@ class TextureGlcmFft:
         else:
             patch = l_star[y : y + side, x : x + side]
             hf, period, prom, profile, power = spectrum(patch, float(p["fft_cutoff"]))
+            hf_rms, ac_rms = band_rms(power, hann2(side), float(p["fft_cutoff"]))
             artefacts["spectrum"] = spectrum_image(power, int(p["spectrum_size"]))
             fft = {
                 "patch": {"x": x, "y": y, "side": side},
+                "high_freq_rms": _r(hf_rms),
+                "ac_rms": _r(ac_rms),
                 "high_freq_share": _r(hf),
                 "period_px": _r(period, 2),
                 "peak_prominence": _r(prom, 2),
@@ -273,6 +334,7 @@ class TextureGlcmFft:
             "glcm_contrast": values["glcm"]["mean"]["contrast"],
             "glcm_homogeneity": values["glcm"]["mean"]["homogeneity"],
             "high_freq_share": values["fft"]["high_freq_share"],
+            "high_freq_rms": values["fft"].get("high_freq_rms"),
             "period_px": values["fft"]["period_px"],
         }
 

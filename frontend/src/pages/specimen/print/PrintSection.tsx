@@ -130,12 +130,26 @@ export function measurementRows(r: PrintResult): MRow[] {
         unit: "0–1",
         method: "same matrices",
       },
+      ...(t.fft.high_freq_rms != null
+        ? [
+            {
+              group: "Complexity",
+              metric: "High-frequency energy",
+              value: f(t.fft.high_freq_rms, 2),
+              unit: "RMS L* above 0.1 cycles/px",
+              method: "FFT of the analysed patch",
+            },
+          ]
+        : []),
       {
         group: "Complexity",
-        metric: "High-frequency energy",
+        metric: "High-frequency share",
         value: pc(t.fft.high_freq_share),
-        unit: "above 0.1 cycles/px",
-        method: "FFT of the analysed patch",
+        unit: "of energy, above 0.1 cycles/px",
+        method:
+          t.fft.high_freq_rms != null
+            ? "for reference: mostly noise on plain items"
+            : "measured before v1.1: run make remeasure",
       },
       {
         group: "Scale",
@@ -242,8 +256,8 @@ function PrintResultView({
   const W = item.provenance.working_width;
   const H = item.provenance.working_height;
   const shown = sv.motifs.rows.length;
-  const methodS = `${sp.analyzer} v${sp.version} · mask v${sp.mask_version} · colour result ${s.inputs["colour.kmeans_lab"] ?? "—"} · Canny ${String(sparams.canny_low)}/${String(sparams.canny_high)}, σ ${String(sparams.blur_sigma)} · ${(sp.duration_ms / 1000).toFixed(1)} s`;
-  const methodT = `${tp.analyzer} v${tp.version} · mask v${tp.mask_version} · patch ${tv.fft.patch ? `${tv.fft.patch.side} px at (${tv.fft.patch.x}, ${tv.fft.patch.y})` : "none"} · Hann window · ${(tp.duration_ms / 1000).toFixed(1)} s`;
+  const methodS = `${sp.analyzer} v${sp.version} · mask v${sp.mask_version} · colour result ${s.inputs["colour.kmeans_lab"] ?? "—"} · Canny ${String(sparams.canny_low)}/${String(sparams.canny_high)}, σ ${String(sparams.blur_sigma)} · ${sp.basis.label} · ${(sp.duration_ms / 1000).toFixed(1)} s`;
+  const methodT = `${tp.analyzer} v${tp.version} · mask v${tp.mask_version} · patch ${tv.fft.patch ? `${tv.fft.patch.side} px at (${tv.fft.patch.x}, ${tv.fft.patch.y})` : "none"} · Hann window · ${tp.basis.label} · ${(tp.duration_ms / 1000).toFixed(1)} s`;
 
   return (
     <div className="flex flex-col gap-12">
@@ -333,7 +347,7 @@ function PrintResultView({
         kind="measured"
         caption={
           tv.fft.patch
-            ? `Left: the analysed patch, the largest square inside the item (dashed in Fig. ${figureStart}). Centre: its power spectrum (log scale). Right: power by spatial frequency; the shaded band above 0.1 cycles/px holds ${pc(tv.fft.high_freq_share)} of the energy.${tv.fft.period_px ? ` The strongest repeat is every ${f(tv.fft.period_px, 1)} px${(tv.fft.peak_prominence ?? 0) < 3 ? ", but the peak is weak: no clear repeat" : ""}.` : ""}`
+            ? `Left: the analysed patch, the largest square inside the item (dashed in Fig. ${figureStart}). Centre: its power spectrum (log scale). Right: power by spatial frequency; the shaded band above 0.1 cycles/px holds ${tv.fft.high_freq_rms != null ? `an RMS of ${f(tv.fft.high_freq_rms, 2)} L*, ${pc(tv.fft.high_freq_share)} of the energy (on a plain item most of that share is noise)` : `${pc(tv.fft.high_freq_share)} of the energy`}.${tv.fft.period_px ? ` The strongest repeat is every ${f(tv.fft.period_px, 1)} px${(tv.fft.peak_prominence ?? 0) < 3 ? ", but the peak is weak: no clear repeat" : ""}.` : ""}`
             : (tv.fft.note ?? "No frequency patch.")
         }
         method={methodT}

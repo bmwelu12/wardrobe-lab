@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, PrintIndex, PrintResult } from "../../../api/client";
-import { isolated, makeItem, makeMask, mockApi } from "../../../test/mockApi";
+import { AS_PHOTOGRAPHED, isolated, makeItem, makeMask, mockApi } from "../../../test/mockApi";
 import { PrintSection } from "./PrintSection";
 
 const prov = (analyzer: string) => ({
@@ -12,6 +12,7 @@ const prov = (analyzer: string) => ({
   overrides: null,
   input_hash: "b".repeat(64),
   mask_version: 1,
+  basis: AS_PHOTOGRAPHED,
   duration_ms: 420,
   created_at: "2026-12-20T09:00:00Z",
 });
@@ -73,6 +74,8 @@ export const printResult: PrintResult = {
       entropy_bits: 4.87,
       fft: {
         patch: { x: 260, y: 300, side: 8 },
+        high_freq_rms: 7.42,
+        ac_rms: 18.1,
         high_freq_share: 0.181,
         period_px: 38.5,
         peak_prominence: 6.2,
@@ -95,7 +98,7 @@ export function printIndex(ids: number[], weights: Record<string, number> = {}):
     "contrast_rms",
     "entropy_bits",
     "glcm_contrast",
-    "high_freq_share",
+    "high_freq_rms",
   ];
   return {
     kind: "measured",

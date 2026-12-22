@@ -5,7 +5,7 @@ PY      := backend/.venv/bin/python
 VENV    := backend/.venv
 NPM     := npm --prefix frontend
 
-.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures export-methods bench a11y preview clean
+.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures remeasure export-methods bench a11y preview clean
 
 setup: $(VENV)/.installed frontend/node_modules/.installed
 
@@ -59,7 +59,13 @@ reproduce:
 reproduce-fixtures:
 	rm -rf .fixtures-data
 	cd backend && .venv/bin/python scripts/seed_fixtures.py ../.fixtures-data
+	cd backend && .venv/bin/python -m wardrobe_lab.cli --data-dir ../.fixtures-data remeasure
 	cd backend && .venv/bin/python -m wardrobe_lab.cli --data-dir ../.fixtures-data reproduce
+
+# Re-run results made by older method versions (old ones are kept) and report every value
+# and finding before → after; the report is saved in data/reports/. ARGS="--dry-run" only lists.
+remeasure:
+	cd backend && .venv/bin/python -m wardrobe_lab.cli remeasure $(ARGS)
 
 # Every method and its parameters, and each storyboard's exact sources, as JSON.
 OUT ?= methods.json

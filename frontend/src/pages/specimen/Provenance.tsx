@@ -13,6 +13,13 @@ export function Provenance({ item }: { item: Item }) {
     ["Colour profile", p.had_icc_profile ? "embedded, converted to sRGB" : "none, assumed sRGB"],
     ["Transparency", p.had_alpha ? "composited on white" : "none"],
     ["Normalisation", `v${p.normalise_version}`],
+    ["Taken", item.captured_on ?? "no date in the file"],
+    [
+      "Session",
+      item.session
+        ? `${item.session.name} · ${item.session.corrected ? "grey card accepted: measured colour-corrected" : "no accepted grey card: measured as photographed"}`
+        : "none: measured as photographed",
+    ],
     ["Added", new Date(item.created_at).toISOString().slice(0, 10)],
   ];
   return (

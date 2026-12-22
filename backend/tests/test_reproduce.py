@@ -154,7 +154,14 @@ def test_a_newer_method_version_is_skipped_not_failed(data: Path) -> None:
     code, report = run(data)
     assert code == 0
     skipped = [c for c in report["checks"] if c["outcome"] == "skipped"]
-    assert skipped and all("stored by v0.9.0, code is v" in c["detail"] for c in skipped)
+    texture = [c for c in skipped if c["step"] == "texture.glcm_fft"]
+    assert texture and all("stored by v0.9.0, code is v" in c["detail"] for c in texture)
+    # With those results outdated the collection no longer includes these items, so the
+    # stored snapshots are not current any more: skipped, not failed.
+    assert all(
+        c["step"] == "texture.glcm_fft" or c["detail"] == "made from earlier results; not current"
+        for c in skipped
+    )
 
 
 def test_reproduce_writes_nothing(data: Path) -> None:
@@ -192,7 +199,7 @@ def test_export_methods_lists_methods_and_each_episodes_sources(data: Path) -> N
     m = json.loads(out.read_text())
     assert m["software"]["wardrobe_lab"] and "numpy" in m["software"]["libraries"]
     names = [x["name"] for x in m["methods"]]
-    assert names[:2] == ["normalise", "segmentation.grabcut"]
+    assert names[:3] == ["normalise", "colour.correction", "segmentation.grabcut"]
     assert {"colour.kmeans_lab", "similarity", "experiment.e001", "styling.rules"} <= set(names)
     (ep,) = m["episodes"]
     assert ep["title"].startswith("Experiment 001")

@@ -62,18 +62,24 @@ class RectModel(BaseModel):
 
 
 class MaskQuality(BaseModel):
+    """Checks on a mask. Automatic runs (segmentation.grabcut) fill every field; a mask
+    the owner drew (segmentation.interactive) has coverage and pixel counts only: the
+    backdrop checks do not apply to it."""
+
     coverage: float
-    touches_edge: bool
-    edge_contact: float
-    regions_before_cleanup: int
-    discarded_share: float
-    missed_share: float
-    backdrop_plain: bool
-    backdrop_spread_de: float
-    item_backdrop_de: float | None
-    low_contrast: bool
-    rect_source: Literal["auto", "fallback", "owner", "previous"]
-    rect: RectModel
+    touches_edge: bool | None = None
+    edge_contact: float | None = None
+    regions_before_cleanup: int | None = None
+    discarded_share: float | None = None
+    missed_share: float | None = None
+    backdrop_plain: bool | None = None
+    backdrop_spread_de: float | None = None
+    item_backdrop_de: float | None = None
+    low_contrast: bool | None = None
+    rect_source: Literal["auto", "fallback", "owner", "previous"] | None = None
+    rect: RectModel | None = None
+    pixels: int | None = None
+    assisted_runs: int | None = None
     warnings: list[str]
 
 
@@ -99,6 +105,8 @@ class MaskOut(BaseModel):
     quality: MaskQuality | None
     duration_ms: int
     created_at: datetime
+    # When the owner confirmed this mask holds the garment and nothing else (recorded).
+    confirmed_at: datetime | None
     files: MaskFiles | None
 
 
@@ -108,8 +116,24 @@ class MaskDetail(MaskOut):
     outline: list[list[tuple[int, int]]]
 
 
+ReviewState = Literal[
+    "awaiting_isolation",
+    "needs_review",
+    "manually_corrected",
+    "confirmed",
+    "reanalysis_required",
+    "analysis_complete",
+]
+
+
 class Isolation(BaseModel):
+    """`state`: whether the current mask run worked. `review`: where the garment isolation
+    stands for measurement (services/isolation.review_state); only a confirmed mask is
+    measured, and only a measured confirmed mask counts in collection results."""
+
     state: Literal["pending", "ok", "failed"]
+    review: ReviewState
+    review_note: str
     current: MaskOut | None
 
 
@@ -120,7 +144,7 @@ class PaletteEntry(BaseModel):
 
 
 class ColourSummary(BaseModel):
-    """Where an item's colour analysis stands. `waiting`: no usable mask yet;
+    """Where an item's colour analysis stands. `waiting`: no usable, confirmed mask yet;
     `pending`: queued or running for the current mask."""
 
     kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
@@ -148,6 +172,7 @@ class PrintSummary(BaseModel):
     entropy_bits: float | None = None
     glcm_contrast: float | None = None
     glcm_homogeneity: float | None = None
+    high_freq_rms: float | None = None
     high_freq_share: float | None = None
     period_px: float | None = None
     failure_reason: str | None = None
@@ -158,10 +183,22 @@ class ItemAnalysis(BaseModel):
     print: PrintSummary
 
 
+class ItemSession(BaseModel):
+    """The photo session the photograph is in (recorded by the owner) and whether its grey
+    card has been accepted."""
+
+    id: int
+    name: str
+    corrected: bool
+
+
 class ItemOut(BaseModel):
     id: int
     catalogue_number: int
     created_at: datetime
+    # The day the photograph was taken, read from the original's EXIF; never the time.
+    captured_on: date | None = None
+    session: ItemSession | None = None
     record: RecordOut
     provenance: ItemProvenance
     files: ItemFiles
@@ -214,6 +251,20 @@ class ColourValues(BaseModel):
     samples: ColourSamples
 
 
+class Basis(BaseModel):
+    """How the image a result was measured on was prepared (a fact about the file)."""
+
+    kind: Literal["corrected", "as_photographed"]
+    label: str
+    session_id: int | None = None
+    session_name: str | None = None
+    card_id: int | None = None
+    card_version: int | None = None
+    correction_id: int | None = None
+    gains: list[float] | None = None
+    clipped_share: float | None = None
+
+
 class ResultProvenance(BaseModel):
     analyzer: str
     version: str
@@ -222,6 +273,7 @@ class ResultProvenance(BaseModel):
     overrides: dict[str, object] | None
     input_hash: str
     mask_version: int
+    basis: Basis
     duration_ms: int
     created_at: datetime
 
@@ -283,6 +335,20 @@ class MaskCorrection(BaseModel):
 
 class CurrentMask(BaseModel):
     version: int
+
+
+class MaskEdit(BaseModel):
+    """The owner's isolation edit (segmentation.interactive), in working-image pixels.
+
+    `ops` are applied in order to `base_version` (None: an empty mask). Each is one of
+    {"op": "box", x, y, width, height}, {"op": "click", mode: include|exclude, x, y},
+    {"op": "brush", mode: add|erase, width, points: [[x, y], ...]} or {"op": "reset"}.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_version: int | None = None
+    ops: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=2000)]
 
 
 class PendingResult(BaseModel):
@@ -477,6 +543,7 @@ class SceneTexture(BaseModel):
     entropy_bits: float
     glcm_contrast: float
     glcm_homogeneity: float
+    high_freq_rms: float | None = None
     high_freq_share: float | None
     period_px: float | None
     peak_prominence: float | None
@@ -541,6 +608,7 @@ class SceneCompare(BaseModel):
     n: int
     weights: dict[str, float]
     threshold: float
+    threshold_rule: str = ""
     shared_delta_e00: float
     items: list[CompareItem]
     pairs: list[ComparePair]
@@ -783,6 +851,8 @@ class Patch(BaseModel):
 
 class Fft(BaseModel):
     patch: Patch | None
+    high_freq_rms: float | None = None  # texture.glcm_fft 1.1 and later
+    ac_rms: float | None = None  # texture.glcm_fft 1.1 and later
     high_freq_share: float | None
     period_px: float | None
     peak_prominence: float | None
@@ -884,6 +954,15 @@ class SimilarityItem(BaseModel):
     palette: list[Swatch]
 
 
+class BasisMix(BaseModel):
+    """Which specimens were measured on grey-card-corrected images (facts about the files)."""
+
+    corrected: list[int]
+    as_photographed: list[int]
+    mixed: bool
+    note: str | None
+
+
 class SimilarityExcluded(BaseModel):
     item_id: int
     catalogue_number: int
@@ -894,6 +973,12 @@ class SimilarityThreshold(BaseModel):
     value: float
     rule: Literal["auto", "owner"]
     auto: float
+    # How the automatic threshold was chosen (similarity 1.1): the Tukey fence, or the 95th
+    # percentile when the fence is 1 or more.
+    auto_rule: Literal["fence", "p95"] = "fence"
+    auto_rule_text: str = ""
+    fence: float
+    p95: float | None = None
     q1: float
     q3: float
     iqr: float
@@ -946,10 +1031,11 @@ class SimilarityOut(BaseModel):
     texture_distance: list[list[float]] = []
     norms: dict[str, float] = {}
     features: list[SimilarityFeature] = []
-    texture_z: list[dict[str, float]] = []
+    texture_z: list[dict[str, float | None]] = []
     threshold: SimilarityThreshold | None = None
     near_duplicates: list[SimilarityPair] = []
     map: SimilarityMap | None = None
+    basis: BasisMix | None = None
 
 
 class Neighbour(BaseModel):
@@ -967,6 +1053,7 @@ class NeighboursOut(BaseModel):
     weights: dict[str, float]
     n: int
     threshold: float
+    threshold_rule: str = ""
     neighbours: list[Neighbour]
 
 
@@ -981,10 +1068,11 @@ class TextureComparison(BaseModel):
     key: str
     label: str
     unit: str
-    a: float
-    b: float
-    z_a: float
-    z_b: float
+    # None: not measurable on that garment (never shown as 0).
+    a: float | None
+    b: float | None
+    z_a: float | None
+    z_b: float | None
 
 
 class CompareOut(BaseModel):
@@ -1003,6 +1091,7 @@ class CompareOut(BaseModel):
     rank_of_a_for_b: int
     n: int
     threshold: float
+    threshold_rule: str = ""
     near_duplicate: bool
     flows: list[ColourFlow]
     shared: list[ColourFlow]
@@ -1108,6 +1197,25 @@ class ExperimentExcluded(BaseModel):
     reason: str
 
 
+class ExperimentStatus(BaseModel):
+    """Where an experiment's findings stand (services/experiments.status)."""
+
+    experiment: str
+    state: Literal["not_computed", "computing", "complete", "outdated", "incomplete", "failed"]
+    version: str
+    snapshot_id: int | None
+    snapshot_version: str | None
+    computed_at: datetime | None
+    current_fingerprint: str
+    total_items: int
+    # Print pieces with every measurement the findings need (partners not counted).
+    specimens_measured: int
+    missing_measurements: list[ExperimentExcluded]
+    findings: int
+    withheld: list[str]
+    error: str | None
+
+
 class FindingsOut(BaseModel):
     experiment: ExperimentSummary
     snapshot_id: int
@@ -1122,6 +1230,7 @@ class FindingsOut(BaseModel):
     profile: Profile
     items: list[ExperimentItem]
     excluded: list[ExperimentExcluded]
+    basis: BasisMix
 
 
 class InsightExperiment(BaseModel):
@@ -1240,6 +1349,16 @@ class RunStats(BaseModel):
     rejected_by: dict[str, int]
 
 
+class PoolSummary(BaseModel):
+    """What the outfit pool holds (recorded types and print families), so an empty result
+    can say what is missing."""
+
+    pieces: int
+    by_type: dict[str, int]
+    prints: int
+    partners: int
+
+
 class OutfitsOut(BaseModel):
     kind: Literal[StatementKind.OPINION] = StatementKind.OPINION
     run_id: int | None
@@ -1252,6 +1371,7 @@ class OutfitsOut(BaseModel):
     outfits: list[OutfitOut]
     pieces: list[OutfitPiece]
     excluded: list[ExperimentExcluded]
+    pool: PoolSummary
 
 
 class PreviewOut(BaseModel):
@@ -1367,3 +1487,93 @@ class RenderOut(BaseModel):
 
 class FramesIn(BaseModel):
     received: int
+
+
+# --- photo sessions and grey-card correction (M13) ----------------------------------------
+
+
+class CardRect(BaseModel):
+    """The grey card's rectangle on the working image, in pixels."""
+
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    w: int = Field(gt=0)
+    h: int = Field(gt=0)
+
+
+class CardValues(BaseModel):
+    """What the card check measured (statement kind: measured)."""
+
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    patch: dict[str, int]
+    mean_srgb: list[float]
+    mean_linear: list[float]
+    mean_lab: list[float]
+    l_sd: float
+    clipped_share: float
+    block_spread: float
+    white_balance: list[float]
+    exposure: float
+    gains: list[float]
+    target_l_star: float
+
+
+class CardOut(BaseModel):
+    id: int
+    version: int
+    source: Literal["item", "upload"]
+    source_item_id: int | None
+    rect: CardRect
+    method: str
+    method_version: str
+    params: dict[str, Any]
+    status: Literal["ok", "refused"]
+    refusal_reason: str | None
+    values: CardValues | None
+    is_current: bool
+    created_at: datetime
+    file: str
+
+
+class SessionOut(BaseModel):
+    """A photo session: photographs the owner says were taken in the same light (recorded)."""
+
+    id: int
+    kind: Literal[StatementKind.RECORDED] = StatementKind.RECORDED
+    name: str
+    notes: str | None
+    created_at: datetime
+    item_ids: list[int]
+    current_card: CardOut | None
+    cards: list[CardOut]
+
+
+class SessionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+    item_ids: list[int] = Field(default_factory=list)
+
+
+class SessionUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+    add: list[int] = Field(default_factory=list)
+    remove: list[int] = Field(default_factory=list)
+
+
+class CardFromItem(BaseModel):
+    item_id: int
+    rect: CardRect
+
+
+class SessionSuggestionGroup(BaseModel):
+    captured_on: date
+    item_ids: list[int]
+
+
+class SessionSuggestions(BaseModel):
+    """Photographs in no session, grouped by the capture date read from each original.
+    A suggestion: nothing is grouped until the owner says so."""
+
+    groups: list[SessionSuggestionGroup]
+    undated: list[int]

@@ -29,6 +29,7 @@ make test       # all tests
 make lint       # ruff, mypy, eslint, tsc
 make reproduce  # re-run analysis on all originals; fails if any stored result differs
 make reproduce-fixtures  # the same on a synthetic collection built from scratch (CI)
+make remeasure  # after a version bump: re-run outdated results, keep old ones, report before → after
 make export-methods      # methods.json: every method, and each episode's exact sources
 make bench      # time one 12 MP photo (limit 10 s)
 make a11y       # axe-core and keyboard checks on every page
@@ -38,5 +39,5 @@ make a11y       # axe-core and keyboard checks on every page
 
 - `make lint` and `make test` pass.
 - No file under `data/` is staged (`git status`).
-- If an analyzer's output changed: version bumped, `CHANGELOG.md` updated, `make reproduce` run.
+- If an analyzer's output changed: version bumped, `CHANGELOG.md` updated, `make remeasure` then `make reproduce` run.
 - If the UI changed: checked against `DESIGN.md`, with a screenshot in the PR, and `make a11y` passes.

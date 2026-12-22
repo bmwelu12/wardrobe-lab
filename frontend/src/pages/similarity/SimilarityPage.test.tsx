@@ -47,6 +47,27 @@ describe("SimilarityPage", () => {
     );
   });
 
+  it("says when the 95th percentile replaces a fence no pair can reach", async () => {
+    const base = makeSimilarity();
+    mockApi({
+      "GET /api/similarity": makeSimilarity({
+        threshold: {
+          ...base.threshold!,
+          value: 0.95,
+          auto: 0.95,
+          auto_rule: "p95",
+          fence: 1.4,
+          p95: 0.95,
+        },
+      }),
+    });
+    renderAt("/similarity");
+    expect(
+      await screen.findByText(/the 95th percentile of all 3 pair similarities/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/= 1\.400\), is above 1/)).toBeInTheDocument();
+  });
+
   it("sends new weights and an owner threshold, and keeps them", async () => {
     const { calls } = mockApi({
       "GET /api/similarity": ({ url }: { url: URL }) =>
@@ -57,14 +78,11 @@ describe("SimilarityPage", () => {
           },
           threshold: url.searchParams.has("threshold")
             ? {
+                ...makeSimilarity().threshold!,
                 value: Number(url.searchParams.get("threshold")),
                 rule: "owner",
-                auto: 0.9,
-                q1: 0.2,
-                q3: 0.6,
-                iqr: 0.4,
               }
-            : { value: 0.9, rule: "auto", auto: 0.9, q1: 0.2, q3: 0.6, iqr: 0.4 },
+            : makeSimilarity().threshold,
         }),
     });
     renderAt("/similarity");
@@ -105,6 +123,7 @@ const compare: Compare = {
   rank_of_a_for_b: 1,
   n: 3,
   threshold: 0.9,
+  threshold_rule: "Q3 + 1.5 × IQR of pair similarities (0.900)",
   near_duplicate: true,
   flows: [
     { a: 0, b: 0, mass: 0.8, delta_e00: 0.6 },
@@ -125,6 +144,15 @@ const compare: Compare = {
       z_a: 1,
       z_b: 0.9,
     },
+    {
+      key: "high_freq_rms",
+      label: "High-frequency energy",
+      unit: "RMS at photo scale",
+      a: null,
+      b: 0.2,
+      z_a: null,
+      z_b: 0.3,
+    },
   ],
 };
 
@@ -144,6 +172,17 @@ describe("ComparePage", () => {
       2,
     );
   });
+
+  it("shows an unmeasured texture feature as not measured, never as zero", async () => {
+    mockApi({ "GET /api/similarity/compare": compare });
+    renderAt("/similarity/compare/1/2");
+    const table = await screen.findByRole("table", { name: "Texture features compared" });
+    const row = within(table)
+      .getByText(/High-frequency energy/)
+      .closest("tr")!;
+    expect(row).toHaveTextContent("not measured");
+    expect(row).toHaveTextContent("left out");
+  });
 });
 
 describe("NeighboursSection", () => {
@@ -156,6 +195,7 @@ describe("NeighboursSection", () => {
       weights: { palette: 0.6, texture: 0.4 },
       n: 3,
       threshold: 0.9,
+      threshold_rule: "Q3 + 1.5 × IQR of pair similarities (0.900)",
       neighbours: [
         {
           rank: 1,

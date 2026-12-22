@@ -23,7 +23,7 @@ INDEX_METRICS: tuple[tuple[str, str, str, str], ...] = (
     ("contrast_rms", "RMS contrast", "sd(L*) ÷ 100", "print.structure"),
     ("entropy_bits", "L* entropy", "bits", "texture.glcm_fft"),
     ("glcm_contrast", "GLCM contrast", "levels²", "texture.glcm_fft"),
-    ("high_freq_share", "High-frequency energy", "share above 0.1 cycles/px", "texture.glcm_fft"),
+    ("high_freq_rms", "High-frequency energy", "RMS L* above 0.1 cycles/px", "texture.glcm_fft"),
 )
 METRIC_KEYS = tuple(m[0] for m in INDEX_METRICS)
 MIN_N = 3

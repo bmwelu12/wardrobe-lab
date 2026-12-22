@@ -68,10 +68,21 @@ describe("OutfitsPage", () => {
       "GET /api/outfits": makeOutfits({
         outfits: [],
         stats: { ...makeOutfits().stats, pieces: 0 },
+        pool: { pieces: 0, by_type: {}, prints: 0, partners: 0 },
       }),
     });
     renderAt(<OutfitsPage />);
-    expect(await screen.findByTestId("no-outfits")).toHaveTextContent(/type is recorded/);
+    const empty = await screen.findByTestId("no-outfits");
+    expect(empty).toHaveTextContent(/pool is empty/);
+    expect(empty).toHaveTextContent(/No\. 009: type not recorded — record its type/);
+  });
+
+  it("says why a pool of several pieces gives no outfit", async () => {
+    mockApi({ "GET /api/outfits": makeOutfits({ outfits: [] }) });
+    renderAt(<OutfitsPage />);
+    expect(await screen.findByTestId("no-outfits")).toHaveTextContent(
+      "The pool holds 4 pieces (3 garments, 1 bag; 3 print, 1 partner).",
+    );
   });
 });
 

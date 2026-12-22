@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { BasisNote } from "../sessions/BasisNote";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type Similarity, type SimilarityParams } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
@@ -181,9 +182,11 @@ function SimilarityView({
             Near-duplicates
           </h3>
           <p className="max-w-measure text-caption text-espresso">
-            {th.rule === "auto"
-              ? `Pairs at or above ${th.value.toFixed(3)}: the upper Tukey fence of all ${pairs.length} pair similarities (Q3 ${th.q3.toFixed(3)} + 1.5 × IQR ${th.iqr.toFixed(3)}). A pair counts as unusually alike for this collection, not as identical.`
-              : `Pairs at or above your threshold, ${th.value.toFixed(2)} (the automatic fence would be ${th.auto.toFixed(3)}).`}
+            {th.rule === "owner"
+              ? `Pairs at or above your threshold, ${th.value.toFixed(2)} (the automatic threshold would be ${th.auto.toFixed(3)}).`
+              : th.auto_rule === "p95"
+                ? `Pairs at or above ${th.value.toFixed(3)}: the 95th percentile of all ${pairs.length} pair similarities. The usual rule, the upper Tukey fence (Q3 ${th.q3.toFixed(3)} + 1.5 × IQR ${th.iqr.toFixed(3)} = ${th.fence.toFixed(3)}), is above 1 on a collection this size, so no pair could reach it. These are the collection's most alike pairs, not necessarily copies.`
+                : `Pairs at or above ${th.value.toFixed(3)}: the upper Tukey fence of all ${pairs.length} pair similarities (Q3 ${th.q3.toFixed(3)} + 1.5 × IQR ${th.iqr.toFixed(3)}). A pair counts as unusually alike for this collection, not as identical.`}
           </p>
           {data.near_duplicates.length === 0 ? (
             <p className="font-display text-body italic text-taupe">None at this threshold.</p>
@@ -210,6 +213,7 @@ function SimilarityView({
           )}
         </section>
         <Excluded data={data} />
+        <BasisNote basis={data.basis} />
       </div>
       <Controls data={data} params={params} onParams={onParams} />
     </div>
@@ -299,7 +303,7 @@ function Controls({
             })
           }
         />
-        Automatic (Q3 + 1.5 × IQR)
+        Automatic (Q3 + 1.5 × IQR; 95th percentile when that is 1 or more)
       </label>
       {th.rule === "owner" && (
         <NumberField

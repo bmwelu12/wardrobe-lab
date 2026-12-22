@@ -151,6 +151,24 @@ def test_auto_threshold_is_a_tukey_fence() -> None:
     t = sim.auto_threshold(np.array([0.1, 0.2, 0.3, 0.4, 0.5]))
     assert (t["q1"], t["q3"]) == pytest.approx((0.2, 0.4))
     assert t["value"] == pytest.approx(0.4 + 1.5 * 0.2)
+    assert t["rule"] == "fence" and t["fence"] == t["value"]
+    assert "Q3 + 1.5 × IQR" in sim.threshold_rule_text(t)
+
+
+def test_auto_threshold_falls_back_to_the_95th_percentile() -> None:
+    """Similarity 1.1: a fence of 1 or more can never be reached, so the 95th percentile of
+    the pair similarities is used instead (numpy's linear interpolation)."""
+    values = np.array([0.1, 0.2, 0.3, 0.4, 0.9, 0.95])  # Q1 0.225, Q3 0.775: fence 1.6
+    t = sim.auto_threshold(values)
+    assert t["fence"] == pytest.approx(0.775 + 1.5 * 0.55)
+    assert t["rule"] == "p95"
+    # Hand count: rank 0.95 × (6 − 1) = 4.75 → 0.9 + 0.75 × (0.95 − 0.9) = 0.9375.
+    assert t["value"] == pytest.approx(0.9375) == t["p95"]
+    text = sim.threshold_rule_text(t)
+    assert "95th percentile" in text and "1.600" in text
+    # Exactly 1 is unreachable in practice too: the fallback applies from 1 on.
+    edge = sim.auto_threshold(np.array([0.0, 0.0, 0.4, 0.4]))  # Q1 0, Q3 0.4: fence 1.0
+    assert edge["fence"] == pytest.approx(1.0) and edge["rule"] == "p95"
 
 
 def test_near_duplicates_follow_the_threshold() -> None:
@@ -172,6 +190,37 @@ def test_texture_features_from_stored_values() -> None:
         "fft": {"high_freq_share": None},
     }
     f = sim.texture_features(structure, texture)
-    assert f["print_scale"] == 0.0 and f["high_freq_share"] == 0.0
+    assert f["print_scale"] == 0.0  # no motifs: no print scale (measured)
+    # No square fitted inside the garment: not measured, so missing, never 0 (v1.2).
+    assert f["high_freq_share"] is None and f["high_freq_rms"] is None
     structure["motifs"]["diameter_median_px"] = np.e - 1
     assert sim.texture_features(structure, texture)["print_scale"] == pytest.approx(1.0)
+
+
+def test_a_missing_texture_value_is_left_out_not_read_as_zero() -> None:
+    """v1.1 read an unmeasurable high-frequency energy as 0 (a plain garment). Specimen 1 is
+    a busy print whose energy could not be measured: it must stay closest to specimen 2,
+    the other busy print, and the scaler must use only measured values."""
+    busy = {"edge_density": 2.0, "motif_density": 2.0, "contrast_rms": 2.0}
+    plain = {"edge_density": -2.0, "motif_density": -2.0, "contrast_rms": -2.0}
+    s1 = spec(1, [(GREY, 1.0)], **busy)
+    s1 = sim.Specimen(1, 10, 11, 12, s1.palette, {**s1.texture, "high_freq_rms": None})
+    s2 = spec(2, [(GREY, 1.0)], **busy, high_freq_rms=9.0)
+    s3 = spec(3, [(GREY, 1.0)], **plain, high_freq_rms=1.0)
+    v = sim.compute([s1, s2, s3], sim.DEFAULT_WEIGHTS)
+    assert v["scaler"]["high_freq_rms"] == {"mean": 5.0, "sd": 4.0, "n": 2}
+    assert v["features"][0]["texture_z"]["high_freq_rms"] is None
+    d = np.array(v["texture_distance"])
+    assert d[0, 1] < d[0, 2]
+    # Pro-rated: s1 and s2 share 7 of 8 features and agree on all of them.
+    assert d[0, 1] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_pro_rated_distance_equals_the_full_distance_when_nothing_is_missing() -> None:
+    z = np.array([[0.0, 1.0, 2.0], [1.0, 1.0, 0.0], [3.0, -1.0, 2.0]])
+    full = np.sqrt(((z[:, None, :] - z[None, :, :]) ** 2).sum(-1))
+    assert np.allclose(sim.texture_distances(z), full)
+    z[0, 2] = np.nan
+    d = sim.texture_distances(z)
+    assert d[0, 1] == pytest.approx(np.sqrt(3 / 2 * (1.0 + 0.0)))
+    assert d[1, 2] == pytest.approx(full[1, 2])

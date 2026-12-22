@@ -41,7 +41,8 @@ METRICS: dict[str, tuple[str, str]] = {
     "entropy_bits": ("L* entropy", "bits"),
     "glcm_contrast": ("GLCM contrast", "levels²"),
     "glcm_homogeneity": ("GLCM homogeneity", ""),
-    "high_freq_share": ("High-frequency energy", "share"),
+    "high_freq_rms": ("High-frequency energy", "RMS L*"),
+    "high_freq_share": ("High-frequency share", "share"),
 }
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 

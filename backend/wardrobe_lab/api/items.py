@@ -27,6 +27,7 @@ from wardrobe_lab.api.schemas import (
     ItemFiles,
     ItemOut,
     ItemProvenance,
+    ItemSession,
     PaletteEntry,
     PrintSummary,
     RecordOut,
@@ -35,7 +36,7 @@ from wardrobe_lab.api.schemas import (
     UploadResult,
     Vocabulary,
 )
-from wardrobe_lab.services import pipeline
+from wardrobe_lab.services import isolation, pipeline
 from wardrobe_lab.services.ingest import Created, Duplicate, ingest
 from wardrobe_lab.storage.files import SERVED_FILES, FileKind
 from wardrobe_lab.storage.models import Item, ItemRecord
@@ -48,14 +49,26 @@ def isolation_summary(item: Item) -> Isolation:
     from wardrobe_lab.api.masks import mask_out  # local: masks imports this module
 
     current = item.current_mask
+    review = isolation.review_state(item)
+    note = isolation.REVIEW_NOTES[review]
     if current is None:
-        return Isolation(state="pending", current=None)
-    return Isolation(state="ok" if current.status == "ok" else "failed", current=mask_out(current))
+        return Isolation(
+            state="pending",
+            review=review,
+            review_note=note,
+            current=None,
+        )
+    return Isolation(
+        state="ok" if current.status == "ok" else "failed",
+        review=review,
+        review_note=note,
+        current=mask_out(current),
+    )
 
 
 def colour_summary(item: Item) -> ColourSummary:
     mask = item.current_mask
-    if mask is None or mask.status != "ok":
+    if mask is None or mask.status != "ok" or mask.confirmed_at is None:
         return ColourSummary(state="waiting")
     r = item.current_result("colour.kmeans_lab")
     if r is None or r.mask_id != mask.id:
@@ -81,6 +94,7 @@ PRINT_KEYS = (
     "entropy_bits",
     "glcm_contrast",
     "glcm_homogeneity",
+    "high_freq_rms",
     "high_freq_share",
     "period_px",
 )
@@ -89,7 +103,13 @@ PRINT_KEYS = (
 def print_summary(item: Item) -> PrintSummary:
     mask = item.current_mask
     colour = item.current_result("colour.kmeans_lab")
-    if mask is None or mask.status != "ok" or colour is None or colour.mask_id != mask.id:
+    if (
+        mask is None
+        or mask.status != "ok"
+        or mask.confirmed_at is None
+        or colour is None
+        or colour.mask_id != mask.id
+    ):
         return PrintSummary(state="waiting")
     s = item.current_result("print.structure")
     t = item.current_result("texture.glcm_fft")
@@ -118,6 +138,14 @@ def to_out(item: Item) -> ItemOut:
         id=item.id,
         catalogue_number=item.catalogue_number,
         created_at=item.created_at,
+        captured_on=item.captured_on,
+        session=None
+        if item.photo_session is None
+        else ItemSession(
+            id=item.photo_session.id,
+            name=item.photo_session.name,
+            corrected=item.current_card is not None,
+        ),
         record=RecordOut.model_validate(item.record),
         provenance=ItemProvenance.model_validate(item, from_attributes=True),
         files=ItemFiles(working=f"{base}/working", thumb=f"{base}/thumb"),
@@ -185,6 +213,7 @@ async def upload_items(
             request.app.state.session_factory,
             store,
             [c.id for c in result.created],
+            confirm_auto=request.app.state.settings.confirm_auto_isolation,
         )
     return result
 

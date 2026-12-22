@@ -9,9 +9,15 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 
 from wardrobe_lab.api.deps import SessionDep
-from wardrobe_lab.api.schemas import ExperimentItem, ExperimentSummary, FindingsOut
+from wardrobe_lab.api.schemas import (
+    BasisMix,
+    ExperimentItem,
+    ExperimentStatus,
+    ExperimentSummary,
+    FindingsOut,
+)
 from wardrobe_lab.experiments import REGISTRY, ExperimentDef
-from wardrobe_lab.services import experiments
+from wardrobe_lab.services import experiments, sessions
 from wardrobe_lab.storage.models import Item
 
 router = APIRouter(tags=["experiments"])
@@ -38,6 +44,12 @@ def experiment_or_404(exp_id: str) -> ExperimentDef:
 @router.get("/experiments", response_model=list[ExperimentSummary])
 def list_experiments() -> list[ExperimentSummary]:
     return [summary(e) for e in sorted(REGISTRY.values(), key=lambda e: e.number)]
+
+
+@router.get("/experiments/{exp_id}/status", response_model=ExperimentStatus)
+def experiment_status(session: SessionDep, exp_id: str) -> ExperimentStatus:
+    """Where the findings stand; reads only, computes nothing."""
+    return ExperimentStatus.model_validate(experiments.status(session, experiment_or_404(exp_id)))
 
 
 @router.get("/experiments/{exp_id}/findings", response_model=FindingsOut)
@@ -85,4 +97,5 @@ def findings(
         profile=v["profile"],
         items=out_items,
         excluded=v["excluded"],
+        basis=BasisMix.model_validate(sessions.basis_mix(session, list(snap.inputs or []))),
     )

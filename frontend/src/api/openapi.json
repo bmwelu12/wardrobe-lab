@@ -1,6 +1,191 @@
 {
   "components": {
     "schemas": {
+      "Basis": {
+        "description": "How the image a result was measured on was prepared (a fact about the file).",
+        "properties": {
+          "card_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Id"
+          },
+          "card_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Version"
+          },
+          "clipped_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clipped Share"
+          },
+          "correction_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Id"
+          },
+          "gains": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gains"
+          },
+          "kind": {
+            "enum": [
+              "corrected",
+              "as_photographed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "session_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Name"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "Basis",
+        "type": "object"
+      },
+      "BasisMix": {
+        "description": "Which specimens were measured on grey-card-corrected images (facts about the files).",
+        "properties": {
+          "as_photographed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "As Photographed",
+            "type": "array"
+          },
+          "corrected": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Corrected",
+            "type": "array"
+          },
+          "mixed": {
+            "title": "Mixed",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "corrected",
+          "as_photographed",
+          "mixed",
+          "note"
+        ],
+        "title": "BasisMix",
+        "type": "object"
+      },
+      "Body_card_from_upload_api_sessions__session_id__card_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "A photograph of the grey card",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "h": {
+            "exclusiveMinimum": 0.0,
+            "title": "H",
+            "type": "integer"
+          },
+          "w": {
+            "exclusiveMinimum": 0.0,
+            "title": "W",
+            "type": "integer"
+          },
+          "x": {
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Body_card_from_upload_api_sessions__session_id__card_upload_post",
+        "type": "object"
+      },
       "Body_upload_items_api_items_post": {
         "properties": {
           "files": {
@@ -33,6 +218,251 @@
           "file"
         ],
         "title": "Body_upload_media_api_studio_media_post",
+        "type": "object"
+      },
+      "CardFromItem": {
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "rect": {
+            "$ref": "#/components/schemas/CardRect"
+          }
+        },
+        "required": [
+          "item_id",
+          "rect"
+        ],
+        "title": "CardFromItem",
+        "type": "object"
+      },
+      "CardOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "method_version": {
+            "title": "Method Version",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "rect": {
+            "$ref": "#/components/schemas/CardRect"
+          },
+          "refusal_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal Reason"
+          },
+          "source": {
+            "enum": [
+              "item",
+              "upload"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "source_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Item Id"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "refused"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardValues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "source",
+          "source_item_id",
+          "rect",
+          "method",
+          "method_version",
+          "params",
+          "status",
+          "refusal_reason",
+          "values",
+          "is_current",
+          "created_at",
+          "file"
+        ],
+        "title": "CardOut",
+        "type": "object"
+      },
+      "CardRect": {
+        "description": "The grey card's rectangle on the working image, in pixels.",
+        "properties": {
+          "h": {
+            "exclusiveMinimum": 0.0,
+            "title": "H",
+            "type": "integer"
+          },
+          "w": {
+            "exclusiveMinimum": 0.0,
+            "title": "W",
+            "type": "integer"
+          },
+          "x": {
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "CardRect",
+        "type": "object"
+      },
+      "CardValues": {
+        "description": "What the card check measured (statement kind: measured).",
+        "properties": {
+          "block_spread": {
+            "title": "Block Spread",
+            "type": "number"
+          },
+          "clipped_share": {
+            "title": "Clipped Share",
+            "type": "number"
+          },
+          "exposure": {
+            "title": "Exposure",
+            "type": "number"
+          },
+          "gains": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Gains",
+            "type": "array"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "l_sd": {
+            "title": "L Sd",
+            "type": "number"
+          },
+          "mean_lab": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Mean Lab",
+            "type": "array"
+          },
+          "mean_linear": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Mean Linear",
+            "type": "array"
+          },
+          "mean_srgb": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Mean Srgb",
+            "type": "array"
+          },
+          "patch": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Patch",
+            "type": "object"
+          },
+          "target_l_star": {
+            "title": "Target L Star",
+            "type": "number"
+          },
+          "white_balance": {
+            "items": {
+              "type": "number"
+            },
+            "title": "White Balance",
+            "type": "array"
+          }
+        },
+        "required": [
+          "patch",
+          "mean_srgb",
+          "mean_linear",
+          "mean_lab",
+          "l_sd",
+          "clipped_share",
+          "block_spread",
+          "white_balance",
+          "exposure",
+          "gains",
+          "target_l_star"
+        ],
+        "title": "CardValues",
         "type": "object"
       },
       "ChartRow": {
@@ -408,7 +838,7 @@
         "type": "object"
       },
       "ColourSummary": {
-        "description": "Where an item's colour analysis stands. `waiting`: no usable mask yet;\n`pending`: queued or running for the current mask.",
+        "description": "Where an item's colour analysis stands. `waiting`: no usable, confirmed mask yet;\n`pending`: queued or running for the current mask.",
         "properties": {
           "failure_reason": {
             "anyOf": [
@@ -744,6 +1174,11 @@
           "threshold": {
             "title": "Threshold",
             "type": "number"
+          },
+          "threshold_rule": {
+            "default": "",
+            "title": "Threshold Rule",
+            "type": "string"
           },
           "weights": {
             "additionalProperties": {
@@ -1200,6 +1635,123 @@
         "title": "ExperimentItem",
         "type": "object"
       },
+      "ExperimentStatus": {
+        "description": "Where an experiment's findings stand (services/experiments.status).",
+        "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "current_fingerprint": {
+            "title": "Current Fingerprint",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "findings": {
+            "title": "Findings",
+            "type": "integer"
+          },
+          "missing_measurements": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentExcluded"
+            },
+            "title": "Missing Measurements",
+            "type": "array"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "snapshot_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Version"
+          },
+          "specimens_measured": {
+            "title": "Specimens Measured",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "not_computed",
+              "computing",
+              "complete",
+              "outdated",
+              "incomplete",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "withheld": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Withheld",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment",
+          "state",
+          "version",
+          "snapshot_id",
+          "snapshot_version",
+          "computed_at",
+          "current_fingerprint",
+          "total_items",
+          "specimens_measured",
+          "missing_measurements",
+          "findings",
+          "withheld",
+          "error"
+        ],
+        "title": "ExperimentStatus",
+        "type": "object"
+      },
       "ExperimentSummary": {
         "properties": {
           "id": {
@@ -1366,6 +1918,28 @@
       },
       "Fft": {
         "properties": {
+          "ac_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ac Rms"
+          },
+          "high_freq_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Rms"
+          },
           "high_freq_share": {
             "anyOf": [
               {
@@ -1647,6 +2221,9 @@
             "title": "As Of",
             "type": "string"
           },
+          "basis": {
+            "$ref": "#/components/schemas/BasisMix"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1718,7 +2295,8 @@
           "findings",
           "profile",
           "items",
-          "excluded"
+          "excluded",
+          "basis"
         ],
         "title": "FindingsOut",
         "type": "object"
@@ -2066,6 +2644,7 @@
         "type": "object"
       },
       "Isolation": {
+        "description": "`state`: whether the current mask run worked. `review`: where the garment isolation\nstands for measurement (services/isolation.review_state); only a confirmed mask is\nmeasured, and only a measured confirmed mask counts in collection results.",
         "properties": {
           "current": {
             "anyOf": [
@@ -2076,6 +2655,22 @@
                 "type": "null"
               }
             ]
+          },
+          "review": {
+            "enum": [
+              "awaiting_isolation",
+              "needs_review",
+              "manually_corrected",
+              "confirmed",
+              "reanalysis_required",
+              "analysis_complete"
+            ],
+            "title": "Review",
+            "type": "string"
+          },
+          "review_note": {
+            "title": "Review Note",
+            "type": "string"
           },
           "state": {
             "enum": [
@@ -2089,6 +2684,8 @@
         },
         "required": [
           "state",
+          "review",
+          "review_note",
           "current"
         ],
         "title": "Isolation",
@@ -2133,6 +2730,18 @@
           "analysis": {
             "$ref": "#/components/schemas/ItemAnalysis"
           },
+          "captured_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured On"
+          },
           "catalogue_number": {
             "title": "Catalogue Number",
             "type": "integer"
@@ -2157,6 +2766,16 @@
           },
           "record": {
             "$ref": "#/components/schemas/RecordOut"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2251,6 +2870,30 @@
         "title": "ItemProvenance",
         "type": "object"
       },
+      "ItemSession": {
+        "description": "The photo session the photograph is in (recorded by the owner) and whether its grey\ncard has been accepted.",
+        "properties": {
+          "corrected": {
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "corrected"
+        ],
+        "title": "ItemSession",
+        "type": "object"
+      },
       "ItemType": {
         "enum": [
           "garment",
@@ -2311,6 +2954,18 @@
               }
             ],
             "title": "Base Version"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
           },
           "corrections": {
             "anyOf": [
@@ -2441,11 +3096,44 @@
           "quality",
           "duration_ms",
           "created_at",
+          "confirmed_at",
           "files",
           "corrections",
           "outline"
         ],
         "title": "MaskDetail",
+        "type": "object"
+      },
+      "MaskEdit": {
+        "additionalProperties": false,
+        "description": "The owner's isolation edit (segmentation.interactive), in working-image pixels.\n\n`ops` are applied in order to `base_version` (None: an empty mask). Each is one of\n{\"op\": \"box\", x, y, width, height}, {\"op\": \"click\", mode: include|exclude, x, y},\n{\"op\": \"brush\", mode: add|erase, width, points: [[x, y], ...]} or {\"op\": \"reset\"}.",
+        "properties": {
+          "base_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Version"
+          },
+          "ops": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ops"
+        ],
+        "title": "MaskEdit",
         "type": "object"
       },
       "MaskFileKind": {
@@ -2493,6 +3181,18 @@
               }
             ],
             "title": "Base Version"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
           },
           "created_at": {
             "format": "date-time",
@@ -2591,32 +3291,73 @@
           "quality",
           "duration_ms",
           "created_at",
+          "confirmed_at",
           "files"
         ],
         "title": "MaskOut",
         "type": "object"
       },
       "MaskQuality": {
+        "description": "Checks on a mask. Automatic runs (segmentation.grabcut) fill every field; a mask\nthe owner drew (segmentation.interactive) has coverage and pixel counts only: the\nbackdrop checks do not apply to it.",
         "properties": {
+          "assisted_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assisted Runs"
+          },
           "backdrop_plain": {
-            "title": "Backdrop Plain",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Plain"
           },
           "backdrop_spread_de": {
-            "title": "Backdrop Spread De",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop Spread De"
           },
           "coverage": {
             "title": "Coverage",
             "type": "number"
           },
           "discarded_share": {
-            "title": "Discarded Share",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discarded Share"
           },
           "edge_contact": {
-            "title": "Edge Contact",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edge Contact"
           },
           "item_backdrop_de": {
             "anyOf": [
@@ -2630,33 +3371,86 @@
             "title": "Item Backdrop De"
           },
           "low_contrast": {
-            "title": "Low Contrast",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Contrast"
           },
           "missed_share": {
-            "title": "Missed Share",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missed Share"
+          },
+          "pixels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixels"
           },
           "rect": {
-            "$ref": "#/components/schemas/RectModel"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RectModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rect_source": {
-            "enum": [
-              "auto",
-              "fallback",
-              "owner",
-              "previous"
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "fallback",
+                  "owner",
+                  "previous"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Rect Source",
-            "type": "string"
+            "title": "Rect Source"
           },
           "regions_before_cleanup": {
-            "title": "Regions Before Cleanup",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regions Before Cleanup"
           },
           "touches_edge": {
-            "title": "Touches Edge",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touches Edge"
           },
           "warnings": {
             "items": {
@@ -2668,17 +3462,6 @@
         },
         "required": [
           "coverage",
-          "touches_edge",
-          "edge_contact",
-          "regions_before_cleanup",
-          "discarded_share",
-          "missed_share",
-          "backdrop_plain",
-          "backdrop_spread_de",
-          "item_backdrop_de",
-          "low_contrast",
-          "rect_source",
-          "rect",
           "warnings"
         ],
         "title": "MaskQuality",
@@ -3045,6 +3828,11 @@
             "title": "Threshold",
             "type": "number"
           },
+          "threshold_rule": {
+            "default": "",
+            "title": "Threshold Rule",
+            "type": "string"
+          },
           "weights": {
             "additionalProperties": {
               "type": "number"
@@ -3326,6 +4114,9 @@
             "title": "Pieces",
             "type": "array"
           },
+          "pool": {
+            "$ref": "#/components/schemas/PoolSummary"
+          },
           "rule_set": {
             "additionalProperties": {
               "anyOf": [
@@ -3365,7 +4156,8 @@
           "stats",
           "outfits",
           "pieces",
-          "excluded"
+          "excluded",
+          "pool"
         ],
         "title": "OutfitsOut",
         "type": "object"
@@ -3427,6 +4219,38 @@
           "queued"
         ],
         "title": "PendingResult",
+        "type": "object"
+      },
+      "PoolSummary": {
+        "description": "What the outfit pool holds (recorded types and print families), so an empty result\ncan say what is missing.",
+        "properties": {
+          "by_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Type",
+            "type": "object"
+          },
+          "partners": {
+            "title": "Partners",
+            "type": "integer"
+          },
+          "pieces": {
+            "title": "Pieces",
+            "type": "integer"
+          },
+          "prints": {
+            "title": "Prints",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pieces",
+          "by_type",
+          "prints",
+          "partners"
+        ],
+        "title": "PoolSummary",
         "type": "object"
       },
       "PreviewOut": {
@@ -3740,6 +4564,17 @@
               }
             ],
             "title": "Glcm Homogeneity"
+          },
+          "high_freq_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Rms"
           },
           "high_freq_share": {
             "anyOf": [
@@ -4568,6 +5403,9 @@
             "title": "Analyzer",
             "type": "string"
           },
+          "basis": {
+            "$ref": "#/components/schemas/Basis"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4619,6 +5457,7 @@
           "overrides",
           "input_hash",
           "mask_version",
+          "basis",
           "duration_ms",
           "created_at"
         ],
@@ -4989,6 +5828,11 @@
           "threshold": {
             "title": "Threshold",
             "type": "number"
+          },
+          "threshold_rule": {
+            "default": "",
+            "title": "Threshold Rule",
+            "type": "string"
           },
           "version": {
             "title": "Version",
@@ -6080,6 +6924,17 @@
             "title": "Glcm Homogeneity",
             "type": "number"
           },
+          "high_freq_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Freq Rms"
+          },
           "high_freq_share": {
             "anyOf": [
               {
@@ -6272,6 +7127,202 @@
           }
         },
         "title": "SceneUpdate",
+        "type": "object"
+      },
+      "SessionCreate": {
+        "properties": {
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Item Ids",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SessionCreate",
+        "type": "object"
+      },
+      "SessionOut": {
+        "description": "A photo session: photographs the owner says were taken in the same light (recorded).",
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardOut"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Item Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "recorded",
+            "default": "recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "notes",
+          "created_at",
+          "item_ids",
+          "current_card",
+          "cards"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
+      "SessionSuggestionGroup": {
+        "properties": {
+          "captured_on": {
+            "format": "date",
+            "title": "Captured On",
+            "type": "string"
+          },
+          "item_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Item Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "captured_on",
+          "item_ids"
+        ],
+        "title": "SessionSuggestionGroup",
+        "type": "object"
+      },
+      "SessionSuggestions": {
+        "description": "Photographs in no session, grouped by the capture date read from each original.\nA suggestion: nothing is grouped until the owner says so.",
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SessionSuggestionGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "undated": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Undated",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups",
+          "undated"
+        ],
+        "title": "SessionSuggestions",
+        "type": "object"
+      },
+      "SessionUpdate": {
+        "properties": {
+          "add": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Add",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "remove": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Remove",
+            "type": "array"
+          }
+        },
+        "title": "SessionUpdate",
         "type": "object"
       },
       "SimilarityExcluded": {
@@ -6474,6 +7525,16 @@
       },
       "SimilarityOut": {
         "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasisMix"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "anyOf": [
               {
@@ -6627,7 +7688,14 @@
             "default": [],
             "items": {
               "additionalProperties": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "type": "object"
             },
@@ -6693,9 +7761,38 @@
             "title": "Auto",
             "type": "number"
           },
+          "auto_rule": {
+            "default": "fence",
+            "enum": [
+              "fence",
+              "p95"
+            ],
+            "title": "Auto Rule",
+            "type": "string"
+          },
+          "auto_rule_text": {
+            "default": "",
+            "title": "Auto Rule Text",
+            "type": "string"
+          },
+          "fence": {
+            "title": "Fence",
+            "type": "number"
+          },
           "iqr": {
             "title": "Iqr",
             "type": "number"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95"
           },
           "q1": {
             "title": "Q1",
@@ -6722,6 +7819,7 @@
           "value",
           "rule",
           "auto",
+          "fence",
           "q1",
           "q3",
           "iqr"
@@ -7144,12 +8242,26 @@
       "TextureComparison": {
         "properties": {
           "a": {
-            "title": "A",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A"
           },
           "b": {
-            "title": "B",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B"
           },
           "key": {
             "title": "Key",
@@ -7164,12 +8276,26 @@
             "type": "string"
           },
           "z_a": {
-            "title": "Z A",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z A"
           },
           "z_b": {
-            "title": "Z B",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z B"
           }
         },
         "required": [
@@ -7722,7 +8848,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.11.0"
+    "version": "0.13.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7885,6 +9011,49 @@
           }
         },
         "summary": "Findings",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/api/experiments/{exp_id}/status": {
+      "get": {
+        "description": "Where the findings stand; reads only, computes nothing.",
+        "operationId": "experiment_status_api_experiments__exp_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exp_id",
+            "required": true,
+            "schema": {
+              "title": "Exp Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Experiment Status",
         "tags": [
           "experiments"
         ]
@@ -8292,6 +9461,42 @@
         ]
       }
     },
+    "/api/items/{item_id}/corrected": {
+      "get": {
+        "description": "The item's working image corrected with its session's current card.",
+        "operationId": "corrected_file_api_items__item_id__corrected_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Corrected File",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/api/items/{item_id}/files/{kind}": {
       "get": {
         "operationId": "get_file_api_items__item_id__files__kind__get",
@@ -8524,6 +9729,210 @@
           }
         },
         "summary": "Choose Mask",
+        "tags": [
+          "isolation"
+        ]
+      }
+    },
+    "/api/items/{item_id}/masks/edit": {
+      "post": {
+        "description": "Store the owner's edit as a new mask version. It becomes current, unconfirmed: it is\nmeasured only once confirmed.",
+        "operationId": "save_edit_api_items__item_id__masks_edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaskEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Edit",
+        "tags": [
+          "isolation"
+        ]
+      }
+    },
+    "/api/items/{item_id}/masks/edit/preview": {
+      "post": {
+        "description": "The mask the operations give, as a PNG (white = garment), without storing anything.\nHeaders give the selected pixel count and share of the photo.",
+        "operationId": "preview_edit_api_items__item_id__masks_edit_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaskEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Edit",
+        "tags": [
+          "isolation"
+        ]
+      }
+    },
+    "/api/items/{item_id}/masks/{version}/confirmation": {
+      "delete": {
+        "description": "Withdraw the confirmation: the mask's measurements stop counting in collection\nresults until it is confirmed again. Nothing is deleted.",
+        "operationId": "withdraw_confirmation_api_items__item_id__masks__version__confirmation_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Confirmation",
+        "tags": [
+          "isolation"
+        ]
+      },
+      "put": {
+        "description": "The owner confirms the mask holds the garment and nothing else. It becomes current\nand is measured; collection results then use those measurements.",
+        "operationId": "confirm_mask_api_items__item_id__masks__version__confirmation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Mask",
         "tags": [
           "isolation"
         ]
@@ -8906,6 +10315,366 @@
         ]
       }
     },
+    "/api/sessions": {
+      "get": {
+        "operationId": "list_sessions_api_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionOut"
+                  },
+                  "title": "Response List Sessions Api Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "post": {
+        "operationId": "create_session_api_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/suggestions": {
+      "get": {
+        "operationId": "suggestions_api_sessions_suggestions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSuggestions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Suggestions",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}": {
+      "delete": {
+        "operationId": "delete_session_api_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Session",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "get": {
+        "operationId": "get_session_api_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Session",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "patch": {
+        "operationId": "update_session_api_sessions__session_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/card": {
+      "post": {
+        "description": "Mark the grey card in one of the session's photographs. A refused card is stored\nwith the reason and changes nothing else.",
+        "operationId": "card_from_item_api_sessions__session_id__card_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardFromItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Card From Item",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/card/upload": {
+      "post": {
+        "description": "A separate photograph of the card, taken in the session's light. The rectangle is\non its working image (normalised like any upload).",
+        "operationId": "card_from_upload_api_sessions__session_id__card_upload_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_card_from_upload_api_sessions__session_id__card_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Card From Upload",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{session_id}/cards/{version}/file": {
+      "get": {
+        "operationId": "card_file_api_sessions__session_id__cards__version__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Card File",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/api/similarity": {
       "get": {
         "description": "The similarity matrix of every specimen with print measured, computed once per set of\ninputs and weights and stored as a snapshot.",
@@ -8950,7 +10719,7 @@
             }
           },
           {
-            "description": "near-duplicate threshold; default Q3 + 1.5 IQR",
+            "description": "near-duplicate threshold; default Q3 + 1.5 IQR, or the 95th percentile when that is 1 or more",
             "in": "query",
             "name": "threshold",
             "required": false,
@@ -8965,7 +10734,7 @@
                   "type": "null"
                 }
               ],
-              "description": "near-duplicate threshold; default Q3 + 1.5 IQR",
+              "description": "near-duplicate threshold; default Q3 + 1.5 IQR, or the 95th percentile when that is 1 or more",
               "title": "Threshold"
             }
           }

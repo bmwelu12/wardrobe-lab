@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     # ffmpeg for Studio video. Unset: the copy bundled with the imageio-ffmpeg package, else
     # one on PATH. Everything it does runs on this machine.
     ffmpeg: Path | None = None
+    # Treat an automatic mask as confirmed by the owner. For synthetic fixtures and tests
+    # only (one item on a plain backdrop): a real photograph's mask must be reviewed.
+    confirm_auto_isolation: bool = False
 
     @field_validator("host")
     @classmethod

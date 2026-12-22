@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
@@ -16,6 +17,7 @@ from wardrobe_lab.api import (
     masks,
     meta,
     renders,
+    sessions,
     similarity,
     studio,
     studio_media,
@@ -32,7 +34,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     url = database_url(settings.data_dir)
-    migrate(url)
+    saved = migrate(url)
+    if saved is not None:
+        logging.getLogger("wardrobe_lab").warning(
+            "database backed up to %s before migrating", saved
+        )
     engine = make_engine(url)
     docs = not settings.read_only
     app = FastAPI(
@@ -73,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(renders.router, prefix="/api")
     app.include_router(experiments.router, prefix="/api")
     app.include_router(styling.router, prefix="/api")
+    app.include_router(sessions.router, prefix="/api")
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory(engine)

@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
-from wardrobe_lab.analysis import base
+from wardrobe_lab.analysis import base, correction, interactive
 from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.analysis.normalise import NORMALISE_VERSION
 from wardrobe_lab.services import similarity as sim
@@ -45,10 +45,20 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "white_balance": False,
             },
             limitations=(
-                "No colour correction: colours are as the camera recorded them.",
+                "No colour correction at this step: colours are as the camera recorded them. "
+                "Photographs in a session with a grey card are corrected afterwards "
+                "(colour.correction).",
                 "Photographs smaller than the working size are kept as they are and flagged "
                 "low resolution.",
             ),
+        ),
+        MethodInfo(
+            name=correction.NAME,
+            version=correction.VERSION,
+            stage="preparation",
+            summary=correction.SUMMARY,
+            params=dict(correction.DEFAULT_PARAMS),
+            limitations=correction.LIMITATIONS,
         ),
         MethodInfo(
             name=seg.NAME,
@@ -64,6 +74,27 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "Parts of an item the same colour as the backdrop (e.g. white stripes on "
                 "cream) can be missed; this is flagged and can be corrected by hand.",
                 "Busy or patterned backdrops are flagged; a plain matte backdrop works best.",
+                "An automatic mask is never measured until the owner confirms it.",
+            ),
+        ),
+        MethodInfo(
+            name=interactive.NAME,
+            version=interactive.VERSION,
+            stage="isolation",
+            summary=(
+                "Selects one garment by hand: a frame, include and exclude clicks, brush and "
+                "eraser. GrabCut grows the selection from the clicks; an exclude click removes "
+                "the connected region nearer its colour than any colour clicked as garment. "
+                "The operations are stored with the mask, so every mask can be recomputed."
+            ),
+            params=asdict(interactive.DEFAULT_PARAMS),
+            limitations=(
+                "A backdrop colour lying wholly inside the frame gives GrabCut nothing to "
+                "learn it from: it stays selected until an exclude click or the eraser "
+                "removes it.",
+                "Skin, hair and a fur of similar colour meet in soft edges; check the outline "
+                "at full zoom before confirming.",
+                "No learned segmentation model is used; everything runs on this machine.",
             ),
         ),
     ]
@@ -89,7 +120,8 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 + "): Earth Mover's Distance between palettes in ΔE00, Euclidean distance "
                 "between z-scored print and texture features, each divided by its largest "
                 "value in the collection and combined with weights. Near-duplicates above a "
-                "Tukey fence (Q3 + 1.5 × IQR) or your threshold; average-linkage order; "
+                "Tukey fence (Q3 + 1.5 × IQR), or the 95th percentile of pair similarities "
+                "when the fence is 1 or more, or your threshold; average-linkage order; "
                 "principal-coordinates map."
             ),
             params={
@@ -97,6 +129,7 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "texture_features": list(sim.TEXTURE_KEYS),
                 "shared_delta_e00": sim.SHARED_DELTA_E00,
                 "min_specimens": sim.MIN_N,
+                "near_duplicate_fallback_percentile": sim.FALLBACK_PERCENTILE,
                 "linkage": "average, optimal leaf order",
                 "map": "classical MDS on 1 − similarity",
             },
@@ -105,8 +138,9 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "adding a specimen can change every score.",
                 "Sizes and frequencies are in working pixels: the same print photographed "
                 "closer or resampled reads as a different texture.",
-                "High-frequency energy is inflated on plain items (noise), which pulls plain "
-                "items together on texture.",
+                "The 95th-percentile fallback flags the top 5 % of pairs by construction: on "
+                "a small collection, near-duplicate means most alike here, not alike in "
+                "absolute terms.",
             ),
         )
     )
@@ -137,8 +171,9 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "Every measured finding inherits the limits of the analyzers behind it: "
                 "lighting, one photograph per piece, sizes in pixels.",
                 "The near-duplicate threshold comes from the collection's own similarity "
-                "distribution; on a small collection it can rise above 1, so no pair is "
-                "flagged. The redundancy curve shows every threshold.",
+                "distribution; on a small collection the fence can rise above 1, and the "
+                "95th percentile is used instead, which flags the most alike pairs whatever "
+                "they are. The redundancy curve shows every threshold.",
                 "Null references are simple: random shares, random grounds from the "
                 "collection's colours, re-paired textures, uniform print families, shuffled "
                 "dates. A percentile says how unusual a value is against that model only.",

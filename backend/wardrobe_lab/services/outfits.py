@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from wardrobe_lab.services import collection
 from wardrobe_lab.services import similarity as sim
+from wardrobe_lab.storage import stored_once
 from wardrobe_lab.storage.models import (
     Item,
     OutfitFeedback,
@@ -47,20 +48,28 @@ def _sha(text: str) -> str:
 
 def active_rule_set(session: Session) -> StylingRuleSet:
     """The active rule set; the shipped default becomes version 1 on first use."""
-    found = session.scalar(select(StylingRuleSet).where(StylingRuleSet.is_active.is_(True)))
-    if found is not None:
-        return found
-    text = default_yaml()
-    parse(text)
-    rs = StylingRuleSet(version=1, yaml=text, sha256=_sha(text), is_active=True)
-    session.add(rs)
-    session.commit()
-    return rs
+
+    def find() -> StylingRuleSet | None:
+        return session.scalar(select(StylingRuleSet).where(StylingRuleSet.is_active.is_(True)))
+
+    with stored_once.COMPUTE:
+        found = find()
+        if found is not None:
+            return found
+        text = default_yaml()
+        parse(text)
+        rs = StylingRuleSet(version=1, yaml=text, sha256=_sha(text), is_active=True)
+        return stored_once.insert_or_existing(session, rs, find)
 
 
 def save_rules(session: Session, text: str) -> StylingRuleSet:
     """Validate and store a new version (RulesInvalid if it does not validate). Text that
     matches a saved version exactly makes that version active again instead."""
+    with stored_once.COMPUTE:
+        return _save_rules(session, text)
+
+
+def _save_rules(session: Session, text: str) -> StylingRuleSet:
     parse(text)
     current = active_rule_set(session)
     sha = _sha(text)
@@ -162,10 +171,19 @@ def current_fingerprint(session: Session) -> str:
 
 def run(session: Session) -> OutfitRun:
     """The run for the active rules and the collection as it is now (stored or reused)."""
+    with stored_once.COMPUTE:
+        return _run(session)
+
+
+def _run(session: Session) -> OutfitRun:
     rule_set = active_rule_set(session)
     pool = gather(session)
     fp = fingerprint(rule_set, pool)
-    found = session.scalar(select(OutfitRun).where(OutfitRun.fingerprint == fp))
+
+    def find() -> OutfitRun | None:
+        return session.scalar(select(OutfitRun).where(OutfitRun.fingerprint == fp))
+
+    found = find()
     if found is not None:
         return found
     t0 = time.perf_counter()
@@ -188,9 +206,7 @@ def run(session: Session) -> OutfitRun:
                 trace={"passed": o["passed"], "rules": o["trace"]},
             )
         )
-    session.add(out)
-    session.commit()
-    return out
+    return stored_once.insert_or_existing(session, out, find)
 
 
 def preview(session: Session, text: str) -> tuple[RuleSet, dict[str, Any], Pool]:

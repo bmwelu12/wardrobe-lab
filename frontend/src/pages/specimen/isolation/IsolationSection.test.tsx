@@ -9,7 +9,7 @@ describe("IsolationSection", () => {
   it("waits while isolation is pending", () => {
     mockApi({ "GET /api/items/3/masks": [] });
     render(<IsolationSection item={makeItem(3)} onChanged={() => {}} />);
-    expect(screen.getByText(/Isolating the item/)).toBeInTheDocument();
+    expect(screen.getByText(/Running automatic isolation/)).toBeInTheDocument();
   });
 
   it("shows the measured outline, coverage, method and warnings", async () => {
@@ -50,48 +50,98 @@ describe("IsolationSection", () => {
     expect(screen.queryByRole("img", { name: "Isolation outline" })).toBeNull();
   });
 
-  it("sends a frame and strokes as a correction of the current version", async () => {
-    const mask = makeMask(3, 2);
+  it("says an automatic mask needs review, and confirms it on request", async () => {
+    const mask = makeMask(3, 1, { confirmed_at: null });
     const { calls } = mockApi({
       "GET /api/items/3/masks": [mask],
-      "POST /api/items/3/masks": makeMask(3, 3, { created_by: "owner" }),
+      "PUT /api/items/3/masks/1/confirmation": { ...mask, confirmed_at: "2026-12-21T10:00:00Z" },
     });
     const onChanged = vi.fn();
     render(<IsolationSection item={isolated(makeItem(3), mask)} onChanged={onChanged} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Correct the mask" }));
+    expect(await screen.findByTestId("review-status")).toHaveTextContent("Needs review");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm this mask" }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(calls.some((c) => c.method === "PUT" && c.path.endsWith("/confirmation"))).toBe(true);
+  });
+
+  it("edits the garment selection with clicks and a brush, then confirms and saves", async () => {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:mask", revokeObjectURL: () => {} }),
+    );
+    const mask = makeMask(3, 2, { confirmed_at: null });
+    const saved = makeMask(3, 3, {
+      created_by: "owner",
+      method: "segmentation.interactive",
+      confirmed_at: null,
+    });
+    const { calls } = mockApi({
+      "GET /api/items/3/masks": [mask],
+      "POST /api/items/3/masks/edit/preview": () =>
+        new Response("png", {
+          headers: {
+            "Content-Type": "image/png",
+            "X-Mask-Pixels": "1234",
+            "X-Mask-Coverage": "0.12",
+          },
+        }),
+      "POST /api/items/3/masks/edit": saved,
+      "PUT /api/items/3/masks/3/confirmation": { ...saved, confirmed_at: "2026-12-21T10:00:00Z" },
+    });
+    const onChanged = vi.fn();
+    render(<IsolationSection item={isolated(makeItem(3), mask)} onChanged={onChanged} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit the selection" }));
 
     const stage = screen.getByTestId("mask-editor-stage");
     stage.getBoundingClientRect = () =>
       ({ left: 0, top: 0, width: 384, height: 512, right: 384, bottom: 512 }) as DOMRect;
-    const run = screen.getByRole("button", { name: "Run isolation" });
-    expect(run).toBeDisabled();
 
-    // A keep stroke (default tool), then a frame.
-    fireEvent.pointerDown(stage, { clientX: 100, clientY: 100, pointerId: 1 });
-    fireEvent.pointerMove(stage, { clientX: 150, clientY: 100, pointerId: 1 });
+    // An include click (the default tool with a mask to start from), an exclude click…
+    fireEvent.pointerDown(stage, { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
     fireEvent.pointerUp(stage, { pointerId: 1 });
-    fireEvent.click(screen.getByRole("radio", { name: "Frame" }));
-    fireEvent.pointerDown(stage, { clientX: 10, clientY: 10, pointerId: 1 });
-    fireEvent.pointerMove(stage, { clientX: 300, clientY: 500, pointerId: 1 });
+    fireEvent.click(screen.getByRole("radio", { name: /Exclude/ }));
+    fireEvent.pointerDown(stage, { clientX: 50, clientY: 400, pointerId: 1, button: 0 });
     fireEvent.pointerUp(stage, { pointerId: 1 });
+    // …a brush stroke, undone and redone.
+    fireEvent.click(screen.getByRole("radio", { name: /Brush/ }));
+    fireEvent.pointerDown(stage, { clientX: 10, clientY: 10, pointerId: 1, button: 0 });
+    fireEvent.pointerMove(stage, { clientX: 60, clientY: 10, pointerId: 1 });
+    fireEvent.pointerUp(stage, { pointerId: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(screen.getAllByTestId("click-include")).toHaveLength(1);
+    expect(screen.getAllByTestId("click-exclude")).toHaveLength(1);
 
-    fireEvent.click(run);
+    await waitFor(() =>
+      expect(screen.getByTestId("editor-summary")).toHaveTextContent(/1,234 px selected/),
+    );
+    // The selection view shows the preview: the garment tinted, everything else washed out.
+    expect(screen.getByTestId("selection-tint")).toBeInTheDocument();
+    expect(screen.getByTestId("outside-wash")).toBeInTheDocument();
+    const ops = [
+      { op: "click", mode: "include", x: 200, y: 200 },
+      { op: "click", mode: "exclude", x: 100, y: 800 },
+      {
+        op: "brush",
+        mode: "add",
+        width: 24,
+        points: [
+          [20, 20],
+          [120, 20],
+        ],
+      },
+    ];
+    const previews = calls.filter((c) => c.path.endsWith("/edit/preview"));
+    expect(previews[previews.length - 1]!.body).toEqual({ base_version: 2, ops });
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and save" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
-    const post = calls.find((c) => c.method === "POST")!;
-    expect(post.body).toEqual({
-      base_version: 2,
-      rect: { x: 20, y: 20, width: 580, height: 980 },
-      strokes: [
-        {
-          mode: "item",
-          width: 24,
-          points: [
-            [200, 200],
-            [300, 200],
-          ],
-        },
-      ],
-    });
+    const writes = calls.filter((c) => c.method !== "GET" && !c.path.endsWith("/preview"));
+    expect(writes.map((c) => `${c.method} ${c.path}`)).toEqual([
+      "POST /api/items/3/masks/edit",
+      "PUT /api/items/3/masks/3/confirmation",
+    ]);
+    expect(writes[0]!.body).toEqual({ base_version: 2, ops });
   });
 
   it("switches to an earlier version from the version table", async () => {

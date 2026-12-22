@@ -39,6 +39,12 @@ export const sections: Array<NavItem & { milestone?: string; summary: string }> 
     summary: "Stills and Reels for TikTok and Instagram, built only from measured results.",
   },
   {
+    to: "/sessions",
+    label: "Sessions",
+    milestone: "M13",
+    summary: "Photographs grouped by light, each group corrected with a grey card.",
+  },
+  {
     to: "/methods",
     label: "Methods",
     milestone: "M4",

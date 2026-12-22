@@ -16,7 +16,26 @@ const baseRoutes = {
   "GET /api/health": { status: "ok", version: "0.1.0" },
   "GET /api/items": [],
   "GET /api/vocabulary": vocabulary,
+  "GET /api/experiments/e001/status": status("not_computed", null),
 };
+
+function status(state: string, version: string | null) {
+  return {
+    experiment: "e001",
+    state,
+    version: "1.1.0",
+    snapshot_id: version ? 4 : null,
+    snapshot_version: version,
+    computed_at: null,
+    current_fingerprint: "f",
+    total_items: 0,
+    specimens_measured: 0,
+    missing_measurements: [],
+    findings: 0,
+    withheld: [],
+    error: null,
+  };
+}
 
 describe("App", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -30,6 +49,17 @@ describe("App", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
     expect(await screen.findByText(/connected · 0\.1\.0/)).toBeInTheDocument();
+  });
+
+  it("reads the findings status from the API, not from the page", async () => {
+    mockApi({
+      ...baseRoutes,
+      "GET /api/experiments/e001/status": status("complete", "1.1.0"),
+    });
+    renderAt("/");
+    expect(
+      await screen.findByText("Experiment 001 · No specimens yet · Findings v1.1.0 · complete"),
+    ).toBeInTheDocument();
   });
 
   it("says when the API is not running", async () => {

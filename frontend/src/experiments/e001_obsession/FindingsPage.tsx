@@ -1,3 +1,4 @@
+import { BasisNote } from "../../pages/sessions/BasisNote";
 import { Link } from "react-router-dom";
 import { api, type FindingOut, type Findings } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
@@ -106,6 +107,8 @@ function FindingsView({ data }: { data: Findings }) {
           ))}
         </dl>
       </section>
+
+      <BasisNote basis={data.basis} />
 
       {data.findings.map((f, i) => (
         <FindingSection key={f.key} finding={f} figure={i + 2} method={method} items={items} />

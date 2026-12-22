@@ -38,6 +38,7 @@ const PAGES = [
   ["Outfits", "/outfits"],
   ["Rules editor", "/outfits/rules"],
   ["Studio", "/studio"],
+  ["Sessions", "/sessions"],
   ["Methods", "/methods"],
   ["Style sheet", "/style"],
 ];

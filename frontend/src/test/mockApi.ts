@@ -63,6 +63,10 @@ export const vocabulary: Vocabulary = {
   },
 };
 
+export const AS_PHOTOGRAPHED = { kind: "as_photographed", label: "as photographed" } as const;
+
+export const NO_MIX = { corrected: [], as_photographed: [], mixed: false, note: null };
+
 export function makeItem(id: number, record: Partial<Item["record"]> = {}): Item {
   return {
     id,
@@ -99,7 +103,12 @@ export function makeItem(id: number, record: Partial<Item["record"]> = {}): Item
       normalise_version: "1.0.0",
     },
     files: { working: `/api/items/${id}/files/working`, thumb: `/api/items/${id}/files/thumb` },
-    isolation: { state: "pending", current: null },
+    isolation: {
+      state: "pending",
+      review: "awaiting_isolation",
+      review_note: "No usable mask yet: select the garment.",
+      current: null,
+    },
     analysis: {
       colour: { kind: "measured", state: "waiting" },
       print: { kind: "measured", state: "waiting" },
@@ -120,6 +129,7 @@ export function makeMask(
     params: { iterations: 5, work_long_side: 640, seed: 42 },
     status: "ok",
     failure_reason: null,
+    confirmed_at: "2026-12-01T10:00:00Z",
     created_by: "auto",
     base_version: null,
     is_current: true,
@@ -162,10 +172,20 @@ export function isolated(item: Item, mask: MaskDetail): Item {
   const current: Partial<MaskDetail> = { ...mask };
   delete current.outline;
   delete current.corrections;
+  const review: Item["isolation"]["review"] =
+    mask.status !== "ok"
+      ? "awaiting_isolation"
+      : mask.confirmed_at
+        ? "analysis_complete"
+        : mask.created_by === "owner"
+          ? "manually_corrected"
+          : "needs_review";
   return {
     ...item,
     isolation: {
       state: mask.status === "ok" ? "ok" : "failed",
+      review: review,
+      review_note: `mock note: ${review}`,
       current: current as Item["isolation"]["current"],
     },
   };
@@ -196,6 +216,7 @@ export function makeColour(
       overrides: null,
       input_hash: "c".repeat(64),
       mask_version: 1,
+      basis: AS_PHOTOGRAPHED,
       duration_ms: 1840,
       created_at: "2026-12-20T07:02:00Z",
     },
@@ -364,6 +385,7 @@ export function makeScene(id: number, template: string, over: Partial<Scene> = {
         n: 6,
         weights: { palette: 0.6, texture: 0.4 },
         threshold: 0.98,
+        threshold_rule: "Q3 + 1.5 × IQR of pair similarities (0.980)",
         shared_delta_e00: 5,
         items: [plate(1), plate(4)],
         pairs: [
@@ -489,6 +511,7 @@ export function makeScene(id: number, template: string, over: Partial<Scene> = {
         entropy_bits: 4.87,
         glcm_contrast: 3.41,
         glcm_homogeneity: 0.612,
+        high_freq_rms: 7.42,
         high_freq_share: 0.181,
         period_px: 38.5,
         peak_prominence: 6.2,
@@ -668,7 +691,18 @@ export function makeSimilarity(over: Partial<Similarity> = {}): Similarity {
       },
     ],
     texture_z: [{ edge_density: 1 }, { edge_density: 0.9 }, { edge_density: -1.9 }],
-    threshold: { value: 0.9, rule: "auto", auto: 0.9, q1: 0.2, q3: 0.6, iqr: 0.4 },
+    threshold: {
+      value: 0.9,
+      rule: "auto",
+      auto: 0.9,
+      auto_rule: "fence",
+      auto_rule_text: "Q3 + 1.5 × IQR of pair similarities (0.900)",
+      fence: 0.9,
+      p95: 0.95,
+      q1: 0.2,
+      q3: 0.6,
+      iqr: 0.4,
+    },
     near_duplicates: [{ a: 1, b: 2, similarity: 0.97 }],
     map: {
       method: "principal coordinates",
@@ -830,6 +864,7 @@ export function makeFindings(over: Partial<Findings> = {}): Findings {
       cutout: `/api/items/${id}/masks/1/files/cutout`,
     })),
     excluded: [{ item_id: 7, reason: "partner piece (print family: none)" }],
+    basis: NO_MIX,
     ...over,
   };
 }
@@ -1000,6 +1035,7 @@ export function makeOutfits(over: Partial<Outfits> = {}): Outfits {
       piece(4, "none", "knitwear"),
     ],
     excluded: [{ item_id: 9, reason: "type not recorded" }],
+    pool: { pieces: 4, by_type: { garment: 3, bag: 1 }, prints: 3, partners: 1 },
     ...over,
   };
 }

@@ -64,8 +64,11 @@ def main() -> int:
                 )
                 assert isinstance(got, ingest.Created), got
                 t1 = time.perf_counter()
-                isolation.run_auto(session, store, got.item)
+                mask = isolation.run_auto(session, store, got.item)
                 t2 = time.perf_counter()
+                # The owner's review is not machine time: confirm outside the timing.
+                isolation.confirm(session, got.item, mask.version)
+                ta = time.perf_counter()
                 pipeline.analyse_item(session, store, got.item)
                 t3 = time.perf_counter()
             rows.append(
@@ -75,8 +78,8 @@ def main() -> int:
                     "jpeg_mb": round(len(data) / 1e6, 1),
                     "normalise_s": round(t1 - t0, 2),
                     "isolate_s": round(t2 - t1, 2),
-                    "analyse_s": round(t3 - t2, 2),
-                    "total_s": round(t3 - t0, 2),
+                    "analyse_s": round(t3 - ta, 2),
+                    "total_s": round((t2 - t0) + (t3 - ta), 2),
                 }
             )
     print(f"{'photo':<26} {'MP':>5} {'normalise':>10} {'isolate':>8} {'analyse':>8} {'total':>7}")
