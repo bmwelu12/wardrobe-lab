@@ -146,6 +146,22 @@ Every template exists in all three formats and both grounds (ivory, espresso). E
 | N6 | Accessible: keyboard navigation, text contrast ≥ 4.5:1, charts have text alternatives (data tables). | M | Axe check on main pages. |
 | N7 | Experiments are plug-ins; adding one does not change shared modules. | M | Code review against `ARCHITECTURE.md`. |
 
+## 10. Phase 2: better measurement
+
+Proposed with the Phase 2 plan in `ROADMAP.md` (M12–M16). **M** = must have for Phase 2, **S** = should have.
+
+| ID | Requirement | Pri | Acceptance check |
+|---|---|---|---|
+| P1 | A method change never overwrites a stored result: it is a version bump, `make remeasure` writes new versions, and its report shows each finding before and after. | M | `remeasure` then `reproduce` on the seeded collection; the report lists every changed value. |
+| P2 | Plain items no longer score highest on high-frequency energy. | M | Texture fixture ordering test. |
+| P3 | The near-duplicate threshold is always ≤ 1 and the UI names the rule used. | M | 5-item fixture flags its known pair. |
+| P4 | Grey-card correction makes the card neutral and is refused for a clipped or uneven card; every colour result says whether it was corrected. | M | Synthetic-cast tests; API and UI labels. |
+| P5 | Isolation masks do not change when correction is turned on. | M | Mask identical before and after. |
+| P6 | Several photos per item, with an aggregation rule that is stated and tested; Phase 1 data migrates unchanged. | M | Migration identity via `make reproduce`; hand-computed aggregates. |
+| P7 | A learned segmenter is optional, downloaded once with a checked hash, never at runtime, and the Lab works without it. | M | CI without the model passes; a test asserts no network access during analysis. |
+| P8 | Print-family suggestions are marked *suggestion*, show leave-one-out accuracy, and never fill a field without your action. | M | API and UI tests. |
+| P9 | Every Phase 2 method appears on the Methods page and in `export-methods`, with its parameters and limitations. | M | Tests on both. |
+
 ## Out of scope for the MVP
 
 Automatic print-family classification, wearing photos (garments on a body), multiple users, cloud storage, a mobile app, and any purchase or affiliate features. In the Studio: posting directly to TikTok or Instagram, a music library (licensing), automatic speech-to-text captions (possible later with a local model), and free-form motion design. Animations come from a fixed, tested set.

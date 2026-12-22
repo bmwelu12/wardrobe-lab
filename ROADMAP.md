@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21; M12 in progress.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -82,11 +82,55 @@ Each milestone ends with passing tests and something visible. They are in build 
 - CI on GitHub Actions: lint, type-check, tests, reproduce on synthetic fixtures (no real photos ever in CI).
 - Accessibility pass (axe, keyboard), performance check (< 10 s per photo), README quick start verified on a clean machine.
 
-## Phase 2 — Better measurement
-- Grey-card colour correction per photo session.
-- Optional local learned segmenter (stored model file, no download at runtime) alongside GrabCut.
-- Multiple photos per item (front, back, detail), with per-item aggregation.
-- Print-family suggestion by nearest neighbours over owner-labelled items, always shown as a suggestion, never as a measurement.
+## Phase 2 — Better measurement (proposed implementation plan)
+
+Goal: measurements you can trust on real photographs, and the fixes Phase 1 found. Same rules as Phase 1: build order, passing tests and something visible at the end of each milestone, and your approval between milestones.
+
+**How changed methods are handled.** Any change to a method's output is a version bump. Stored results are never overwritten: `make reproduce` skips (does not fail) results from an older version, a new `make remeasure` re-runs them as new versions, and its report shows every finding's value before and after. Studio scenes pinned to the old results show *stale* until you update them, as now.
+
+### M12 — Method fixes from Phase 1
+- `texture.glcm_fft v1.1`: high-frequency energy weighted by total AC power, so plain items stop scoring highest (ARCHITECTURE.md, "Known limitation"). A light, stated denoise before L* entropy and GLCM homogeneity, so a JPEG re-save moves them less.
+- `similarity v1.1`, near-duplicate threshold: on small collections the Tukey fence (Q3 + 1.5 × IQR) can exceed 1, so nothing is ever flagged. Proposal: when the fence is ≥ 1, fall back to the 95th percentile of pair similarities, and say which rule was used wherever the threshold appears.
+- `make remeasure` (CLI `remeasure`): re-runs outdated steps in dependency order, keeps the old versions, and writes a before → after report of results and findings.
+- Tests: plain items rank below prints on high-frequency energy; a JPEG re-save stays within a stated distance; the near-duplicate in a 5-item fixture is flagged; `remeasure` then `reproduce` passes on the seeded collection.
+- **Checkpoint:** the before/after report on your own collection.
+
+### M13 — Photo sessions and grey-card colour correction
+- Photo sessions: you group photos into sessions (same light, same day). Capture dates read from the original at upload can suggest the grouping; a date only, never a time or place.
+- Grey card: in one photo per session you draw a rectangle round the card. The card patch is checked for clipping and evenness, and refused with a reason if it fails.
+- `colour.correction v1`: per-channel gains in linear RGB that make the card neutral, plus an exposure scale to the card's nominal lightness. Applied to every photo in the session as a corrected working image; the uncorrected one is kept, and isolation still runs on the uncorrected image, so masks don't change.
+- Colour, print and texture run on the corrected image when one exists. Every result says *colour-corrected (session, card photo)* or *as photographed*; findings and similarity say when a collection mixes the two.
+- Tests: synthetic colour casts (warm tungsten, cool shade) on reference patches. After correction the neutral patches land within ΔE00 2 of neutral and the coloured patches move closer to their true values (thresholds fixed before the test is written); clipped and uneven cards refused; correction covered by `make reproduce`.
+- **Checkpoint:** you photograph one session with a grey card; we compare palettes before and after.
+
+### M14 — Several photos per item
+- Data model: a `photos` table (front, back, detail; one primary). The migration makes each item's existing photograph its primary photo with the same files and results, so `make reproduce` gives identical answers on Phase 1 data.
+- Add photos to a specimen; isolation, correction and analysis run per photo.
+- `features v2`, per-item aggregation with a stated rule: colour shares from the full views (front and back), weighted by mask area; print structure and texture from the detail photo when there is one, otherwise the front. Similarity and Experiment 001 use the aggregates (version bumps, shown in the `remeasure` report).
+- Specimen page: a photo strip, sections per photo, and an aggregate that names the photos it used. Studio specimen cards let you pick the photo.
+- Tests: migration identity; aggregation against hand-computed values; a detail photo changes texture but not palette shares.
+- **Checkpoint:** back and detail photos for three pieces.
+
+### M15 — Optional learned segmenter
+- `segmentation.<model> v1` on ONNX Runtime (CPU), as an optional install (`pip install -e "backend[segmenter]"`). `make model` downloads one pinned model file once, checks its SHA-256 and stores it under `data/models/`. Nothing downloads at runtime, and the Lab works fully without it.
+- Model choice at the start of the milestone, after a licence check: a small U²-Net-family model (a few MB) or a larger, more accurate one (about 170 MB). Chosen on IoU against the synthetic fixtures and your calibration set, within the 10 s per photo budget.
+- Per item: run either method, compare the two masks side by side (IoU between them, quality warnings), and pick one. The mask records its method, and the correction tool works on either.
+- Determinism: fixed thread count; `make reproduce` covers it, with a stated tolerance if the runtime is not bit-exact across machines.
+- Tests: the contract with a tiny stand-in ONNX model generated in the tests (no download in CI); fixture IoU when the real model is installed (skipped in CI, with the reason shown).
+- **Checkpoint:** your hardest photos (low contrast, busy backdrop) through both methods.
+
+### M16 — Print-family suggestions
+- Nearest neighbours over the specimens whose print family you recorded (k = 5, on the similarity matrix), giving vote shares. Shown only once every family has at least three labelled examples, with leave-one-out accuracy next to every suggestion.
+- A new statement kind, *suggestion*. It never fills a field: accepting one records your choice (recorded, not measured), noting that it was suggested.
+- Tests: synthetic families; leave-one-out accuracy against a hand count; no suggestion below the thresholds; accepting stores a recorded value.
+- **Checkpoint:** suggestions for your unlabelled pieces.
+
+**Order.** M12 comes first: it is small, uses the M11 tooling, and fixes known problems before more measurement is added on top. M13 comes before M14 because correction works per photo and per session. M15 stands alone and could move earlier. M16 comes last because it gains from every earlier improvement.
+
+**Decisions for you before the milestone that needs them:**
+1. M12: is the 95th-percentile fallback for near-duplicates acceptable? **Yes (2026-12-21).**
+2. M13: which card you have or will buy (an 18 % grey card, or a white-balance card), and whether capture dates may be stored to suggest sessions.
+3. M15: small and fast or large and more accurate model, once licences are checked.
 
 ## Phase 3 — More experiments
 Experiments 002–006 in `EXPERIMENTS.md`; whole-wardrobe catalogue; wear log; outfit graph.
