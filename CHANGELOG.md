@@ -2,6 +2,19 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.14.0 — M14: several photographs per specimen
+
+Method versions: `features` 1.2.0 → 2.0.0 for a collection in which any specimen has more than one photograph; a collection of single-photograph specimens keeps 1.2.0, because its features are identical, so its fingerprints, snapshots and findings stay as they are. No analyzer version changed. `similarity` (1.2.0) and `e001` (1.2.0) are unchanged; they record the features version they read, and recompute when it changes. The `remeasure` report lists both features versions.
+
+- **Photographs.** A specimen has a front, back or detail photograph, or several; one is primary. Add one from the Specimen page (`POST /items/{id}/photos`), record or change its kind, make another primary, or remove one with what was measured on it (`PATCH`/`DELETE /photos/{id}`; the last photograph stays). A file already in the collection, as any photograph of any specimen, is refused as a duplicate.
+- **Per photograph.** Isolation, the garment editor, review and confirmation, grey-card correction and every analyzer run on each photograph separately; item routes take `?photo=<id>` (none: the primary). Sessions now hold photographs, so a back taken another day can sit in another session.
+- **The aggregate.** Palette from the full views (front and back), each weighted by its isolated area; print structure and texture from the detail photograph, else the front. Colours of different photographs within 5 ΔE₀₀ are pooled; this reuses the shared-colour distance rather than adding a threshold. Similarity, the Print Intensity Index and Experiment 001 read the aggregate. A chosen photograph that is unconfirmed or unmeasured makes the specimen wait and says which, rather than falling back to another view. The Specimen page names the photographs the aggregate used and shows the pooled palette.
+- **Review across photographs.** A specimen's review state is that of its photograph most in need of you; the archive counts it in the review backlog when any photograph needs review.
+- **Specimen page.** A photo strip (thumbnail, kind, primary, review state per photograph), the aggregate, and sections 2–4 for the selected photograph (`?photo=` in the address).
+- **Studio.** A single-specimen scene can show any photograph of its specimen ("Photograph shown"), pinned to that photograph's results.
+- **Migration 0010** (`photos`; `photo_id` on masks, results and corrections; `source_photo_id` on cards). Every item's photograph becomes its primary photo, kind front, with the item's id as its own and its files where they are, so every stored result stays valid and `make reproduce` gives identical answers. The database is backed up to `data/backups/` first, as for any migration.
+- Tests: migration identity; pooled palette against hand-computed shares and centres; a detail photo changes texture and leaves the palette identical; a back photo pooled by area; per-photograph review and editing; photograph API; Specimen page strip, aggregate and per-photo requests; archive backlog; Studio photograph choice.
+
 ## 0.13.1 — Experiment 001 fixes after a visual review
 
 Method versions changed: new `segmentation.interactive` 1.0.0; `colour.kmeans_lab` 1.0.0 → 1.1.0; `features` and `similarity` 1.1.0 → 1.2.0; `e001` 1.1.0 → 1.2.0. Run `make remeasure` once your masks are confirmed: colour results from 1.0.0 are kept, re-run under 1.1.0 (automatic k gives the same palette; an owner's k may now keep more colours), and the report shows before → after. Similarity and findings are recomputed under the new versions the next time they are opened.
