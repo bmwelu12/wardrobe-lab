@@ -74,7 +74,9 @@ def test_dry_run_lists_and_changes_nothing(old: Path, capsys: pytest.CaptureFixt
     before = counts(old)
     assert remeasure(old, "--dry-run") == 0
     out = capsys.readouterr().out
-    assert "dry run" in out and out.count("texture.glcm_fft v1.0.0") == 5
+    # Six photographs: one per specimen, and the first coat's detail (M14).
+    assert "dry run" in out and out.count("texture.glcm_fft v1.0.0") == 6
+    assert "(detail photo 6)" in out
     assert counts(old) == before
     assert not (old / "reports").exists()
 
@@ -86,7 +88,7 @@ def test_remeasure_rerun_keeps_old_and_reports(
     assert remeasure(old) == 0
     out = capsys.readouterr().out
     after = counts(old)
-    assert after[0] == before[0] + 5  # five new texture results; nothing deleted
+    assert after[0] == before[0] + 6  # six new texture results, one per photo; nothing deleted
     assert after[1] == before[1]  # masks untouched
     assert after[2] > before[2]  # new snapshots beside the old ones
 
@@ -95,22 +97,23 @@ def test_remeasure_rerun_keeps_old_and_reports(
             "SELECT version, is_current FROM analysis_results WHERE analyzer = 'texture.glcm_fft'"
         ).fetchall()
     # Every 1.0 result is kept (one is from item 1's first mask, before the owner's
-    # correction), none current; the five new 1.1 results are current.
+    # correction), none current; the six new 1.1 results are current.
     assert {r for r in rows if r[0] == "1.0.0"} == {("1.0.0", 0)}
-    assert sorted(r for r in rows if r[0] == "1.1.0") == [("1.1.0", 1)] * 5
+    assert sorted(r for r in rows if r[0] == "1.1.0") == [("1.1.0", 1)] * 6
 
     rep = latest_report(old)
-    assert [r["analyzer"] for r in rep["results"]] == ["texture.glcm_fft"] * 5
+    assert [r["analyzer"] for r in rep["results"]] == ["texture.glcm_fft"] * 6
+    assert sorted(r["photo_id"] for r in rep["results"]) == [1, 2, 3, 4, 5, 6]
     for r in rep["results"]:
         assert (r["before_version"], r["after_version"]) == ("1.0.0", "1.1.0")
         rms = next(v for v in r["values"] if v["key"] == "high_freq_rms")
         assert rms["before"] is None and rms["after"] > 0
     # The plain black scarf (catalogue No. 005) is lowest on the new measure.
-    by_item = {
-        r["item_id"]: next(v["after"] for v in r["values"] if v["key"] == "high_freq_rms")
+    by_photo = {
+        r["photo_id"]: next(v["after"] for v in r["values"] if v["key"] == "high_freq_rms")
         for r in rep["results"]
     }
-    assert min(by_item, key=by_item.__getitem__) == 5
+    assert min(by_photo, key=by_photo.__getitem__) == 5
 
     sim = rep["similarity"]
     # "Before" is the latest stored snapshot; the fixture faked only the texture version,
@@ -155,4 +158,7 @@ def test_outdated_items_are_left_out_of_similarity_until_remeasured(old: Path) -
     with session_factory(make_engine(database_url(settings.data_dir)))() as session:
         specimens, excluded = sim.gather(session)
     assert specimens == []
-    assert {e["reason"] for e in excluded} == {sim.OUTDATED}
+    assert len(excluded) == 5
+    # A specimen with several photographs names the one whose result is outdated (M14).
+    reasons = {e["reason"] for e in excluded}
+    assert reasons == {sim.OUTDATED, f"detail photograph 6: {sim.OUTDATED}"}
