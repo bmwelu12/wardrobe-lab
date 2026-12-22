@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
-from wardrobe_lab.analysis import base, correction
+from wardrobe_lab.analysis import base, correction, interactive
 from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.analysis.normalise import NORMALISE_VERSION
 from wardrobe_lab.services import similarity as sim
@@ -74,6 +74,27 @@ def methods(working_long_side: int) -> list[MethodInfo]:
                 "Parts of an item the same colour as the backdrop (e.g. white stripes on "
                 "cream) can be missed; this is flagged and can be corrected by hand.",
                 "Busy or patterned backdrops are flagged; a plain matte backdrop works best.",
+                "An automatic mask is never measured until the owner confirms it.",
+            ),
+        ),
+        MethodInfo(
+            name=interactive.NAME,
+            version=interactive.VERSION,
+            stage="isolation",
+            summary=(
+                "Selects one garment by hand: a frame, include and exclude clicks, brush and "
+                "eraser. GrabCut grows the selection from the clicks; an exclude click removes "
+                "the connected region nearer its colour than any colour clicked as garment. "
+                "The operations are stored with the mask, so every mask can be recomputed."
+            ),
+            params=asdict(interactive.DEFAULT_PARAMS),
+            limitations=(
+                "A backdrop colour lying wholly inside the frame gives GrabCut nothing to "
+                "learn it from: it stays selected until an exclude click or the eraser "
+                "removes it.",
+                "Skin, hair and a fur of similar colour meet in soft edges; check the outline "
+                "at full zoom before confirming.",
+                "No learned segmentation model is used; everything runs on this machine.",
             ),
         ),
     ]

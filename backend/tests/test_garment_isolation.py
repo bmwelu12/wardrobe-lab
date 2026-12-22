@@ -328,3 +328,46 @@ def test_a_cached_prefix_gives_the_same_mask_as_a_full_recomputation() -> None:
     # A cached state is never modified by a later edit that starts from it.
     again = interactive.edit(img, None, ops)
     assert again.mask is not None and np.array_equal(again.mask, full.mask)
+
+
+def test_a_result_from_an_older_method_version_is_not_called_complete(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from wardrobe_lab.analysis.colour import KMEANS_LAB
+
+    item = upload(client, outfit()[0], "outfit.png")
+    client.put(f"/api/items/{item}/masks/1/confirmation")
+    assert client.get(f"/api/items/{item}").json()["isolation"]["review"] == "analysis_complete"
+    monkeypatch.setattr(KMEANS_LAB, "version", "9.9.9")
+    got = client.get(f"/api/items/{item}").json()["isolation"]
+    assert got["review"] == "reanalysis_required" and "make remeasure" in got["review_note"]
+
+
+def test_an_exclude_click_on_skin_spares_a_garment_of_a_similar_colour() -> None:
+    from wardrobe_lab.analysis.colour_space import delta_e76, srgb_to_lab
+
+    img, truth = outfit()
+    x0, y0, x1, y1 = JACKET
+    skin = (196, 150, 112)  # within the exclude threshold of the tan, as skin and fur can be
+    lab = srgb_to_lab(np.array([[TAN, skin]], np.uint8))[0]
+    assert float(np.ravel(delta_e76(lab[:1], lab[1]))[0]) < (
+        interactive.DEFAULT_PARAMS.exclude_region_de
+    )
+    hand = np.zeros_like(truth)
+    hand[y0 + 20 : y0 + 60, x0 + 90 : x0 + 130] = 1  # a hand held over the jacket
+    img[hand > 0] = skin
+    want = (truth > 0) & (hand == 0)
+    ops = interactive.validate(
+        [
+            *brush_fill(x0, y0, x1, y1),
+            {"op": "click", "mode": "include", "x": x0 + 40, "y": y0 + 120},
+            {"op": "click", "mode": "exclude", "x": x0 + 110, "y": y0 + 40},
+        ],
+        W,
+        H,
+    )
+    got = interactive.edit(img, None, ops)
+    assert got.mask is not None
+    m = got.mask > 0
+    assert not (m & (hand > 0)).any()  # the hand is out
+    assert iou(m, want) > 0.97  # and the jacket around it stays

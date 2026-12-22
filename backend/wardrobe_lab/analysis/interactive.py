@@ -158,16 +158,36 @@ def _paint(layer: NDArray[np.uint8], op: Mapping[str, Any]) -> None:
 
 
 def _exclude_region(
-    lab: NDArray[np.float32], mask: Mask, disc: NDArray[np.uint8], p: Params
+    lab: NDArray[np.float32],
+    mask: Mask,
+    disc: NDArray[np.uint8],
+    keep: Sequence[NDArray[np.float32]],
+    p: Params,
 ) -> NDArray[np.bool_]:
-    """Selected pixels connected to the click and close in colour to it."""
+    """Selected pixels connected to the click and close in colour to it.
+
+    A pixel goes only if it is nearer the clicked colour than every colour clicked as
+    garment (`keep`): skin and a tan fur can be within the threshold of each other, and
+    an exclude click on a hand must not take the coat behind it. A later click wins over
+    an earlier stroke, so pixels painted as garment can still be clicked out."""
     on = disc > 0
     ref = np.median(lab[on], axis=0).astype(np.float32)
-    near = (delta_e76(lab, ref) < p.exclude_region_de) & (mask > 0)
+    d = delta_e76(lab, ref)
+    near = (d < p.exclude_region_de) & (mask > 0)
+    for k in keep:
+        near &= d < delta_e76(lab, k)
     near |= on
     _, labels = cv2.connectedComponents(near.astype(np.uint8), connectivity=8)
     ids = {int(v) for v in np.unique(labels[on]) if v != 0}
     return np.isin(labels, list(ids)) if ids else on
+
+
+def _disc_median(
+    lab: NDArray[np.float32], x: int, y: int, H: int, W: int, p: Params
+) -> NDArray[np.float32]:
+    disc = np.zeros((H, W), np.uint8)
+    cv2.circle(disc, (x, y), p.click_radius_px, 1, -1)
+    return np.median(lab[disc > 0], axis=0).astype(np.float32)
 
 
 def _assist(
@@ -262,6 +282,7 @@ class _State:
     box: dict[str, Any] | None
     pending: bool
     assisted: int
+    keep: list[tuple[int, int]]  # include clicks: the garment's colours, sampled there
 
     def copy(self) -> _State:
         return _State(
@@ -271,6 +292,7 @@ class _State:
             None if self.box is None else dict(self.box),
             self.pending,
             self.assisted,
+            list(self.keep),
         )
 
 
@@ -325,6 +347,7 @@ def edit(
         None,
         False,
         0,
+        [],
     )
     with _PREFIX_LOCK:
         for i in range(len(ops), 0, -1):
@@ -334,7 +357,7 @@ def edit(
                 state, start = hit.copy(), i
                 break
     mask, fixed_fg, fixed_bg = state.mask, state.fixed_fg, state.fixed_bg
-    box, pending, assisted = state.box, state.pending, state.assisted
+    box, pending, assisted, keep = state.box, state.pending, state.assisted, state.keep
     lab: NDArray[np.float32] | None = None
 
     def run_assist() -> None:
@@ -351,7 +374,7 @@ def edit(
             mask = np.zeros((H, W), np.uint8)
             fixed_fg[:] = 0
             fixed_bg[:] = 0
-            box, pending = None, False
+            box, pending, keep = None, False, []
         elif kind == "box":
             box = dict(op)
             pending = True
@@ -361,12 +384,15 @@ def edit(
             disc = np.zeros((H, W), np.uint8)
             cv2.circle(disc, (int(op["x"]), int(op["y"])), p.click_radius_px, 1, -1)
             region = disc > 0
+            if op["mode"] == "include":
+                keep.append((int(op["x"]), int(op["y"])))
             if op["mode"] == "exclude":
                 # Decided against the mask as it stands before this click.
                 run_assist()
                 if lab is None:
                     lab = srgb_to_lab(pixels)
-                region = _exclude_region(lab, mask, disc, p)
+                refs = [_disc_median(lab, x, y, H, W, p) for x, y in keep]
+                region = _exclude_region(lab, mask, disc, refs, p)
                 mask[region] = 0
             layer[region] = 1
             other[region] = 0
@@ -384,7 +410,7 @@ def edit(
                 mask[on] = 0
                 fixed_bg[on] = 1
                 fixed_fg[on] = 0
-        snap = _State(mask, fixed_fg, fixed_bg, box, pending, assisted).copy()
+        snap = _State(mask, fixed_fg, fixed_bg, box, pending, assisted, keep).copy()
         with _PREFIX_LOCK:
             _PREFIXES[_prefix_key(seed, ops[: i + 1])] = snap
             while len(_PREFIXES) > _PREFIX_LIMIT:

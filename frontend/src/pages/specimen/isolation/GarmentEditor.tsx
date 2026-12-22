@@ -38,6 +38,20 @@ function maskStyle(url: string) {
   } as const;
 }
 
+/** The area outside the mask: a full layer with the mask cut out of it. */
+function outsideStyle(url: string) {
+  const layers = `linear-gradient(#fff, #fff), url("${url}")`;
+  return {
+    maskImage: layers,
+    WebkitMaskImage: layers,
+    maskMode: "luminance, luminance",
+    maskSize: "100% 100%, 100% 100%",
+    WebkitMaskSize: "100% 100%, 100% 100%",
+    maskComposite: "exclude",
+    WebkitMaskComposite: "xor",
+  } as const;
+}
+
 /**
  * Garment isolation editor (segmentation.interactive). Every action is an operation; the
  * mask shown is computed by the API from the base version and the whole list, so it is
@@ -452,11 +466,22 @@ export function GarmentEditor({
                 />
                 {view === "selection" && preview.url && (
                   <div
+                    data-testid="outside-wash"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background: palette.ivory,
+                      opacity: 0.62,
+                      ...outsideStyle(preview.url),
+                    }}
+                  />
+                )}
+                {view === "selection" && preview.url && (
+                  <div
                     data-testid="selection-tint"
                     className="pointer-events-none absolute inset-0"
                     style={{
                       background: palette.oxblood,
-                      opacity: 0.42,
+                      opacity: 0.28,
                       ...maskStyle(preview.url),
                     }}
                   />

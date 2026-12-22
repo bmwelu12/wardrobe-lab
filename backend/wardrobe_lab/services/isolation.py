@@ -314,7 +314,9 @@ REVIEW_NOTES = {
     "manually_corrected": "Corrected by hand, not yet confirmed: confirm it to measure it.",
     "confirmed": "Confirmed; measurements are queued or running.",
     "reanalysis_required": "Confirmed, but the stored measurements were made on another "
-    "mask, image or method version: they are being measured again.",
+    "mask, image or method version, so they are left out of collection results. A new "
+    "mask or image is measured again automatically; a newer method version needs "
+    "`make remeasure`, which keeps the old results beside the new ones.",
     "analysis_complete": "Confirmed and measured: counts in collection results.",
 }
 
@@ -331,6 +333,11 @@ def review_state(item: Item) -> str:
     from wardrobe_lab.services import pipeline  # local: pipeline imports this module
 
     if not pipeline.needs_analysis(item):
+        from wardrobe_lab.services.similarity import outdated
+
+        current = [item.current_result(a.name) for a in base.ordered()]
+        if any(r is not None and outdated(r) for r in current):
+            return "reanalysis_required"  # an older method version: make remeasure
         return "analysis_complete"
     names = [a.name for a in base.ordered()]
     on_this_mask = [r for r in item.results if r.mask_id == mask.id and r.analyzer in names]

@@ -115,6 +115,9 @@ describe("IsolationSection", () => {
     await waitFor(() =>
       expect(screen.getByTestId("editor-summary")).toHaveTextContent(/1,234 px selected/),
     );
+    // The selection view shows the preview: the garment tinted, everything else washed out.
+    expect(screen.getByTestId("selection-tint")).toBeInTheDocument();
+    expect(screen.getByTestId("outside-wash")).toBeInTheDocument();
     const ops = [
       { op: "click", mode: "include", x: 200, y: 200 },
       { op: "click", mode: "exclude", x: 100, y: 800 },
