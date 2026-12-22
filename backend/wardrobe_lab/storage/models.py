@@ -35,14 +35,65 @@ class Base(DeclarativeBase):
     pass
 
 
+PHOTO_KINDS = ("front", "back", "detail")
+
+
 class Item(Base):
-    """A photographed specimen and its stored files. No owner input lives here."""
+    """A specimen: one piece in the wardrobe, photographed one or more times (M14).
+    No owner input lives here; the photographs and their files are `Photo` rows."""
 
     __tablename__ = "items"
     # AUTOINCREMENT: ids, and so catalogue numbers, are never reused after a deletion.
     __table_args__ = {"sqlite_autoincrement": True}  # noqa: RUF012
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    record: Mapped[ItemRecord] = relationship(
+        back_populates="item", cascade="all, delete-orphan", uselist=False, lazy="joined"
+    )
+    photos: Mapped[list[Photo]] = relationship(
+        back_populates="item",
+        cascade="all, delete-orphan",
+        order_by="Photo.id",
+        lazy="selectin",
+    )
+
+    @property
+    def primary_photo(self) -> Photo:
+        """The photograph that stands for the item in lists (every item has one)."""
+        return next((p for p in self.photos if p.is_primary), self.photos[0])
+
+    def photo(self, photo_id: int | None) -> Photo | None:
+        """One of this item's photographs; None means the primary one."""
+        if photo_id is None:
+            return self.primary_photo
+        return next((p for p in self.photos if p.id == photo_id), None)
+
+    @property
+    def catalogue_number(self) -> int:
+        return self.id
+
+
+class Photo(Base):
+    """One photograph of a specimen and its stored files (M14): front, back or a detail.
+
+    Isolation, correction and every analyzer run per photograph. Files live in
+    `items/<item_id>/<folder>`; the first photograph of an item (and every Phase 1
+    photograph, migrated with the item's id as its own) uses the item folder itself.
+    """
+
+    __tablename__ = "photos"
+    __table_args__ = (
+        CheckConstraint("kind IN ('front', 'back', 'detail')", name="photo_kind"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8), default="front")
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
+    folder: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     sha256: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     original_filename: Mapped[str] = mapped_column(String(255))
@@ -67,26 +118,24 @@ class Item(Base):
         ForeignKey("photo_sessions.id", ondelete="SET NULL"), index=True
     )
 
-    record: Mapped[ItemRecord] = relationship(
-        back_populates="item", cascade="all, delete-orphan", uselist=False, lazy="joined"
-    )
+    item: Mapped[Item] = relationship(back_populates="photos")
     masks: Mapped[list[ItemMask]] = relationship(
-        back_populates="item",
+        back_populates="photo",
         cascade="all, delete-orphan",
         order_by="ItemMask.version",
         lazy="selectin",
     )
-
     results: Mapped[list[AnalysisResult]] = relationship(
-        back_populates="item",
+        back_populates="photo",
         cascade="all, delete-orphan",
         order_by="AnalysisResult.id",
         lazy="selectin",
     )
-
-    photo_session: Mapped[PhotoSession | None] = relationship(back_populates="items", lazy="joined")
+    photo_session: Mapped[PhotoSession | None] = relationship(
+        back_populates="photos", lazy="joined"
+    )
     corrections: Mapped[list[ItemCorrection]] = relationship(
-        back_populates="item", cascade="all, delete-orphan", lazy="selectin"
+        back_populates="photo", cascade="all, delete-orphan", lazy="selectin"
     )
 
     @property
@@ -106,8 +155,8 @@ class Item(Base):
         return next((r for r in self.results if r.analyzer == analyzer and r.is_current), None)
 
     @property
-    def catalogue_number(self) -> int:
-        return self.id
+    def label(self) -> str:
+        return f"No. {self.item_id:03d} · {self.kind} (photo {self.id})"
 
 
 class ItemRecord(Base):
@@ -148,21 +197,22 @@ class ItemRecord(Base):
 
 
 class ItemMask(Base):
-    """One version of an item's background isolation (statement kind: measured).
+    """One version of a photograph's background isolation (statement kind: measured).
 
     Every run, automatic or corrected, becomes a new version; failures are
-    stored too, with their reason. Exactly one version per item is current.
+    stored too, with their reason. Exactly one version per photograph is current.
     """
 
     __tablename__ = "masks"
     __table_args__ = (
         CheckConstraint("status IN ('ok', 'failed')", name="mask_status"),
         CheckConstraint("created_by IN ('auto', 'owner')", name="mask_created_by"),
-        UniqueConstraint("item_id", "version", name="uq_mask_item_version"),
+        UniqueConstraint("photo_id", "version", name="uq_mask_photo_version"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    photo_id: Mapped[int] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), index=True)
     version: Mapped[int] = mapped_column(Integer)
     method: Mapped[str] = mapped_column(String(64))
     method_version: Mapped[str] = mapped_column(String(16))
@@ -181,11 +231,11 @@ class ItemMask(Base):
     # Collection results (similarity, findings, outfits) use only confirmed masks.
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    item: Mapped[Item] = relationship(back_populates="masks")
+    photo: Mapped[Photo] = relationship(back_populates="masks")
 
 
 class AnalysisResult(Base):
-    """One run of one analyzer on one mask version of an item (statement kind: measured).
+    """One run of one analyzer on one mask version of a photograph (statement kind: measured).
 
     `values` holds the full output and is loaded only when asked for; `summary` is a
     small extract for lists (e.g. palette hexes and shares). A result is reused only when
@@ -197,6 +247,7 @@ class AnalysisResult(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    photo_id: Mapped[int] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), index=True)
     mask_id: Mapped[int] = mapped_column(ForeignKey("masks.id", ondelete="CASCADE"), index=True)
     analyzer: Mapped[str] = mapped_column(String(64))
     version: Mapped[str] = mapped_column(String(16))
@@ -218,7 +269,7 @@ class AnalysisResult(Base):
         ForeignKey("item_corrections.id", ondelete="CASCADE"), index=True
     )
 
-    item: Mapped[Item] = relationship(back_populates="results")
+    photo: Mapped[Photo] = relationship(back_populates="results")
     mask: Mapped[ItemMask] = relationship()
     correction: Mapped[ItemCorrection | None] = relationship(lazy="joined")
 
@@ -234,7 +285,7 @@ class PhotoSession(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    items: Mapped[list[Item]] = relationship(back_populates="photo_session", order_by="Item.id")
+    photos: Mapped[list[Photo]] = relationship(back_populates="photo_session", order_by="Photo.id")
     cards: Mapped[list[SessionCard]] = relationship(
         back_populates="photo_session",
         cascade="all, delete-orphan",
@@ -267,6 +318,9 @@ class SessionCard(Base):
     # The card photograph: an item's working image, or a separate upload of the card.
     source: Mapped[str] = mapped_column(String(8))
     source_item_id: Mapped[int | None] = mapped_column(ForeignKey("items.id", ondelete="SET NULL"))
+    source_photo_id: Mapped[int | None] = mapped_column(
+        ForeignKey("photos.id", ondelete="SET NULL")
+    )
     rect: Mapped[dict[str, int]] = mapped_column(JSON)
     method: Mapped[str] = mapped_column(String(64))
     method_version: Mapped[str] = mapped_column(String(16))
@@ -287,14 +341,15 @@ class SessionCard(Base):
 
 
 class ItemCorrection(Base):
-    """A photograph corrected with a session card: the corrected working image's hash and
-    the share of pixels the correction clipped. Files: items/<id>/corrected_c<card>.png."""
+    """A photograph corrected with a session card: the corrected image's hash and
+    the share of pixels the correction clipped. File: corrected_c<card>.png in the photo folder."""
 
     __tablename__ = "item_corrections"
-    __table_args__ = (UniqueConstraint("item_id", "card_id", name="uq_item_correction"),)
+    __table_args__ = (UniqueConstraint("photo_id", "card_id", name="uq_photo_correction"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    photo_id: Mapped[int] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), index=True)
     card_id: Mapped[int] = mapped_column(
         ForeignKey("session_cards.id", ondelete="CASCADE"), index=True
     )
@@ -302,7 +357,7 @@ class ItemCorrection(Base):
     clipped_share: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    item: Mapped[Item] = relationship(back_populates="corrections")
+    photo: Mapped[Photo] = relationship(back_populates="corrections")
     card: Mapped[SessionCard] = relationship(lazy="joined")
 
 

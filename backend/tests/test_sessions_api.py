@@ -54,6 +54,15 @@ def upload(client: TestClient, data: bytes, name: str) -> int:
     return int(res.json()["created"][0]["id"])
 
 
+def pid(client: TestClient, item_id: int) -> int:
+    """The id of a specimen's primary photograph."""
+    return int(client.get(f"/api/items/{item_id}").json()["primary_photo_id"])
+
+
+def ref(client: TestClient, item_id: int) -> dict:
+    return {"photo_id": pid(client, item_id), "item_id": item_id, "kind": "front"}
+
+
 def colour(client: TestClient, item_id: int) -> dict:
     res = client.get(f"/api/items/{item_id}/colour")
     assert res.status_code == 200, res.text
@@ -90,14 +99,16 @@ def test_suggestions_group_by_capture_date(client: TestClient) -> None:
     res = client.get("/api/sessions/suggestions").json()
     assert res == {
         "groups": [
-            {"captured_on": "2026-03-14", "item_ids": [a, b]},
-            {"captured_on": "2026-04-02", "item_ids": [c]},
+            {"captured_on": "2026-03-14", "photos": [ref(client, a), ref(client, b)]},
+            {"captured_on": "2026-04-02", "photos": [ref(client, c)]},
         ],
-        "undated": [d],
+        "undated": [ref(client, d)],
     }
-    client.post("/api/sessions", json={"name": "March", "item_ids": [a, b]})
+    client.post(
+        "/api/sessions", json={"name": "March", "photo_ids": [pid(client, a), pid(client, b)]}
+    )
     res = client.get("/api/sessions/suggestions").json()
-    assert [g["item_ids"] for g in res["groups"]] == [[c]]
+    assert [[p["item_id"] for p in g["photos"]] for g in res["groups"]] == [[c]]
 
 
 # --- sessions and cards -----------------------------------------------------------------
@@ -122,13 +133,15 @@ def test_grey_card_corrects_a_warm_cast(client: TestClient) -> None:
     }
     de_before = worst_cluster_de(before, ref)
 
-    ps = client.post("/api/sessions", json={"name": "Hall, evening", "item_ids": [warm]})
+    ps = client.post(
+        "/api/sessions", json={"name": "Hall, evening", "photo_ids": [pid(client, warm)]}
+    )
     assert ps.status_code == 201, ps.text
     sid = ps.json()["id"]
     x, y, w, h = CARD
     res = client.post(
         f"/api/sessions/{sid}/card",
-        json={"item_id": warm, "rect": {"x": x, "y": y, "w": w, "h": h}},
+        json={"photo_id": pid(client, warm), "rect": {"x": x, "y": y, "w": w, "h": h}},
     )
     assert res.status_code == 200, res.text
     card = res.json()["current_card"]
@@ -152,17 +165,19 @@ def test_grey_card_corrects_a_warm_cast(client: TestClient) -> None:
 def test_refused_card_keeps_the_previous_one(client: TestClient) -> None:
     scene = S.scenes()[0]
     item = upload(client, png(with_card(scene.pixels, WARM)), "warm.png")
-    sid = client.post("/api/sessions", json={"name": "s", "item_ids": [item]}).json()["id"]
+    sid = client.post("/api/sessions", json={"name": "s", "photo_ids": [pid(client, item)]}).json()[
+        "id"
+    ]
     x, y, w, h = CARD
     ok = client.post(
         f"/api/sessions/{sid}/card",
-        json={"item_id": item, "rect": {"x": x, "y": y, "w": w, "h": h}},
+        json={"photo_id": pid(client, item), "rect": {"x": x, "y": y, "w": w, "h": h}},
     ).json()
     corrected_id = colour(client, item)["id"]
     # On the leopard print: not uniform, refused.
     res = client.post(
         f"/api/sessions/{sid}/card",
-        json={"item_id": item, "rect": {"x": 300, "y": 400, "w": 120, "h": 120}},
+        json={"photo_id": pid(client, item), "rect": {"x": 300, "y": 400, "w": 120, "h": 120}},
     )
     assert res.status_code == 200
     body = res.json()
@@ -176,14 +191,16 @@ def test_refused_card_keeps_the_previous_one(client: TestClient) -> None:
 def test_leaving_the_session_goes_back_to_as_photographed(client: TestClient) -> None:
     scene = S.scenes()[0]
     item = upload(client, png(with_card(scene.pixels, WARM)), "warm.png")
-    sid = client.post("/api/sessions", json={"name": "s", "item_ids": [item]}).json()["id"]
+    sid = client.post("/api/sessions", json={"name": "s", "photo_ids": [pid(client, item)]}).json()[
+        "id"
+    ]
     x, y, w, h = CARD
     client.post(
         f"/api/sessions/{sid}/card",
-        json={"item_id": item, "rect": {"x": x, "y": y, "w": w, "h": h}},
+        json={"photo_id": pid(client, item), "rect": {"x": x, "y": y, "w": w, "h": h}},
     )
     assert colour(client, item)["provenance"]["basis"]["kind"] == "corrected"
-    res = client.patch(f"/api/sessions/{sid}", json={"remove": [item]})
+    res = client.patch(f"/api/sessions/{sid}", json={"remove": [pid(client, item)]})
     assert res.status_code == 200 and res.json()["item_ids"] == []
     assert colour(client, item)["provenance"]["basis"]["kind"] == "as_photographed"
     assert client.get(f"/api/items/{item}/corrected").status_code == 404
@@ -194,7 +211,9 @@ def test_leaving_the_session_goes_back_to_as_photographed(client: TestClient) ->
 def test_card_from_a_separate_photograph(client: TestClient) -> None:
     scene = S.scenes()[0]
     item = upload(client, png(with_card(scene.pixels, WARM)), "warm.png")
-    sid = client.post("/api/sessions", json={"name": "s", "item_ids": [item]}).json()["id"]
+    sid = client.post("/api/sessions", json={"name": "s", "photo_ids": [pid(client, item)]}).json()[
+        "id"
+    ]
     card_px = correction.to_srgb8(
         correction.to_linear(np.full((300, 400, 3), GREY, np.uint8)) * np.array(WARM)
     )
@@ -213,13 +232,13 @@ def test_card_from_a_separate_photograph(client: TestClient) -> None:
 
 def test_session_validation(client: TestClient) -> None:
     assert client.get("/api/sessions/9").status_code == 404
-    res = client.post("/api/sessions", json={"name": "s", "item_ids": [99]})
-    assert res.status_code == 422 and "No. 099" in res.json()["detail"]
+    res = client.post("/api/sessions", json={"name": "s", "photo_ids": [99]})
+    assert res.status_code == 422 and "no photograph 99" in res.json()["detail"]
     sid = client.post("/api/sessions", json={"name": "empty"}).json()["id"]
     item = upload(client, png(S.scenes()[0].pixels), "x.png")
     res = client.post(
         f"/api/sessions/{sid}/card",
-        json={"item_id": item, "rect": {"x": 0, "y": 0, "w": 9, "h": 9}},
+        json={"photo_id": pid(client, item), "rect": {"x": 0, "y": 0, "w": 9, "h": 9}},
     )
     assert res.status_code == 422 and "not in this session" in res.json()["detail"]
     assert client.delete(f"/api/sessions/{sid}").status_code == 204
@@ -232,11 +251,13 @@ def test_reproduce_checks_card_correction_and_corrected_results(client: TestClie
 
     scene = S.scenes()[0]
     item = upload(client, png(with_card(scene.pixels, WARM)), "warm.png")
-    sid = client.post("/api/sessions", json={"name": "s", "item_ids": [item]}).json()["id"]
+    sid = client.post("/api/sessions", json={"name": "s", "photo_ids": [pid(client, item)]}).json()[
+        "id"
+    ]
     x, y, w, h = CARD
     client.post(
         f"/api/sessions/{sid}/card",
-        json={"item_id": item, "rect": {"x": x, "y": y, "w": w, "h": h}},
+        json={"photo_id": pid(client, item), "rect": {"x": x, "y": y, "w": w, "h": h}},
     )
     colour(client, item)
     state = client.app.state  # type: ignore[attr-defined]
@@ -263,11 +284,13 @@ def test_similarity_and_findings_say_when_bases_are_mixed(client: TestClient) ->
     ]
     before = client.get("/api/similarity").json()
     assert before["basis"]["mixed"] is False and before["basis"]["note"] is None
-    sid = client.post("/api/sessions", json={"name": "s", "item_ids": [ids[0]]}).json()["id"]
+    sid = client.post(
+        "/api/sessions", json={"name": "s", "photo_ids": [pid(client, ids[0])]}
+    ).json()["id"]
     x, y, w, h = CARD
     client.post(
         f"/api/sessions/{sid}/card",
-        json={"item_id": ids[0], "rect": {"x": x, "y": y, "w": w, "h": h}},
+        json={"photo_id": pid(client, ids[0]), "rect": {"x": x, "y": y, "w": w, "h": h}},
     )
     colour(client, ids[0])
     after = client.get("/api/similarity").json()

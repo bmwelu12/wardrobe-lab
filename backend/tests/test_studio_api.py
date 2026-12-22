@@ -79,6 +79,7 @@ def test_specimen_card_reads_real_measurements(client: TestClient) -> None:
     pr = client.get(f"/api/items/{item['id']}/print").json()
     assert s["bindings"] == {
         "item": item["id"],
+        "photo": item["primary_photo_id"],
         "mask_version": 1,
         "colour_result": colour["id"],
         "print_result": pr["structure"]["id"],

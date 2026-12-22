@@ -170,18 +170,27 @@ export function PrintSection({
   item,
   onChanged,
   figureStart = 3,
+  photoId,
+  inCollection = true,
 }: {
   item: Item;
   onChanged: () => void;
   figureStart?: number;
+  /** A photograph other than the primary one (M14); undefined: the primary. */
+  photoId?: number;
+  /** Whether this photograph is the one the collection index reads for the specimen. */
+  inCollection?: boolean;
 }) {
   const summary = item.analysis.print;
   const key =
     summary.state === "ok" || summary.state === "failed"
       ? `print-${summary.structure_id}-${summary.texture_id}`
       : null;
-  const [result] = useAsync((s) => api.getPrint(item.id, s), key);
-  const [index] = useAsync((s) => api.printIndex({}, s), key ? `index-${key}` : null);
+  const [result] = useAsync((s) => api.getPrint(item.id, s, photoId), key);
+  const [index] = useAsync(
+    (s) => api.printIndex({}, s),
+    key && inCollection ? `index-${key}` : null,
+  );
 
   useEffect(() => {
     if (summary.state !== "pending") return;

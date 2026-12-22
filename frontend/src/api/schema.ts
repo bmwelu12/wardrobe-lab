@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Analyse Pending
-         * @description Queue isolation and analysis for every item that is missing either.
+         * @description Queue isolation and analysis for every photograph that is missing either.
          */
         post: operations["analyse_pending_api_analysis_pending_post"];
         delete?: never;
@@ -33,7 +33,8 @@ export interface paths {
         };
         /**
          * Collection Print
-         * @description Every specimen's print metrics, their z-scores and the Print Intensity Index.
+         * @description Every specimen's print metrics, their z-scores and the Print Intensity Index. Each
+         *     specimen's metrics come from its print photograph (services/views.py).
          */
         get: operations["collection_print_api_collection_print_get"];
         put?: never;
@@ -130,7 +131,7 @@ export interface paths {
         put?: never;
         /**
          * Isolate Pending
-         * @description Queue automatic isolation for every item that has no mask yet.
+         * @description Queue automatic isolation for every photograph that has no mask yet.
          */
         post: operations["isolate_pending_api_isolation_pending_post"];
         delete?: never;
@@ -168,7 +169,10 @@ export interface paths {
         get: operations["get_item_api_items__item_id__get"];
         put?: never;
         post?: never;
-        /** Delete Item */
+        /**
+         * Delete Item
+         * @description Delete a specimen and every photograph of it.
+         */
         delete: operations["delete_item_api_items__item_id__delete"];
         options?: never;
         head?: never;
@@ -188,8 +192,8 @@ export interface paths {
         put?: never;
         /**
          * Run Colour
-         * @description Measure colour now, with the owner's k or automatic k. Reuses a stored result
-         *     when nothing changed.
+         * @description Measure a photograph's colour now, with the owner's k or automatic k. Reuses a stored
+         *     result when nothing changed.
          */
         post: operations["run_colour_api_items__item_id__colour_post"];
         delete?: never;
@@ -207,7 +211,7 @@ export interface paths {
         };
         /**
          * Corrected File
-         * @description The item's working image corrected with its session's current card.
+         * @description A photograph's working image corrected with its session's current card.
          */
         get: operations["corrected_file_api_items__item_id__corrected_get"];
         put?: never;
@@ -389,6 +393,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Photo
+         * @description Add a photograph of the same piece: its back, or a close detail of the print. It is
+         *     isolated and measured on its own; the specimen's aggregate uses it by its kind.
+         */
+        post: operations["add_photo_api_items__item_id__photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/print": {
         parameters: {
             query?: never;
@@ -398,7 +423,7 @@ export interface paths {
         };
         /**
          * Get Print
-         * @description Print structure and texture of the item's current mask. 404 until both exist.
+         * @description Print structure and texture of a photograph's current mask. 404 until both exist.
          */
         get: operations["get_print_api_items__item_id__print_get"];
         put?: never;
@@ -505,6 +530,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Photo
+         * @description Remove one photograph and what was measured on it. A specimen keeps at least one
+         *     photograph: delete the specimen instead. Removing the primary one makes the oldest
+         *     remaining photograph primary.
+         */
+        delete: operations["delete_photo_api_photos__photo_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Photo
+         * @description Change a photograph's kind (recorded by the owner) or make it the primary one.
+         */
+        patch: operations["update_photo_api_photos__photo_id__patch"];
+        trace?: never;
+    };
     "/api/sessions": {
         parameters: {
             query?: never;
@@ -569,11 +620,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Card From Item
+         * Card From Photo
          * @description Mark the grey card in one of the session's photographs. A refused card is stored
          *     with the reason and changes nothing else.
          */
-        post: operations["card_from_item_api_sessions__session_id__card_post"];
+        post: operations["card_from_photo_api_sessions__session_id__card_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -843,6 +894,26 @@ export interface paths {
         patch: operations["update_scene_api_studio_scenes__scene_id__patch"];
         trace?: never;
     };
+    "/api/studio/scenes/{scene_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Photo
+         * @description Show another photograph of the scene's specimen (its current results are pinned).
+         */
+        put: operations["choose_photo_api_studio_scenes__scene_id__photo_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/studio/scenes/{scene_id}/update-bindings": {
         parameters: {
             query?: never;
@@ -1105,6 +1176,21 @@ export interface components {
             /** Note */
             note: string | null;
         };
+        /** Body_add_photo_api_items__item_id__photos_post */
+        Body_add_photo_api_items__item_id__photos_post: {
+            /**
+             * File
+             * Format: binary
+             * @description Another photograph of this specimen
+             */
+            file: string;
+            /**
+             * Kind
+             * @default detail
+             * @enum {string}
+             */
+            kind: "front" | "back" | "detail";
+        };
         /** Body_card_from_upload_api_sessions__session_id__card_upload_post */
         Body_card_from_upload_api_sessions__session_id__card_upload_post: {
             /**
@@ -1138,10 +1224,10 @@ export interface components {
              */
             file: string;
         };
-        /** CardFromItem */
-        CardFromItem: {
-            /** Item Id */
-            item_id: number;
+        /** CardFromPhoto */
+        CardFromPhoto: {
+            /** Photo Id */
+            photo_id: number;
             rect: components["schemas"]["CardRect"];
         };
         /** CardOut */
@@ -1175,6 +1261,8 @@ export interface components {
             source: "item" | "upload";
             /** Source Item Id */
             source_item_id: number | null;
+            /** Source Photo Id */
+            source_photo_id: number | null;
             /**
              * Status
              * @enum {string}
@@ -2010,6 +2098,37 @@ export interface components {
              */
             state: "pending" | "ok" | "failed";
         };
+        /**
+         * ItemAggregate
+         * @description features v2 of a specimen (services/views.py, services/similarity.specimen_of): which
+         *     photographs each part came from and the pooled palette. `waiting` gives the reason.
+         */
+        ItemAggregate: {
+            /** Colour Photo Ids */
+            colour_photo_ids: number[];
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /**
+             * Palette
+             * @default []
+             */
+            palette: components["schemas"]["PaletteEntry"][];
+            /** Print Photo Id */
+            print_photo_id: number;
+            /** Reason */
+            reason?: string | null;
+            /** Rule */
+            rule: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "waiting";
+        };
         /** ItemAnalysis */
         ItemAnalysis: {
             colour: components["schemas"]["ColourSummary"];
@@ -2022,8 +2141,13 @@ export interface components {
             /** Working */
             working: string;
         };
-        /** ItemOut */
+        /**
+         * ItemOut
+         * @description A specimen. The top-level photograph fields (captured_on to analysis) describe its
+         *     primary photograph; `photos` lists every photograph, the primary one first.
+         */
         ItemOut: {
+            aggregate: components["schemas"]["ItemAggregate"];
             analysis: components["schemas"]["ItemAnalysis"];
             /** Captured On */
             captured_on?: string | null;
@@ -2038,8 +2162,13 @@ export interface components {
             /** Id */
             id: number;
             isolation: components["schemas"]["Isolation"];
+            /** Photos */
+            photos: components["schemas"]["PhotoOut"][];
+            /** Primary Photo Id */
+            primary_photo_id: number;
             provenance: components["schemas"]["ItemProvenance"];
             record: components["schemas"]["RecordOut"];
+            review: components["schemas"]["ItemReview"];
             session?: components["schemas"]["ItemSession"] | null;
         };
         /**
@@ -2075,6 +2204,23 @@ export interface components {
             working_height: number;
             /** Working Width */
             working_width: number;
+        };
+        /**
+         * ItemReview
+         * @description The garment review of a specimen across its photographs: the state of the photograph
+         *     that most needs the owner (order: REVIEW_ORDER in api/items.py), and how many of its
+         *     photographs still need review or confirmation.
+         */
+        ItemReview: {
+            /** Photo Id */
+            photo_id: number;
+            /** Photos To Review */
+            photos_to_review: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "awaiting_isolation" | "needs_review" | "manually_corrected" | "confirmed" | "reanalysis_required" | "analysis_complete";
         };
         /**
          * ItemSession
@@ -2523,6 +2669,55 @@ export interface components {
         PendingResult: {
             /** Queued */
             queued: number;
+        };
+        /**
+         * PhotoOut
+         * @description One photograph of a specimen (M14): its own isolation, correction and measurements.
+         */
+        PhotoOut: {
+            analysis: components["schemas"]["ItemAnalysis"];
+            /** Captured On */
+            captured_on?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            files: components["schemas"]["ItemFiles"];
+            /** Id */
+            id: number;
+            /** Is Primary */
+            is_primary: boolean;
+            isolation: components["schemas"]["Isolation"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "front" | "back" | "detail";
+            provenance: components["schemas"]["ItemProvenance"];
+            session?: components["schemas"]["ItemSession"] | null;
+        };
+        /**
+         * PhotoRef
+         * @description One photograph of a specimen (M14).
+         */
+        PhotoRef: {
+            /** Item Id */
+            item_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "front" | "back" | "detail";
+            /** Photo Id */
+            photo_id: number;
+        };
+        /** PhotoUpdate */
+        PhotoUpdate: {
+            /** Is Primary */
+            is_primary?: true | null;
+            /** Kind */
+            kind?: ("front" | "back" | "detail") | null;
         };
         /**
          * PoolSummary
@@ -3102,6 +3297,8 @@ export interface components {
             item_ids?: number[] | null;
             /** Media Id */
             media_id?: number | null;
+            /** Photo Id */
+            photo_id?: number | null;
             /** Recommendation */
             recommendation?: number | null;
             /** Template */
@@ -3118,6 +3315,7 @@ export interface components {
             mask?: components["schemas"]["SceneMask"] | null;
             media?: components["schemas"]["SceneMedia"] | null;
             outfit?: components["schemas"]["SceneOutfit"] | null;
+            photo?: components["schemas"]["ScenePhotoShown"] | null;
             print?: components["schemas"]["ScenePrint"] | null;
             texture?: components["schemas"]["SceneTexture"] | null;
         };
@@ -3328,6 +3526,26 @@ export interface components {
             /** Y */
             y: number;
         };
+        /** ScenePhoto */
+        ScenePhoto: {
+            /** Photo Id */
+            photo_id: number;
+        };
+        /**
+         * ScenePhotoShown
+         * @description Which photograph of the specimen the scene shows; only for a specimen with several.
+         */
+        ScenePhotoShown: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "front" | "back" | "detail";
+            /** Primary */
+            primary: boolean;
+        };
         /** ScenePrint */
         ScenePrint: {
             /** Contrast Rms */
@@ -3427,12 +3645,12 @@ export interface components {
         };
         /** SessionCreate */
         SessionCreate: {
-            /** Item Ids */
-            item_ids?: number[];
             /** Name */
             name: string;
             /** Notes */
             notes?: string | null;
+            /** Photo Ids */
+            photo_ids?: number[];
         };
         /**
          * SessionOut
@@ -3461,6 +3679,8 @@ export interface components {
             name: string;
             /** Notes */
             notes: string | null;
+            /** Photos */
+            photos: components["schemas"]["PhotoRef"][];
         };
         /** SessionSuggestionGroup */
         SessionSuggestionGroup: {
@@ -3469,8 +3689,8 @@ export interface components {
              * Format: date
              */
             captured_on: string;
-            /** Item Ids */
-            item_ids: number[];
+            /** Photos */
+            photos: components["schemas"]["PhotoRef"][];
         };
         /**
          * SessionSuggestions
@@ -3481,7 +3701,7 @@ export interface components {
             /** Groups */
             groups: components["schemas"]["SessionSuggestionGroup"][];
             /** Undated */
-            undated: number[];
+            undated: components["schemas"]["PhotoRef"][];
         };
         /** SessionUpdate */
         SessionUpdate: {
@@ -3524,6 +3744,8 @@ export interface components {
             catalogue_number: number;
             /** Colour Result */
             colour_result: number;
+            /** Colour Results */
+            colour_results: number[];
             /** Cutout */
             cutout: string | null;
             /** Item Id */
@@ -4362,7 +4584,10 @@ export interface operations {
     };
     get_colour_api_items__item_id__colour_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4393,7 +4618,10 @@ export interface operations {
     };
     run_colour_api_items__item_id__colour_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4428,7 +4656,10 @@ export interface operations {
     };
     corrected_file_api_items__item_id__corrected_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4457,7 +4688,10 @@ export interface operations {
     };
     get_file_api_items__item_id__files__kind__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4490,7 +4724,10 @@ export interface operations {
     };
     list_masks_api_items__item_id__masks_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4521,7 +4758,10 @@ export interface operations {
     };
     correct_mask_api_items__item_id__masks_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4556,7 +4796,10 @@ export interface operations {
     };
     rerun_auto_api_items__item_id__masks_auto_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4587,7 +4830,10 @@ export interface operations {
     };
     choose_mask_api_items__item_id__masks_current_put: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4622,7 +4868,10 @@ export interface operations {
     };
     save_edit_api_items__item_id__masks_edit_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4657,7 +4906,10 @@ export interface operations {
     };
     preview_edit_api_items__item_id__masks_edit_preview_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4692,7 +4944,10 @@ export interface operations {
     };
     confirm_mask_api_items__item_id__masks__version__confirmation_put: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4724,7 +4979,10 @@ export interface operations {
     };
     withdraw_confirmation_api_items__item_id__masks__version__confirmation_delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4756,7 +5014,10 @@ export interface operations {
     };
     mask_file_api_items__item_id__masks__version__files__kind__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4824,9 +5085,47 @@ export interface operations {
             };
         };
     };
-    get_print_api_items__item_id__print_get: {
+    add_photo_api_items__item_id__photos_post: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_photo_api_items__item_id__photos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_print_api_items__item_id__print_get: {
+        parameters: {
+            query?: {
+                /** @description Photograph id; default: the primary */
+                photo?: number | null;
+            };
             header?: never;
             path: {
                 item_id: number;
@@ -4981,6 +5280,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeedbackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_photo_api_photos__photo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_photo_api_photos__photo_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
                 };
             };
             /** @description Validation Error */
@@ -5162,7 +5527,7 @@ export interface operations {
             };
         };
     };
-    card_from_item_api_sessions__session_id__card_post: {
+    card_from_photo_api_sessions__session_id__card_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5173,7 +5538,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CardFromItem"];
+                "application/json": components["schemas"]["CardFromPhoto"];
             };
         };
         responses: {
@@ -5710,6 +6075,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SceneUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_photo_api_studio_scenes__scene_id__photo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scene_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenePhoto"];
             };
         };
         responses: {

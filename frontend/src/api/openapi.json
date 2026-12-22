@@ -146,6 +146,32 @@
         "title": "BasisMix",
         "type": "object"
       },
+      "Body_add_photo_api_items__item_id__photos_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Another photograph of this specimen",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "default": "detail",
+            "enum": [
+              "front",
+              "back",
+              "detail"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_add_photo_api_items__item_id__photos_post",
+        "type": "object"
+      },
       "Body_card_from_upload_api_sessions__session_id__card_upload_post": {
         "properties": {
           "file": {
@@ -220,10 +246,11 @@
         "title": "Body_upload_media_api_studio_media_post",
         "type": "object"
       },
-      "CardFromItem": {
+      "CardFromPhoto": {
+        "additionalProperties": false,
         "properties": {
-          "item_id": {
-            "title": "Item Id",
+          "photo_id": {
+            "title": "Photo Id",
             "type": "integer"
           },
           "rect": {
@@ -231,10 +258,10 @@
           }
         },
         "required": [
-          "item_id",
+          "photo_id",
           "rect"
         ],
-        "title": "CardFromItem",
+        "title": "CardFromPhoto",
         "type": "object"
       },
       "CardOut": {
@@ -302,6 +329,17 @@
             ],
             "title": "Source Item Id"
           },
+          "source_photo_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Photo Id"
+          },
           "status": {
             "enum": [
               "ok",
@@ -330,6 +368,7 @@
           "version",
           "source",
           "source_item_id",
+          "source_photo_id",
           "rect",
           "method",
           "method_version",
@@ -2686,6 +2725,67 @@
         "title": "Isolation",
         "type": "object"
       },
+      "ItemAggregate": {
+        "description": "features v2 of a specimen (services/views.py, services/similarity.specimen_of): which\nphotographs each part came from and the pooled palette. `waiting` gives the reason.",
+        "properties": {
+          "colour_photo_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Colour Photo Ids",
+            "type": "array"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "palette": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PaletteEntry"
+            },
+            "title": "Palette",
+            "type": "array"
+          },
+          "print_photo_id": {
+            "title": "Print Photo Id",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "waiting"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "state",
+          "colour_photo_ids",
+          "print_photo_id"
+        ],
+        "title": "ItemAggregate",
+        "type": "object"
+      },
       "ItemAnalysis": {
         "properties": {
           "colour": {
@@ -2721,7 +2821,11 @@
         "type": "object"
       },
       "ItemOut": {
+        "description": "A specimen. The top-level photograph fields (captured_on to analysis) describe its\nprimary photograph; `photos` lists every photograph, the primary one first.",
         "properties": {
+          "aggregate": {
+            "$ref": "#/components/schemas/ItemAggregate"
+          },
           "analysis": {
             "$ref": "#/components/schemas/ItemAnalysis"
           },
@@ -2756,11 +2860,25 @@
           "isolation": {
             "$ref": "#/components/schemas/Isolation"
           },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoOut"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "primary_photo_id": {
+            "title": "Primary Photo Id",
+            "type": "integer"
+          },
           "provenance": {
             "$ref": "#/components/schemas/ItemProvenance"
           },
           "record": {
             "$ref": "#/components/schemas/RecordOut"
+          },
+          "review": {
+            "$ref": "#/components/schemas/ItemReview"
           },
           "session": {
             "anyOf": [
@@ -2777,11 +2895,15 @@
           "id",
           "catalogue_number",
           "created_at",
+          "primary_photo_id",
           "record",
           "provenance",
           "files",
           "isolation",
-          "analysis"
+          "analysis",
+          "photos",
+          "review",
+          "aggregate"
         ],
         "title": "ItemOut",
         "type": "object"
@@ -2863,6 +2985,38 @@
           "normalise_version"
         ],
         "title": "ItemProvenance",
+        "type": "object"
+      },
+      "ItemReview": {
+        "description": "The garment review of a specimen across its photographs: the state of the photograph\nthat most needs the owner (order: REVIEW_ORDER in api/items.py), and how many of its\nphotographs still need review or confirmation.",
+        "properties": {
+          "photo_id": {
+            "title": "Photo Id",
+            "type": "integer"
+          },
+          "photos_to_review": {
+            "title": "Photos To Review",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "awaiting_isolation",
+              "needs_review",
+              "manually_corrected",
+              "confirmed",
+              "reanalysis_required",
+              "analysis_complete"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "photo_id",
+          "photos_to_review"
+        ],
+        "title": "ItemReview",
         "type": "object"
       },
       "ItemSession": {
@@ -4214,6 +4368,142 @@
           "queued"
         ],
         "title": "PendingResult",
+        "type": "object"
+      },
+      "PhotoOut": {
+        "description": "One photograph of a specimen (M14): its own isolation, correction and measurements.",
+        "properties": {
+          "analysis": {
+            "$ref": "#/components/schemas/ItemAnalysis"
+          },
+          "captured_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured On"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "files": {
+            "$ref": "#/components/schemas/ItemFiles"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "isolation": {
+            "$ref": "#/components/schemas/Isolation"
+          },
+          "kind": {
+            "enum": [
+              "front",
+              "back",
+              "detail"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ItemProvenance"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "is_primary",
+          "created_at",
+          "provenance",
+          "files",
+          "isolation",
+          "analysis"
+        ],
+        "title": "PhotoOut",
+        "type": "object"
+      },
+      "PhotoRef": {
+        "description": "One photograph of a specimen (M14).",
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "front",
+              "back",
+              "detail"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "photo_id": {
+            "title": "Photo Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "photo_id",
+          "item_id",
+          "kind"
+        ],
+        "title": "PhotoRef",
+        "type": "object"
+      },
+      "PhotoUpdate": {
+        "properties": {
+          "is_primary": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Primary"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "front",
+                  "back",
+                  "detail"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "title": "PhotoUpdate",
         "type": "object"
       },
       "PoolSummary": {
@@ -5923,6 +6213,17 @@
             ],
             "title": "Media Id"
           },
+          "photo_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Id"
+          },
           "recommendation": {
             "anyOf": [
               {
@@ -6031,6 +6332,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SceneOutfit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenePhotoShown"
               },
               {
                 "type": "null"
@@ -6705,6 +7016,49 @@
         "title": "ScenePatch",
         "type": "object"
       },
+      "ScenePhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "photo_id": {
+            "title": "Photo Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "photo_id"
+        ],
+        "title": "ScenePhoto",
+        "type": "object"
+      },
+      "ScenePhotoShown": {
+        "description": "Which photograph of the specimen the scene shows; only for a specimen with several.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "front",
+              "back",
+              "detail"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "primary": {
+            "title": "Primary",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "primary"
+        ],
+        "title": "ScenePhotoShown",
+        "type": "object"
+      },
       "ScenePrint": {
         "properties": {
           "contrast_rms": {
@@ -7125,14 +7479,8 @@
         "type": "object"
       },
       "SessionCreate": {
+        "additionalProperties": false,
         "properties": {
-          "item_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Item Ids",
-            "type": "array"
-          },
           "name": {
             "maxLength": 120,
             "minLength": 1,
@@ -7150,6 +7498,13 @@
               }
             ],
             "title": "Notes"
+          },
+          "photo_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Photo Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -7214,6 +7569,13 @@
               }
             ],
             "title": "Notes"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoRef"
+            },
+            "title": "Photos",
+            "type": "array"
           }
         },
         "required": [
@@ -7221,6 +7583,7 @@
           "name",
           "notes",
           "created_at",
+          "photos",
           "item_ids",
           "current_card",
           "cards"
@@ -7235,17 +7598,17 @@
             "title": "Captured On",
             "type": "string"
           },
-          "item_ids": {
+          "photos": {
             "items": {
-              "type": "integer"
+              "$ref": "#/components/schemas/PhotoRef"
             },
-            "title": "Item Ids",
+            "title": "Photos",
             "type": "array"
           }
         },
         "required": [
           "captured_on",
-          "item_ids"
+          "photos"
         ],
         "title": "SessionSuggestionGroup",
         "type": "object"
@@ -7262,7 +7625,7 @@
           },
           "undated": {
             "items": {
-              "type": "integer"
+              "$ref": "#/components/schemas/PhotoRef"
             },
             "title": "Undated",
             "type": "array"
@@ -7276,6 +7639,7 @@
         "type": "object"
       },
       "SessionUpdate": {
+        "additionalProperties": false,
         "properties": {
           "add": {
             "items": {
@@ -7391,6 +7755,13 @@
             "title": "Colour Result",
             "type": "integer"
           },
+          "colour_results": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Colour Results",
+            "type": "array"
+          },
           "cutout": {
             "anyOf": [
               {
@@ -7450,6 +7821,7 @@
           "name",
           "print_family",
           "colour_result",
+          "colour_results",
           "print_result",
           "texture_result",
           "cutout",
@@ -8843,13 +9215,13 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.13.1"
+    "version": "0.14.0"
   },
   "openapi": "3.1.0",
   "paths": {
     "/api/analysis/pending": {
       "post": {
-        "description": "Queue isolation and analysis for every item that is missing either.",
+        "description": "Queue isolation and analysis for every photograph that is missing either.",
         "operationId": "analyse_pending_api_analysis_pending_post",
         "responses": {
           "200": {
@@ -8871,7 +9243,7 @@
     },
     "/api/collection/print": {
       "get": {
-        "description": "Every specimen's print metrics, their z-scores and the Print Intensity Index.",
+        "description": "Every specimen's print metrics, their z-scores and the Print Intensity Index. Each\nspecimen's metrics come from its print photograph (services/views.py).",
         "operationId": "collection_print_api_collection_print_get",
         "parameters": [
           {
@@ -9077,7 +9449,7 @@
     },
     "/api/isolation/pending": {
       "post": {
-        "description": "Queue automatic isolation for every item that has no mask yet.",
+        "description": "Queue automatic isolation for every photograph that has no mask yet.",
         "operationId": "isolate_pending_api_isolation_pending_post",
         "responses": {
           "200": {
@@ -9240,6 +9612,7 @@
     },
     "/api/items/{item_id}": {
       "delete": {
+        "description": "Delete a specimen and every photograph of it.",
         "operationId": "delete_item_api_items__item_id__delete",
         "parameters": [
           {
@@ -9375,6 +9748,24 @@
               "title": "Item Id",
               "type": "integer"
             }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
+            }
           }
         ],
         "responses": {
@@ -9405,7 +9796,7 @@
         ]
       },
       "post": {
-        "description": "Measure colour now, with the owner's k or automatic k. Reuses a stored result\nwhen nothing changed.",
+        "description": "Measure a photograph's colour now, with the owner's k or automatic k. Reuses a stored\nresult when nothing changed.",
         "operationId": "run_colour_api_items__item_id__colour_post",
         "parameters": [
           {
@@ -9415,6 +9806,24 @@
             "schema": {
               "title": "Item Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -9458,7 +9867,7 @@
     },
     "/api/items/{item_id}/corrected": {
       "get": {
-        "description": "The item's working image corrected with its session's current card.",
+        "description": "A photograph's working image corrected with its session's current card.",
         "operationId": "corrected_file_api_items__item_id__corrected_get",
         "parameters": [
           {
@@ -9468,6 +9877,24 @@
             "schema": {
               "title": "Item Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -9512,6 +9939,24 @@
             "schema": {
               "$ref": "#/components/schemas/FileKind"
             }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
+            }
           }
         ],
         "responses": {
@@ -9550,6 +9995,24 @@
             "schema": {
               "title": "Item Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -9594,6 +10057,24 @@
             "schema": {
               "title": "Item Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -9647,6 +10128,24 @@
               "title": "Item Id",
               "type": "integer"
             }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
+            }
           }
         ],
         "responses": {
@@ -9688,6 +10187,24 @@
             "schema": {
               "title": "Item Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -9742,6 +10259,24 @@
               "title": "Item Id",
               "type": "integer"
             }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
+            }
           }
         ],
         "requestBody": {
@@ -9794,6 +10329,24 @@
             "schema": {
               "title": "Item Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -9853,6 +10406,24 @@
               "title": "Version",
               "type": "integer"
             }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
+            }
           }
         ],
         "responses": {
@@ -9902,6 +10473,24 @@
             "schema": {
               "title": "Version",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -9961,6 +10550,24 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/MaskFileKind"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -10080,9 +10687,62 @@
         ]
       }
     },
+    "/api/items/{item_id}/photos": {
+      "post": {
+        "description": "Add a photograph of the same piece: its back, or a close detail of the print. It is\nisolated and measured on its own; the specimen's aggregate uses it by its kind.",
+        "operationId": "add_photo_api_items__item_id__photos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_photo_api_items__item_id__photos_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Photo",
+        "tags": [
+          "items"
+        ]
+      }
+    },
     "/api/items/{item_id}/print": {
       "get": {
-        "description": "Print structure and texture of the item's current mask. 404 until both exist.",
+        "description": "Print structure and texture of a photograph's current mask. 404 until both exist.",
         "operationId": "get_print_api_items__item_id__print_get",
         "parameters": [
           {
@@ -10092,6 +10752,24 @@
             "schema": {
               "title": "Item Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Photograph id; default: the primary",
+            "in": "query",
+            "name": "photo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Photograph id; default: the primary",
+              "title": "Photo"
             }
           }
         ],
@@ -10310,6 +10988,100 @@
         ]
       }
     },
+    "/api/photos/{photo_id}": {
+      "delete": {
+        "description": "Remove one photograph and what was measured on it. A specimen keeps at least one\nphotograph: delete the specimen instead. Removing the primary one makes the oldest\nremaining photograph primary.",
+        "operationId": "delete_photo_api_photos__photo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Photo",
+        "tags": [
+          "items"
+        ]
+      },
+      "patch": {
+        "description": "Change a photograph's kind (recorded by the owner) or make it the primary one.",
+        "operationId": "update_photo_api_photos__photo_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Photo",
+        "tags": [
+          "items"
+        ]
+      }
+    },
     "/api/sessions": {
       "get": {
         "operationId": "list_sessions_api_sessions_get",
@@ -10523,7 +11295,7 @@
     "/api/sessions/{session_id}/card": {
       "post": {
         "description": "Mark the grey card in one of the session's photographs. A refused card is stored\nwith the reason and changes nothing else.",
-        "operationId": "card_from_item_api_sessions__session_id__card_post",
+        "operationId": "card_from_photo_api_sessions__session_id__card_post",
         "parameters": [
           {
             "in": "path",
@@ -10539,7 +11311,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CardFromItem"
+                "$ref": "#/components/schemas/CardFromPhoto"
               }
             }
           },
@@ -10567,7 +11339,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Card From Item",
+        "summary": "Card From Photo",
         "tags": [
           "sessions"
         ]
@@ -11413,6 +12185,59 @@
           }
         },
         "summary": "Update Scene",
+        "tags": [
+          "studio"
+        ]
+      }
+    },
+    "/api/studio/scenes/{scene_id}/photo": {
+      "put": {
+        "description": "Show another photograph of the scene's specimen (its current results are pinned).",
+        "operationId": "choose_photo_api_studio_scenes__scene_id__photo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "title": "Scene Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenePhoto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Photo",
         "tags": [
           "studio"
         ]

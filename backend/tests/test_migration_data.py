@@ -98,3 +98,23 @@ def test_a_new_database_needs_no_backup(tmp_path: Path) -> None:
 
     assert migrate(database_url(tmp_path)) is None
     assert not (tmp_path / "backups").exists()
+
+
+def test_each_item_photograph_becomes_its_primary_photo(tmp_path: Path) -> None:
+    url = database_url(tmp_path)
+    command.upgrade(alembic_config(url), "0007")
+    db = tmp_path / "lab.sqlite3"
+    seed_0007(db)
+    command.upgrade(alembic_config(url), "head")
+    con = sqlite3.connect(db)
+    photos = con.execute(
+        "SELECT id, item_id, kind, is_primary, folder, sha256, working_width FROM photos"
+    ).fetchall()
+    assert photos == [
+        (1, 1, "front", 1, "", f"{1:064d}", 1024),
+        (2, 2, "front", 1, "", f"{2:064d}", 1024),
+    ]
+    for table in ("masks", "analysis_results"):
+        rows = con.execute(f"SELECT item_id, photo_id FROM {table} ORDER BY id").fetchall()
+        assert rows == [(1, 1), (2, 2)]
+    assert "sha256" not in [r[1] for r in con.execute("pragma table_info(items)")]

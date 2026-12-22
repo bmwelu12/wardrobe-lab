@@ -41,10 +41,19 @@ function ReviewStatus({ item }: { item: Item }) {
   );
 }
 
-export function IsolationSection({ item, onChanged }: { item: Item; onChanged: () => void }) {
+export function IsolationSection({
+  item,
+  onChanged,
+  photoId,
+}: {
+  item: Item;
+  onChanged: () => void;
+  /** A photograph other than the primary one (M14); undefined: the primary. */
+  photoId?: number;
+}) {
   const [masks, reloadMasks] = useAsync(
-    (s) => api.listMasks(item.id, s),
-    `masks-${item.id}-${item.isolation.current?.version ?? "none"}-${item.isolation.state}`,
+    (s) => api.listMasks(item.id, s, photoId),
+    `masks-${item.id}-${photoId ?? "p"}-${item.isolation.current?.version ?? "none"}-${item.isolation.state}`,
   );
   const [view, setView] = useState<View>("outline");
   const [editing, setEditing] = useState(false);
@@ -103,6 +112,7 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
       {!pending && editing && (
         <GarmentEditor
           itemId={item.id}
+          photoId={photoId}
           catalogueNumber={item.catalogue_number}
           imageSrc={item.files.working}
           width={W}
@@ -257,7 +267,7 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
                 <Button
                   variant="text"
                   disabled={busy}
-                  onClick={() => act(() => api.confirmMask(item.id, current.version))}
+                  onClick={() => act(() => api.confirmMask(item.id, current.version, photoId))}
                 >
                   Confirm this mask
                 </Button>
@@ -266,7 +276,9 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
                 <Button
                   variant="text"
                   disabled={busy}
-                  onClick={() => act(() => api.withdrawConfirmation(item.id, current.version))}
+                  onClick={() =>
+                    act(() => api.withdrawConfirmation(item.id, current.version, photoId))
+                  }
                 >
                   Withdraw confirmation
                 </Button>
@@ -274,7 +286,7 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
               <Button
                 variant="text"
                 disabled={busy}
-                onClick={() => act(() => api.rerunIsolation(item.id))}
+                onClick={() => act(() => api.rerunIsolation(item.id, photoId))}
               >
                 Re-run automatic
               </Button>
@@ -318,7 +330,9 @@ export function IsolationSection({ item, onChanged }: { item: Item; onChanged: (
                             type="button"
                             className="label text-oxblood underline"
                             disabled={busy}
-                            onClick={() => act(() => api.useMaskVersion(item.id, m.version))}
+                            onClick={() =>
+                              act(() => api.useMaskVersion(item.id, m.version, photoId))
+                            }
                           >
                             Use
                           </button>

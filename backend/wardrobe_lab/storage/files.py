@@ -1,14 +1,20 @@
 """Local file store for photographs and derived images.
 
-Layout (all under the git-ignored data directory):
+Layout (all under the git-ignored data directory). Each photograph of an item has a folder
+(M14): the item folder itself for its first photograph (and every Phase 1 photograph), and
+`items/<item_id>/photos/<photo_id>/` for each photograph added later. In a photo folder:
 
-    items/<item_id>/original.<ext>   the upload, byte for byte (never served)
-    items/<item_id>/working.png      normalised working image, no metadata
-    items/<item_id>/thumb.jpg        archive thumbnail, no metadata
-    items/<item_id>/mask_v<n>.png    isolation mask, version n
-    items/<item_id>/cutout_v<n>.png  item on transparency, version n
-    items/<item_id>/cutout_thumb_v<n>.png
-    items/<item_id>/corrected_c<card_id>.png   colour-corrected working image (M13)
+    original.<ext>            the upload, byte for byte (never served)
+    working.png               normalised working image, no metadata
+    thumb.jpg                 archive thumbnail, no metadata
+    mask_v<n>.png             isolation mask, version n
+    cutout_v<n>.png           item on transparency, version n
+    cutout_thumb_v<n>.png
+    corrected_c<card_id>.png  colour-corrected working image (M13)
+
+and per item:
+
+    items/<item_id>/results/<result_id>_<name>.png   analysis artefacts (result ids are global)
     sessions/<session_id>/card_v<n>.png         the grey-card photograph, working image
     sessions/<session_id>/card_v<n>_original.<ext>   an uploaded card photo, byte for byte
 
@@ -24,6 +30,31 @@ import shutil
 import tempfile
 from enum import StrEnum
 from pathlib import Path
+from typing import Protocol
+
+
+class PhotoKey(Protocol):
+    """What the store needs to find a photograph's folder (a `Photo` row has both)."""
+
+    @property
+    def item_id(self) -> int: ...
+    @property
+    def folder(self) -> str: ...
+
+
+def new_photo_folder(photo_id: int) -> str:
+    return f"photos/{int(photo_id)}"
+
+
+PHOTO_FILE_GLOBS = (
+    "original.*",
+    "working.png",
+    "thumb.jpg",
+    "mask_v*.png",
+    "cutout_v*.png",
+    "cutout_thumb_v*.png",
+    "corrected_c*.png",
+)
 
 
 class FileKind(StrEnum):
@@ -65,32 +96,38 @@ class FileStore:
             Path(tmp).unlink(missing_ok=True)
             raise
 
-    def write_item(
-        self, item_id: int, *, original: bytes, source_format: str, working: bytes, thumb: bytes
+    def photo_dir(self, photo: PhotoKey) -> Path:
+        folder = photo.folder
+        if folder and not (folder.startswith("photos/") and folder[7:].isdigit()):
+            raise ValueError(f"bad photo folder {folder!r}")
+        return self.item_dir(photo.item_id) / folder if folder else self.item_dir(photo.item_id)
+
+    def write_photo(
+        self, photo: PhotoKey, *, original: bytes, source_format: str, working: bytes, thumb: bytes
     ) -> Path:
         ext = EXTENSIONS.get(source_format, "bin")
-        d = self.item_dir(item_id)
+        d = self.photo_dir(photo)
         self._write_atomic(d / f"original.{ext}", original)
         self._write_atomic(d / "working.png", working)
         self._write_atomic(d / "thumb.jpg", thumb)
         return d
 
-    def original_path(self, item_id: int) -> Path | None:
-        matches = sorted(self.item_dir(item_id).glob("original.*"))
+    def original_path(self, photo: PhotoKey) -> Path | None:
+        matches = sorted(self.photo_dir(photo).glob("original.*"))
         return matches[0] if matches else None
 
-    def served_path(self, item_id: int, kind: FileKind) -> Path:
+    def served_path(self, photo: PhotoKey, kind: FileKind) -> Path:
         name, _ = SERVED_FILES[kind]
-        return self.item_dir(item_id) / name
+        return self.photo_dir(photo) / name
 
-    def mask_path(self, item_id: int, version: int, kind: MaskFileKind) -> Path:
-        return self.item_dir(item_id) / f"{kind.value}_v{int(version)}.png"
+    def mask_path(self, photo: PhotoKey, version: int, kind: MaskFileKind) -> Path:
+        return self.photo_dir(photo) / f"{kind.value}_v{int(version)}.png"
 
     def write_mask_files(
-        self, item_id: int, version: int, files: dict[MaskFileKind, bytes]
+        self, photo: PhotoKey, version: int, files: dict[MaskFileKind, bytes]
     ) -> None:
         for kind, data in files.items():
-            self._write_atomic(self.mask_path(item_id, version, kind), data)
+            self._write_atomic(self.mask_path(photo, version, kind), data)
 
     def artefact_path(self, item_id: int, result_id: int, name: str) -> Path:
         if not name.isidentifier():
@@ -102,14 +139,29 @@ class FileStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._write_atomic(path, data)
 
-    def working_path(self, item_id: int) -> Path:
-        return self.item_dir(item_id) / "working.png"
+    def working_path(self, photo: PhotoKey) -> Path:
+        return self.photo_dir(photo) / "working.png"
 
-    def corrected_path(self, item_id: int, card_id: int) -> Path:
-        return self.item_dir(item_id) / f"corrected_c{int(card_id)}.png"
+    def corrected_path(self, photo: PhotoKey, card_id: int) -> Path:
+        return self.photo_dir(photo) / f"corrected_c{int(card_id)}.png"
 
-    def write_corrected(self, item_id: int, card_id: int, data: bytes) -> None:
-        self._write_atomic(self.corrected_path(item_id, card_id), data)
+    def write_corrected(self, photo: PhotoKey, card_id: int, data: bytes) -> None:
+        self._write_atomic(self.corrected_path(photo, card_id), data)
+
+    def delete_photo(self, photo: PhotoKey, result_ids: list[int]) -> None:
+        """Remove one photograph's files and its results' artefacts. The item folder stays
+        when it holds the item's other photographs."""
+        if photo.folder:
+            shutil.rmtree(self.photo_dir(photo), ignore_errors=True)
+        else:
+            d = self.photo_dir(photo)
+            for pattern in PHOTO_FILE_GLOBS:
+                for f in d.glob(pattern):
+                    f.unlink(missing_ok=True)
+        results = self.item_dir(photo.item_id) / "results"
+        for rid in result_ids:
+            for f in results.glob(f"{int(rid)}_*.png"):
+                f.unlink(missing_ok=True)
 
     def session_dir(self, session_id: int) -> Path:
         return self.data_dir / "sessions" / str(int(session_id))

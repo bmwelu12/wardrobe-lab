@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.api.deps import SessionDep, StoreDep
-from wardrobe_lab.api.items import get_item_or_404
+from wardrobe_lab.api.items import PhotoParam, get_item_or_404, item_photo_or_404
 from wardrobe_lab.api.schemas import (
     CurrentMask,
     MaskCorrection,
@@ -22,13 +22,14 @@ from wardrobe_lab.api.schemas import (
 )
 from wardrobe_lab.services import isolation, pipeline
 from wardrobe_lab.storage.files import FileStore, MaskFileKind
-from wardrobe_lab.storage.models import Item, ItemMask
+from wardrobe_lab.storage.models import ItemMask, Photo
 
 router = APIRouter(tags=["isolation"])
 
 
 def mask_out(m: ItemMask) -> MaskOut:
     base = f"/api/items/{m.item_id}/masks/{m.version}/files"
+    q = "" if m.photo.is_primary else f"?photo={m.photo_id}"
     return MaskOut(
         version=m.version,
         status=m.status,
@@ -46,7 +47,9 @@ def mask_out(m: ItemMask) -> MaskOut:
         files=None
         if m.status != "ok"
         else MaskFiles(
-            mask=f"{base}/mask", cutout=f"{base}/cutout", cutout_thumb=f"{base}/cutout_thumb"
+            mask=f"{base}/mask{q}",
+            cutout=f"{base}/cutout{q}",
+            cutout_thumb=f"{base}/cutout_thumb{q}",
         ),
     )
 
@@ -54,7 +57,7 @@ def mask_out(m: ItemMask) -> MaskOut:
 def mask_detail(m: ItemMask, store: FileStore) -> MaskDetail:
     polys: list[list[tuple[int, int]]] = []
     if m.status == "ok":
-        polys = seg.outline(isolation.load_mask(store, m.item_id, m.version))
+        polys = seg.outline(isolation.load_mask(store, m.photo, m.version))
     return MaskDetail(**mask_out(m).model_dump(), corrections=m.corrections, outline=polys)
 
 
@@ -69,17 +72,19 @@ def analyse_after(background: BackgroundTasks, request: Request, item_id: int) -
     )
 
 
-def get_mask_or_404(item: Item, version: int) -> ItemMask:
-    m = next((m for m in item.masks if m.version == version), None)
+def get_mask_or_404(photo: Photo, version: int) -> ItemMask:
+    m = next((m for m in photo.masks if m.version == version), None)
     if m is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"no mask version {version}")
     return m
 
 
 @router.get("/items/{item_id}/masks", response_model=list[MaskDetail])
-def list_masks(session: SessionDep, store: StoreDep, item_id: int) -> list[MaskDetail]:
-    item = get_item_or_404(session, item_id)
-    return [mask_detail(m, store) for m in item.masks]
+def list_masks(
+    session: SessionDep, store: StoreDep, item_id: int, photo: PhotoParam = None
+) -> list[MaskDetail]:
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    return [mask_detail(m, store) for m in p.masks]
 
 
 @router.post("/items/{item_id}/masks/auto", response_model=MaskDetail)
@@ -89,9 +94,10 @@ def rerun_auto(
     request: Request,
     background: BackgroundTasks,
     item_id: int,
+    photo: PhotoParam = None,
 ) -> MaskDetail:
-    item = get_item_or_404(session, item_id)
-    m = isolation.run_auto(session, store, item)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    m = isolation.run_auto(session, store, p)
     analyse_after(background, request, item_id)
     return mask_detail(m, store)
 
@@ -104,8 +110,9 @@ def correct_mask(
     background: BackgroundTasks,
     item_id: int,
     body: MaskCorrection,
+    photo: PhotoParam = None,
 ) -> MaskDetail:
-    item = get_item_or_404(session, item_id)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
     if body.rect is None and not body.strokes:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "draw a frame or at least one stroke"
@@ -114,7 +121,7 @@ def correct_mask(
     strokes = [seg.Stroke(s.mode, s.width, s.points) for s in body.strokes]
     try:
         m = isolation.run_correction(
-            session, store, item, base_version=body.base_version, rect=rect, strokes=strokes
+            session, store, p, base_version=body.base_version, rect=rect, strokes=strokes
         )
     except isolation.IsolationError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
@@ -130,10 +137,11 @@ def choose_mask(
     background: BackgroundTasks,
     item_id: int,
     body: CurrentMask,
+    photo: PhotoParam = None,
 ) -> MaskDetail:
-    item = get_item_or_404(session, item_id)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
     try:
-        m = isolation.set_current(session, item, body.version)
+        m = isolation.set_current(session, p, body.version)
     except isolation.IsolationError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     analyse_after(background, request, item_id)
@@ -149,15 +157,17 @@ def _edit_error(exc: isolation.IsolationError) -> HTTPException:
     response_class=Response,
     responses={200: {"content": {"image/png": {}}}},
 )
-def preview_edit(session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit) -> Response:
+def preview_edit(
+    session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit, photo: PhotoParam = None
+) -> Response:
     """The mask the operations give, as a PNG (white = garment), without storing anything.
     Headers give the selected pixel count and share of the photo."""
-    item = get_item_or_404(session, item_id)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
     try:
-        res, _ = isolation.preview_edit(store, item, body.base_version, body.ops)
+        res, _ = isolation.preview_edit(store, p, body.base_version, body.ops)
     except isolation.IsolationError as exc:
         raise _edit_error(exc) from exc
-    h, w = isolation.load_working(store, item.id)[0].shape[:2]
+    h, w = isolation.load_working(store, p)[0].shape[:2]
     mask = res.mask if res.mask is not None else np.zeros((h, w), np.uint8)
     return Response(
         isolation.mask_png(mask),
@@ -172,12 +182,14 @@ def preview_edit(session: SessionDep, store: StoreDep, item_id: int, body: MaskE
 
 
 @router.post("/items/{item_id}/masks/edit", response_model=MaskDetail)
-def save_edit(session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit) -> MaskDetail:
+def save_edit(
+    session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit, photo: PhotoParam = None
+) -> MaskDetail:
     """Store the owner's edit as a new mask version. It becomes current, unconfirmed: it is
     measured only once confirmed."""
-    item = get_item_or_404(session, item_id)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
     try:
-        m = isolation.run_edit(session, store, item, base_version=body.base_version, ops=body.ops)
+        m = isolation.run_edit(session, store, p, base_version=body.base_version, ops=body.ops)
     except isolation.IsolationError as exc:
         raise _edit_error(exc) from exc
     return mask_detail(m, store)
@@ -191,13 +203,14 @@ def confirm_mask(
     background: BackgroundTasks,
     item_id: int,
     version: int,
+    photo: PhotoParam = None,
 ) -> MaskDetail:
     """The owner confirms the mask holds the garment and nothing else. It becomes current
     and is measured; collection results then use those measurements."""
-    item = get_item_or_404(session, item_id)
-    get_mask_or_404(item, version)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    get_mask_or_404(p, version)
     try:
-        m = isolation.confirm(session, item, version)
+        m = isolation.confirm(session, p, version)
     except isolation.IsolationError as exc:
         raise _edit_error(exc) from exc
     analyse_after(background, request, item_id)
@@ -206,13 +219,13 @@ def confirm_mask(
 
 @router.delete("/items/{item_id}/masks/{version}/confirmation", response_model=MaskDetail)
 def withdraw_confirmation(
-    session: SessionDep, store: StoreDep, item_id: int, version: int
+    session: SessionDep, store: StoreDep, item_id: int, version: int, photo: PhotoParam = None
 ) -> MaskDetail:
     """Withdraw the confirmation: the mask's measurements stop counting in collection
     results until it is confirmed again. Nothing is deleted."""
-    item = get_item_or_404(session, item_id)
-    get_mask_or_404(item, version)
-    m = isolation.unconfirm(session, item, version)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    get_mask_or_404(p, version)
+    m = isolation.unconfirm(session, p, version)
     return mask_detail(m, store)
 
 
@@ -222,11 +235,16 @@ def withdraw_confirmation(
     responses={200: {"content": {"image/png": {}}}},
 )
 def mask_file(
-    session: SessionDep, store: StoreDep, item_id: int, version: int, kind: MaskFileKind
+    session: SessionDep,
+    store: StoreDep,
+    item_id: int,
+    version: int,
+    kind: MaskFileKind,
+    photo: PhotoParam = None,
 ) -> FileResponse:
-    item = get_item_or_404(session, item_id)
-    m = get_mask_or_404(item, version)
-    path = store.mask_path(item_id, m.version, kind)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    m = get_mask_or_404(p, version)
+    path = store.mask_path(p, m.version, kind)
     if m.status != "ok" or not path.is_file():
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, f"mask version {version} has no {kind.value}"
@@ -241,8 +259,8 @@ def mask_file(
 def isolate_pending(
     session: SessionDep, request: Request, background: BackgroundTasks
 ) -> PendingResult:
-    """Queue automatic isolation for every item that has no mask yet."""
-    ids = list(session.scalars(select(Item.id).where(~Item.masks.any())))
+    """Queue automatic isolation for every photograph that has no mask yet."""
+    ids = sorted(set(session.scalars(select(Photo.item_id).where(~Photo.masks.any()))))
     if ids:
         background.add_task(
             pipeline.process_pending,

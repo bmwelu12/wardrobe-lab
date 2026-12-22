@@ -3,10 +3,10 @@
 `remeasure` is how a method change (a version bump) reaches stored data. It never
 overwrites anything:
 
-1. Find every item whose current result of a registered analyzer is from an older
-   version (on the item's current mask).
+1. Find every photograph whose current result of a registered analyzer is from an older
+   version (on the photograph's current mask).
 2. Re-run those analyzers, and every analyzer that depends on them, in dependency order
-   (`pipeline.analyse_item`). The new results become current; the old ones stay stored,
+   (`pipeline.analyse_photo`). The new results become current; the old ones stay stored,
    so a Studio scene pinned to them shows *stale* until you update it.
 3. Recompute the collection snapshots from the new results: similarity at the default
    weights, and each experiment with the parameters of its latest stored run.
@@ -35,7 +35,7 @@ from wardrobe_lab.experiments import REGISTRY as EXPERIMENTS
 from wardrobe_lab.services import experiments, pipeline
 from wardrobe_lab.services import similarity as sim
 from wardrobe_lab.storage.files import FileStore
-from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Item
+from wardrobe_lab.storage.models import AnalysisResult, CollectionSnapshot, Photo
 
 
 @dataclass
@@ -45,12 +45,15 @@ class Outdated:
     name: str | None
     analyzers: list[str]  # outdated analyzers, in dependency order
     versions: dict[str, str]  # analyzer → stored version
+    photo_id: int | None = None
+    photo_kind: str | None = None
 
 
 @dataclass
 class ResultChange:
     item_id: int
     analyzer: str
+    photo_id: int | None
     before_id: int | None
     before_version: str | None
     after_id: int | None
@@ -74,7 +77,13 @@ class Report:
             "started_at": self.started_at,
             "dry_run": self.dry_run,
             "methods": {a.name: a.version for a in base.ordered()}
-            | {"similarity": sim.SIMILARITY_VERSION, "features": sim.FEATURES_VERSION},
+            | {
+                "similarity": sim.SIMILARITY_VERSION,
+                "features": sim.FEATURES_VERSION,
+                # A collection whose specimens have one photograph each keeps this version:
+                # its features are identical (services/similarity.features_version).
+                "features (one photograph per specimen)": sim.SINGLE_PHOTO_FEATURES_VERSION,
+            },
             "outdated": [o.__dict__ for o in self.outdated],
             "results": [r.__dict__ for r in self.results],
             "errors": self.errors,
@@ -87,24 +96,36 @@ class Report:
 
 
 def find_outdated(session: Session, item_ids: Sequence[int] | None = None) -> list[Outdated]:
-    """Items whose current result of some registered analyzer is from an older version."""
-    stmt = select(Item).order_by(Item.id)
+    """Photographs whose current result of some registered analyzer is from an older
+    version."""
+    stmt = select(Photo).order_by(Photo.item_id, Photo.id)
     if item_ids:
-        stmt = stmt.where(Item.id.in_(list(item_ids)))
+        stmt = stmt.where(Photo.item_id.in_(list(item_ids)))
     out: list[Outdated] = []
-    for item in session.scalars(stmt).unique().all():
-        mask = item.current_mask
+    for photo in session.scalars(stmt).unique().all():
+        item = photo.item
+        mask = photo.current_mask
         if mask is None or mask.status != "ok":
             continue
         names: list[str] = []
         versions: dict[str, str] = {}
         for analyzer in base.ordered():
-            r = item.current_result(analyzer.name)
+            r = photo.current_result(analyzer.name)
             if r is not None and r.mask_id == mask.id and r.version != analyzer.version:
                 names.append(analyzer.name)
                 versions[analyzer.name] = r.version
         if names:
-            out.append(Outdated(item.id, item.catalogue_number, item.record.name, names, versions))
+            out.append(
+                Outdated(
+                    item.id,
+                    item.catalogue_number,
+                    item.record.name,
+                    names,
+                    versions,
+                    photo.id,
+                    photo.kind,
+                )
+            )
     return out
 
 
@@ -193,13 +214,13 @@ def remeasure(
 
     # 1–2. Re-run outdated results and their dependents.
     for o in report.outdated:
-        item = session.get(Item, o.item_id)
-        assert item is not None
-        before = {name: item.current_result(name) for name in base.with_dependents(o.analyzers)}
+        photo = session.get(Photo, o.photo_id)
+        assert photo is not None
+        before = {name: photo.current_result(name) for name in base.with_dependents(o.analyzers)}
         try:
-            after = pipeline.analyse_item(session, store, item, names=o.analyzers)
+            after = pipeline.analyse_photo(session, store, photo, names=o.analyzers)
         except pipeline.AnalysisError as exc:
-            report.errors.append({"item_id": o.item_id, "error": str(exc)})
+            report.errors.append({"item_id": o.item_id, "photo_id": o.photo_id, "error": str(exc)})
             continue
         for r in after:
             b = before.get(r.analyzer)
@@ -209,6 +230,7 @@ def remeasure(
                 ResultChange(
                     item_id=o.item_id,
                     analyzer=r.analyzer,
+                    photo_id=o.photo_id,
                     before_id=None if b is None else b.id,
                     before_version=None if b is None else b.version,
                     after_id=r.id,
@@ -282,7 +304,8 @@ def render_text(d: Mapping[str, Any]) -> str:
         lines.append("None: every current result is from the current method version.")
     for o in d["outdated"]:
         what = ", ".join(f"{a} v{o['versions'][a]}" for a in o["analyzers"])
-        lines.append(f"- No. {o['catalogue_number']:03d} {o['name'] or ''}: {what}".rstrip())
+        where = f" ({o['photo_kind']} photo {o['photo_id']})" if o.get("photo_id") else ""
+        lines.append(f"- No. {o['catalogue_number']:03d}{where} {o['name'] or ''}: {what}".rstrip())
     if d["dry_run"]:
         return "\n".join(lines) + "\n"
 
@@ -291,7 +314,8 @@ def render_text(d: Mapping[str, Any]) -> str:
         lines.append("Nothing was re-run.")
     for r in d["results"]:
         head = (
-            f"- item {r['item_id']} · {r['analyzer']}: v{r['before_version']} "
+            f"- item {r['item_id']} · photo {r.get('photo_id')} · {r['analyzer']}: "
+            f"v{r['before_version']} "
             f"(result {r['before_id']}) → v{r['after_version']} (result {r['after_id']})"
         )
         lines.append(head + ("" if r["status"] == "ok" else f" · {r['status']}"))

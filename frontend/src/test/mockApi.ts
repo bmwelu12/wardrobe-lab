@@ -68,6 +68,42 @@ export const AS_PHOTOGRAPHED = { kind: "as_photographed", label: "as photographe
 export const NO_MIX = { corrected: [], as_photographed: [], mixed: false, note: null };
 
 export function makeItem(id: number, record: Partial<Item["record"]> = {}): Item {
+  const item = makeSinglePhotoItem(id, record);
+  // One photograph, the primary, with the item's id as its own (as migrated Phase 1 data).
+  return {
+    ...item,
+    primary_photo_id: id,
+    photos: [
+      {
+        id,
+        kind: "front",
+        is_primary: true,
+        created_at: item.created_at,
+        captured_on: null,
+        session: null,
+        provenance: item.provenance,
+        files: item.files,
+        isolation: item.isolation,
+        analysis: item.analysis,
+      },
+    ],
+    review: { state: item.isolation.review, photo_id: id, photos_to_review: 1 },
+    aggregate: {
+      kind: "measured",
+      rule: "Colour from the full views (front and back photographs, weighted by isolated area); print structure and texture from the detail photograph when there is one, otherwise the front.",
+      state: "waiting",
+      reason: "not isolated",
+      colour_photo_ids: [id],
+      print_photo_id: id,
+      palette: [],
+    },
+  };
+}
+
+function makeSinglePhotoItem(
+  id: number,
+  record: Partial<Item["record"]>,
+): Omit<Item, "photos" | "primary_photo_id" | "review" | "aggregate"> {
   return {
     id,
     catalogue_number: id,
@@ -642,6 +678,7 @@ export function makeSimilarity(over: Partial<Similarity> = {}): Similarity {
     name: null,
     print_family: null,
     colour_result: id * 10,
+    colour_results: [id * 10],
     print_result: id * 10 + 1,
     texture_result: id * 10 + 2,
     cutout: `/api/items/${id}/masks/1/files/cutout`,

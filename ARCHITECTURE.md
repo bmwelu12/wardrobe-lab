@@ -227,10 +227,22 @@ Computed on request from stored results (`GET /api/collection/print`), never sto
 
 Fixed in v1.1 (M12): in v1.0 high-frequency energy was a *share*. On a plain item, where the print contributes almost no power, sensor noise and weave make up most of what is left, so the two plain test items scored 0.93 and 0.94 against about 0.23 for the leopard prints. Since v1.1 the index, similarity and styling rules use the RMS instead, which weights the share by the patch's total AC power: the plain black fixture scores 0.98 L* (its noise level), the prints 8–11 L*. The share is still shown, labelled as reference. Period values on plain items are still noise, which is why the UI shows "no clear repeat" when prominence is below 3.
 
-### Features and similarity (`features v1.2.0`, `similarity v1.2.0`)
+### Several photographs per specimen (M14)
 
-Computed for the collection, not per item (`services/similarity.py`), from each specimen's current colour, print and texture results. Specimens without all three are left out and listed with the reason. So is a specimen with any of the three from an older analyzer version ("measured with an older method version; run make remeasure"), because its numbers mean something else.
+A specimen has one or more photographs (`photos`): a front, a back, or a close detail of the print, the kind recorded by you; one is primary and stands for it in lists. Normalisation, isolation, review and confirmation, grey-card correction and every analyzer run per photograph: masks, results and corrections carry `photo_id`, and item routes take `?photo=<id>` (none: the primary). The first photograph uses the item folder, `items/<id>/`, as every Phase 1 photograph did (migration 0010 turned each item's photograph into its primary photo, with the item's id as its own and the same files and results); later ones go in `items/<id>/photos/<photo id>/`.
 
+Which photograph each part of a specimen's features comes from is a stated rule by kind (`services/views.py`), never by which measurement happened to succeed:
+
+- **palette:** every front and back photograph (the full views); with neither, the primary;
+- **print structure and texture:** the first detail photograph; with none, the primary if it is a front, else the first front.
+
+A chosen photograph that is not confirmed or not measured makes the specimen wait (and says which photograph), rather than falling back to another view. The specimen's review state is that of its photograph most in need of you (awaiting isolation, needs review, manually corrected, reanalysis required, confirmed, analysis complete, in that order); the archive counts a specimen as needing review when any photograph does.
+
+### Features and similarity (`features v2.0.0`, `similarity v1.2.0`)
+
+Computed for the collection, not per item (`services/similarity.py`), from each specimen's current colour, print and texture results, on the photographs the rule above names. Specimens without all three are left out and listed with the reason. So is a specimen with any of the three from an older analyzer version ("measured with an older method version; run make remeasure"), because its numbers mean something else.
+
+- **features v2** (M14) pools the palette over the full views: each colour cluster carries its pixel count, so a photograph weighs by the isolated area measured on it. Clusters are taken largest first; each joins the nearest pooled colour within 5 ΔE₀₀ that holds no cluster of the same photograph yet, else starts a new one. A pooled colour's centre is the pixel-weighted mean of its CIELAB centres and its share is its pixels over all pixels. Clusters of one photograph are never pooled with each other (the colour method already kept them apart). 5 ΔE₀₀ is not a new threshold: it is the distance at which two palettes already count a colour as shared, a stated choice rather than a measured one. Texture comes from the print photograph alone, so a detail photo changes texture but not the palette (tested). A specimen with one photograph has exactly its v1.2 features, so a collection of single-photograph specimens keeps features version 1.2.0, its fingerprints and its stored snapshots; the version reads 2.0.0 as soon as one specimen pools several photographs.
 - **features v1.1**, per specimen (v1.1: high-frequency energy as RMS replaces the share):
   - palette: the colour clusters (CIELAB centre and share);
   - eight texture scalars: edge density, motif density, print scale = ln(1 + median motif diameter in px; 0 with no motifs), RMS contrast, L* entropy, GLCM contrast, GLCM homogeneity and high-frequency energy (RMS L*). They are standardised within the collection (population sd; sd 0 gives z 0), and the scaler is stored.
@@ -330,17 +342,18 @@ rules:
 
 | Table | Key columns |
 |---|---|
-| `items` | id (AUTOINCREMENT, = catalogue number, never reused), created_at, sha256, original_filename, source_format, byte_size, source/working size, scale_factor, exif_orientation, had_icc_profile, had_alpha, low_resolution, normalise_version |
+| `items` | id (AUTOINCREMENT, = catalogue number, never reused), created_at |
+| `photos` (M14) | id, item_id, kind (`front`/`back`/`detail`, recorded), is_primary, folder ("" = the item folder), created_at, sha256 (unique across the collection), original_filename, source_format, byte_size, source/working size, scale_factor, exif_orientation, had_icc_profile, had_alpha, low_resolution, normalise_version, captured_on, captured_on_checked, session_id |
 | `item_records` (recorded) | item_id, name, type, category, print_family, brand, acquired_on, price, times_worn, notes, updated_at |
-| `masks` (measured) | id, item_id, version, method (`segmentation.grabcut` / `segmentation.interactive`), method_version, params, corrections (rect and strokes, or the editor's ops), base_version, status, failure_reason, quality, input_sha256, duration_ms, created_by (`auto`/`owner`), is_current, created_at, confirmed_at (recorded: the owner's confirmation; migration 0009) |
+| `masks` (measured) | id, item_id, photo_id, version (per photograph), method (`segmentation.grabcut` / `segmentation.interactive`), method_version, params, corrections (rect and strokes, or the editor's ops), base_version, status, failure_reason, quality, input_sha256, duration_ms, created_by (`auto`/`owner`), is_current, created_at, confirmed_at (recorded: the owner's confirmation; migration 0009) |
 | `storyboards` | id, experiment_id, title, format, ground, version (raised by every change; renders name it), voiceover_id, voiceover_offset_ms, voiceover_volume, created_at, updated_at |
 | `scenes` | id, storyboard_id, position, template, duration_ms (0.1 s steps), entrance, transition (`cut`/`dissolve`/`wipe`), text_json (owner's words), bindings_json (pinned references), media_id, trim_in_ms, trim_out_ms, mute |
 | `studio_media` (your footage) | id, sha256 (unique), kind (`video`/`photo`/`audio`), original_filename, original_ext, duration_ms, width, height, has_audio, had_location, created_at |
 | `studio_exports` | id, storyboard_id, storyboard_version, kind (`mp4`), scope (`board`/`scene`), scene_id, format, settings (the frame plan), manifest, status (`receiving`/`encoding`/`done`/`failed`), progress, error, files, created_at, finished_at |
-| `photo_sessions` (recorded) | id, name, notes, created_at. Items carry `session_id`, `captured_on` (date only) and `captured_on_checked` |
-| `session_cards` (measured) | id, session_id, version, source (`item`/`upload`), source_item_id, rect, method, method_version, params, status (`ok`/`refused`), refusal_reason, values (patch means, gains, exposure, checks), working_sha256, is_current, created_at |
-| `item_corrections` | id, item_id, card_id, sha256 of the corrected image, clipped_share, created_at |
-| `analysis_results` (measured) | id, item_id, mask_id, correction_id (null: as photographed), analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
+| `photo_sessions` (recorded) | id, name, notes, created_at. Photographs carry `session_id`, `captured_on` (date only) and `captured_on_checked` |
+| `session_cards` (measured) | id, session_id, version, source (`item`/`upload`), source_item_id, source_photo_id, rect, method, method_version, params, status (`ok`/`refused`), refusal_reason, values (patch means, gains, exposure, checks), working_sha256, is_current, created_at |
+| `item_corrections` | id, item_id, photo_id, card_id, sha256 of the corrected image, clipped_share, created_at |
+| `analysis_results` (measured) | id, item_id, photo_id, mask_id, correction_id (null: as photographed), analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
 | `collection_snapshots` (measured) | id, kind (`similarity` / `experiment`), method (`similarity`, `e001`), method_version, fingerprint (unique), params, inputs (per specimen: item, colour, print, texture result ids), values (similarity: matrices, scaler, order, map, threshold; experiment: findings, profile, exclusions), duration_ms, created_at |
 | `styling_rule_sets` | id, version (unique), yaml, sha256, is_active, created_at |
 | `outfit_runs` (opinion) | id, rule_set_id, engine_version, fingerprint (unique), inputs (per specimen: records and result ids), stats, excluded, duration_ms, created_at |
@@ -354,6 +367,8 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | Method & path | Purpose |
 |---|---|
 | `POST /items` (multipart) | Upload one or more photos |
+| `POST /items/{id}/photos` (multipart: file, kind) | Add another photograph of the specimen (back or detail) |
+| `PATCH /photos/{id}` (kind, is_primary), `DELETE /photos/{id}` | Record a photograph's kind, make it primary, or remove it and what was measured on it (a specimen keeps at least one) |
 | `GET /items`, `GET /items/{id}`, `PATCH /items/{id}`, `DELETE /items/{id}` | Collection CRUD and recorded fields |
 | `GET /items/{id}/files/{kind}` | Serve working / thumb. The original is never served: it may contain location data |
 | `GET /vocabulary` | Types, print families and category suggestions for recorded fields |

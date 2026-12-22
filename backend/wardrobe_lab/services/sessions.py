@@ -32,8 +32,8 @@ from wardrobe_lab.services import isolation
 from wardrobe_lab.storage.files import FileStore
 from wardrobe_lab.storage.models import (
     AnalysisResult,
-    Item,
     ItemCorrection,
+    Photo,
     PhotoSession,
     SessionCard,
 )
@@ -73,31 +73,37 @@ def capture_date(data: bytes) -> date | None:
 def fill_capture_dates(session: Session, store: FileStore) -> int:
     """Read the capture date of every photograph not read yet (uploaded before M13).
     Returns how many were read."""
-    items = session.scalars(select(Item).where(Item.captured_on_checked.is_(False))).all()
-    for item in items:
-        path = store.original_path(item.id)
-        item.captured_on = capture_date(path.read_bytes()) if path is not None else None
-        item.captured_on_checked = True
-    if items:
+    photos = session.scalars(select(Photo).where(Photo.captured_on_checked.is_(False))).all()
+    for photo in photos:
+        path = store.original_path(photo)
+        photo.captured_on = capture_date(path.read_bytes()) if path is not None else None
+        photo.captured_on_checked = True
+    if photos:
         session.commit()
-    return len(items)
+    return len(photos)
+
+
+def photo_ref(photo: Photo) -> dict[str, Any]:
+    return {"photo_id": photo.id, "item_id": photo.item_id, "kind": photo.kind}
 
 
 def suggestions(session: Session, store: FileStore) -> dict[str, Any]:
     """Photographs in no session, grouped by capture date (a suggestion, never applied
     without the owner), and those with no date."""
     fill_capture_dates(session, store)
-    free = session.scalars(select(Item).where(Item.session_id.is_(None)).order_by(Item.id)).unique()
-    by_day: dict[date, list[int]] = defaultdict(list)
-    undated: list[int] = []
-    for item in free:
-        if item.captured_on is None:
-            undated.append(item.id)
+    free = session.scalars(
+        select(Photo).where(Photo.session_id.is_(None)).order_by(Photo.id)
+    ).unique()
+    by_day: dict[date, list[dict[str, Any]]] = defaultdict(list)
+    undated: list[dict[str, Any]] = []
+    for photo in free:
+        if photo.captured_on is None:
+            undated.append(photo_ref(photo))
         else:
-            by_day[item.captured_on].append(item.id)
+            by_day[photo.captured_on].append(photo_ref(photo))
     return {
         "groups": [
-            {"captured_on": d.isoformat(), "item_ids": ids} for d, ids in sorted(by_day.items())
+            {"captured_on": d.isoformat(), "photos": refs} for d, refs in sorted(by_day.items())
         ],
         "undated": undated,
     }
@@ -106,53 +112,53 @@ def suggestions(session: Session, store: FileStore) -> dict[str, Any]:
 # --- sessions ---------------------------------------------------------------------------
 
 
-def _items(session: Session, ids: list[int]) -> list[Item]:
-    found = list(session.scalars(select(Item).where(Item.id.in_(ids))).unique())
-    missing = sorted(set(ids) - {i.id for i in found})
+def _photos(session: Session, ids: list[int]) -> list[Photo]:
+    found = list(session.scalars(select(Photo).where(Photo.id.in_(ids))).unique())
+    missing = sorted(set(ids) - {p.id for p in found})
     if missing:
-        raise SessionError(f"no specimen {', '.join(f'No. {i:03d}' for i in missing)}")
+        raise SessionError(f"no photograph {', '.join(str(i) for i in missing)}")
     return found
 
 
-def create(session: Session, name: str, item_ids: list[int], notes: str | None) -> PhotoSession:
+def create(session: Session, name: str, photo_ids: list[int], notes: str | None) -> PhotoSession:
     ps = PhotoSession(name=name.strip() or "Untitled session", notes=notes)
     session.add(ps)
     session.flush()
-    for item in _items(session, item_ids):
-        item.session_id = ps.id
+    for photo in _photos(session, photo_ids):
+        photo.session_id = ps.id
     session.commit()
     session.refresh(ps)
     return ps
 
 
-def set_items(session: Session, ps: PhotoSession, add: list[int], remove: list[int]) -> list[int]:
-    """Move photographs into or out of the session. Returns the ids that changed, which
-    need measuring again (their basis changes)."""
-    changed: list[int] = []
-    for item in _items(session, add):
-        if item.session_id != ps.id:
-            item.session_id = ps.id
-            changed.append(item.id)
-    for item in _items(session, remove):
-        if item.session_id == ps.id:
-            item.session_id = None
-            changed.append(item.id)
+def set_photos(session: Session, ps: PhotoSession, add: list[int], remove: list[int]) -> list[int]:
+    """Move photographs into or out of the session. Returns the ids of the items whose
+    photographs changed: they need measuring again (the basis changes)."""
+    changed: set[int] = set()
+    for photo in _photos(session, add):
+        if photo.session_id != ps.id:
+            photo.session_id = ps.id
+            changed.add(photo.item_id)
+    for photo in _photos(session, remove):
+        if photo.session_id == ps.id:
+            photo.session_id = None
+            changed.add(photo.item_id)
     session.commit()
     session.refresh(ps)
-    return changed
+    return sorted(changed)
 
 
 def delete(session: Session, store: FileStore, ps: PhotoSession) -> list[int]:
     """Delete a session that has no card yet. One with a card is kept: corrected results
-    depend on it. Returns the ids of its photographs (now in no session)."""
+    depend on it. Returns the ids of the items whose photographs it held."""
     if ps.cards:
         raise SessionError(
             "this session has a grey card, and results were measured with it; it cannot be "
             "deleted. Move its photographs to another session instead"
         )
-    ids = [i.id for i in ps.items]
-    for item in ps.items:
-        item.session_id = None
+    ids = sorted({p.item_id for p in ps.photos})
+    for photo in ps.photos:
+        photo.session_id = None
     session.delete(ps)
     session.commit()
     store.delete_session(ps.id)
@@ -173,22 +179,24 @@ def set_card(
     ps: PhotoSession,
     rect: correction.Rect,
     *,
-    item_id: int | None = None,
+    photo_id: int | None = None,
     upload: bytes | None = None,
     long_side: int = 1024,
 ) -> SessionCard:
-    """A new card version from an item's photograph or an uploaded card photo. Accepted:
+    """A new card version from a specimen photograph or an uploaded card photo. Accepted:
     it becomes the session's current card. Refused: stored with the reason; the previous
     card, if any, stays current."""
-    if (item_id is None) == (upload is None):
+    if (photo_id is None) == (upload is None):
         raise SessionError("give either a specimen's photograph or an uploaded card photo")
     original: bytes | None = None
     source_format: str | None = None
-    if item_id is not None:
-        item = session.get(Item, item_id)
-        if item is None:
-            raise SessionError(f"no specimen No. {item_id:03d}")
-        pixels, _ = isolation.load_working(store, item.id)
+    item_id: int | None = None
+    if photo_id is not None:
+        photo = session.get(Photo, photo_id)
+        if photo is None:
+            raise SessionError(f"no photograph {photo_id}")
+        item_id = photo.item_id
+        pixels, _ = isolation.load_working(store, photo)
         source = "item"
     else:
         assert upload is not None
@@ -212,6 +220,7 @@ def set_card(
         version=version,
         source=source,
         source_item_id=item_id,
+        source_photo_id=photo_id,
         rect={"x": rect.x, "y": rect.y, "w": rect.w, "h": rect.h},
         method=correction.NAME,
         method_version=correction.VERSION,
@@ -235,33 +244,39 @@ def set_card(
     return card
 
 
-def ensure_correction(session: Session, store: FileStore, item: Item) -> ItemCorrection | None:
-    """The item's corrected working image for its session's current card, made if needed.
+def ensure_correction(session: Session, store: FileStore, photo: Photo) -> ItemCorrection | None:
+    """The photograph's corrected working image for its session's current card, made if needed.
     None when the photograph has no accepted card (measured as photographed)."""
-    card = item.current_card
+    card = photo.current_card
     if card is None:
         return None
-    found = item.correction_for(card.id)
-    if found is not None and store.corrected_path(item.id, card.id).exists():
+    found = photo.correction_for(card.id)
+    if found is not None and store.corrected_path(photo, card.id).exists():
         return found
-    pixels, _ = isolation.load_working(store, item.id)
+    pixels, _ = isolation.load_working(store, photo)
     fixed, clipped = correction.apply(pixels, card.gains)
     data = encode_png(fixed)
-    store.write_corrected(item.id, card.id, data)
+    store.write_corrected(photo, card.id, data)
     digest = hashlib.sha256(data).hexdigest()
     if found is not None:  # the file had gone; same pixels again
         found.sha256, found.clipped_share = digest, clipped
         session.commit()
         return found
-    corr = ItemCorrection(item_id=item.id, card_id=card.id, sha256=digest, clipped_share=clipped)
+    corr = ItemCorrection(
+        item_id=photo.item_id,
+        photo_id=photo.id,
+        card_id=card.id,
+        sha256=digest,
+        clipped_share=clipped,
+    )
     session.add(corr)
-    item.corrections.append(corr)
+    photo.corrections.append(corr)
     session.commit()
     return corr
 
 
 def load_corrected(store: FileStore, corr: ItemCorrection) -> tuple[NDArray[np.uint8], str]:
-    data = store.corrected_path(corr.item_id, corr.card_id).read_bytes()
+    data = store.corrected_path(corr.photo, corr.card_id).read_bytes()
     pixels = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"), dtype=np.uint8)
     return pixels, hashlib.sha256(data).hexdigest()
 
@@ -299,20 +314,29 @@ MIXED_NOTE = (
 
 
 def basis_mix(session: Session, inputs: list[Mapping[str, Any]]) -> dict[str, Any]:
-    """Which of a snapshot's specimens were measured on corrected images, from the colour
-    result each one used. A collection that mixes the two says so."""
-    corrected: list[int] = []
-    plain: list[int] = []
+    """Which of a snapshot's photographs were measured on corrected images, from the colour
+    and print results each specimen used. A specimen is listed under each basis one of its
+    photographs has (so under both when its photographs differ). A collection that mixes
+    the two says so."""
+    corrected: set[int] = set()
+    plain: set[int] = set()
+    seen: dict[int, bool] = {}  # photograph id → corrected
     for row in inputs:
-        r = session.get(AnalysisResult, int(row["colour"]))
-        (corrected if r is not None and r.correction_id is not None else plain).append(
-            int(row["item"])
-        )
-    mixed = bool(corrected) and bool(plain)
-    n = len(corrected) + len(plain)
+        ids = [int(c) for c in row.get("colours") or [row["colour"]]]
+        if "print" in row:
+            ids.append(int(row["print"]))
+        for rid in ids:
+            r = session.get(AnalysisResult, rid)
+            is_corrected = r is not None and r.correction_id is not None
+            if r is not None:
+                seen[r.photo_id] = is_corrected
+            (corrected if is_corrected else plain).add(int(row["item"]))
+    c = sum(seen.values())
+    n = len(seen)
+    mixed = 0 < c < n
     return {
         "corrected": sorted(corrected),
         "as_photographed": sorted(plain),
         "mixed": mixed,
-        "note": MIXED_NOTE.format(c=len(corrected), n=n, p=len(plain)) if mixed else None,
+        "note": MIXED_NOTE.format(c=c, n=n, p=n - c) if mixed else None,
     }

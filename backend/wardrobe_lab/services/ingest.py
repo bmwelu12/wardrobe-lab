@@ -16,13 +16,14 @@ from wardrobe_lab.analysis.normalise import (
     normalise,
 )
 from wardrobe_lab.services.sessions import capture_date
-from wardrobe_lab.storage.files import FileStore
-from wardrobe_lab.storage.models import Item, ItemRecord
+from wardrobe_lab.storage.files import FileStore, new_photo_folder
+from wardrobe_lab.storage.models import PHOTO_KINDS, Item, ItemRecord, Photo
 
 
 @dataclass(frozen=True)
 class Created:
     item: Item
+    photo: Photo
 
 
 @dataclass(frozen=True)
@@ -51,22 +52,37 @@ def safe_filename(name: str | None) -> str:
 
 
 def ingest(
-    session: Session, store: FileStore, filename: str | None, data: bytes, *, long_side: int
+    session: Session,
+    store: FileStore,
+    filename: str | None,
+    data: bytes,
+    *,
+    long_side: int,
+    add_to: Item | None = None,
+    kind: str = "front",
 ) -> IngestOutcome:
+    """Store an uploaded photograph: as a new specimen, or (M14) as another photograph of
+    `add_to` (a back or a detail). A file already in the collection, as any photograph of
+    any specimen, is a duplicate."""
     name = safe_filename(filename)
     if not data:
         return Rejected(name, "file is empty")
+    if kind not in PHOTO_KINDS:
+        return Rejected(name, f"unknown photograph kind {kind!r}")
     digest = sha256_hex(data)
-    existing = session.scalar(select(Item).where(Item.sha256 == digest))
+    existing = session.scalar(select(Photo).where(Photo.sha256 == digest))
     if existing is not None:
-        return Duplicate(name, existing)
+        return Duplicate(name, existing.item)
 
     try:
         norm = normalise(data, long_side=long_side)
     except ImageRejected as exc:
         return Rejected(name, str(exc))
 
-    item = Item(
+    photo = Photo(
+        kind=kind,
+        is_primary=add_to is None,
+        folder="",
         sha256=digest,
         original_filename=name,
         source_format=norm.source_format,
@@ -83,13 +99,22 @@ def ingest(
         normalise_version=norm.version,
         captured_on=capture_date(data),
         captured_on_checked=True,
-        record=ItemRecord(),
     )
-    session.add(item)
+    if add_to is None:
+        item = Item(record=ItemRecord(), photos=[photo])
+        session.add(item)
+    else:
+        item = add_to
+        item.photos.append(photo)
+    written = False
     try:
-        session.flush()  # assigns the id
-        store.write_item(
-            item.id,
+        session.flush()  # assigns the ids
+        if add_to is not None:
+            photo.folder = new_photo_folder(photo.id)
+            session.flush()
+        written = True
+        store.write_photo(
+            photo,
             original=data,
             source_format=norm.source_format,
             working=encode_png(norm.pixels),
@@ -99,12 +124,15 @@ def ingest(
     except IntegrityError:
         # The same file arrived concurrently; the other upload won.
         session.rollback()
-        winner = session.scalar(select(Item).where(Item.sha256 == digest))
+        winner = session.scalar(select(Photo).where(Photo.sha256 == digest))
         assert winner is not None
-        return Duplicate(name, winner)
+        return Duplicate(name, winner.item)
     except BaseException:
         session.rollback()
-        if item.id is not None:
-            store.delete_item(item.id)
+        if written:
+            if add_to is None:
+                store.delete_item(item.id)
+            else:
+                store.delete_photo(photo, [])
         raise
-    return Created(item)
+    return Created(item, photo)

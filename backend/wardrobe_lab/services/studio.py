@@ -15,6 +15,7 @@ Missing and broken block export.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -25,12 +26,14 @@ from wardrobe_lab.experiments import REGISTRY as EXPERIMENTS
 from wardrobe_lab.services import experiments as exps
 from wardrobe_lab.services import outfits as outfit_svc
 from wardrobe_lab.services import similarity as sim
+from wardrobe_lab.services import views
 from wardrobe_lab.storage.models import (
     AnalysisResult,
     CollectionSnapshot,
     Item,
     OutfitRecommendation,
     OutfitRun,
+    Photo,
     Scene,
     Storyboard,
     StudioMedia,
@@ -196,8 +199,9 @@ def _counts(session: Session) -> tuple[int, int]:
     items = session.scalars(select(Item)).unique().all()
     measured = 0
     for i in items:
-        mask = i.current_mask
-        r = i.current_result(COLOUR)
+        photo = i.primary_photo
+        mask = photo.current_mask
+        r = photo.current_result(COLOUR)
         if mask is not None and r is not None and r.mask_id == mask.id and r.status == "ok":
             measured += 1
     return len(items), measured
@@ -206,7 +210,11 @@ def _counts(session: Session) -> tuple[int, int]:
 # --- pinning ------------------------------------------------------------------------
 
 
-def current_bindings(session: Session, template: Template, item: Item | None) -> dict[str, Any]:
+def current_bindings(
+    session: Session, template: Template, item: Item | None, photo_id: int | None = None
+) -> dict[str, Any]:
+    """Pins a specimen scene to the current results of one photograph of the specimen (M14:
+    the owner picks which; by default the primary one)."""
     if template.name == "title":
         specimens, measured = _counts(session)
         return {"experiment": "e001", "specimens": specimens, "colour_measured": measured}
@@ -214,9 +222,13 @@ def current_bindings(session: Session, template: Template, item: Item | None) ->
         return {}
     if item is None:
         raise StudioError(f"the {template.label.lower()} needs a specimen")
-    mask = item.current_mask
+    photo = item.photo(photo_id)
+    if photo is None:
+        raise StudioError(f"No. {item.catalogue_number:03d} has no photograph {photo_id}")
+    mask = photo.current_mask
     bindings: dict[str, Any] = {
         "item": item.id,
+        "photo": photo.id,
         "mask_version": None,
         "colour_result": None,
         "print_result": None,
@@ -225,11 +237,11 @@ def current_bindings(session: Session, template: Template, item: Item | None) ->
     if mask is None or mask.status != "ok":
         return bindings
     bindings["mask_version"] = mask.version
-    r = item.current_result(COLOUR)
+    r = photo.current_result(COLOUR)
     if r is None or r.mask_id != mask.id or r.status != "ok":
         return bindings
     bindings["colour_result"] = r.id
-    s = item.current_result(STRUCTURE)
+    s = photo.current_result(STRUCTURE)
     if (
         s is not None
         and s.mask_id == mask.id
@@ -237,10 +249,44 @@ def current_bindings(session: Session, template: Template, item: Item | None) ->
         and (s.summary or {}).get("inputs") == {COLOUR: r.id}
     ):
         bindings["print_result"] = s.id
-    t = item.current_result(TEXTURE)
+    t = photo.current_result(TEXTURE)
     if t is not None and t.mask_id == mask.id and t.status == "ok":
         bindings["texture_result"] = t.id
     return bindings
+
+
+def pinned_photo(item: Item, b: Mapping[str, Any]) -> Photo | None:
+    """The photograph a scene's bindings name. Scenes pinned before M14 name none: they
+    showed the item's only photograph, which kept the item's id."""
+    pid = b.get("photo")
+    if pid is None:
+        return next((p for p in item.photos if p.id == item.id), item.primary_photo)
+    return next((p for p in item.photos if p.id == int(pid)), None)
+
+
+def specimen_bindings(session: Session, item: Item) -> dict[str, Any]:
+    """A specimen's similarity features pinned: the results of the photographs they come
+    from. A specimen without features is pinned like a single-specimen scene, so the
+    comparison can say what is missing."""
+    spec = sim.specimen_of(item)
+    if isinstance(spec, str):
+        return current_bindings(session, TEMPLATES["pattern"], item)
+    colour = session.get(AnalysisResult, spec.colour_result)
+    assert colour is not None
+    return {
+        "item": item.id,
+        "photo": colour.photo_id,
+        "mask_version": colour.mask.version,
+        "colour_result": spec.colour_result,
+        "colour_results": list(spec.colours),
+        "print_result": spec.print_result,
+        "texture_result": spec.texture_result,
+    }
+
+
+def _pinned_key(b: Mapping[str, Any]) -> tuple[Any, ...]:
+    colours = tuple(int(c) for c in b.get("colour_results") or [b["colour_result"]])
+    return (int(b["item"]), colours, b.get("print_result"), b.get("texture_result"))
 
 
 def _items(session: Session, template: Template, item_ids: list[int] | None) -> list[Item]:
@@ -258,19 +304,17 @@ def _items(session: Session, template: Template, item_ids: list[int] | None) -> 
 
 
 def multi_bindings(session: Session, template: Template, items: list[Item]) -> dict[str, Any]:
-    """Pins each specimen's results and the similarity snapshot that holds them all."""
-    pinned = [current_bindings(session, TEMPLATES["pattern"], item) for item in items]
+    """Pins each specimen's features (the results of the photographs they come from,
+    services/views.py) and the similarity snapshot that holds them all."""
+    pinned = [specimen_bindings(session, item) for item in items]
     snap_id: int | None = None
     try:
         snap = sim.snapshot(session, sim.DEFAULT_WEIGHTS)
     except ValueError:
         snap = None
     if snap is not None:
-        held = {(x["item"], x["colour"], x["print"], x["texture"]) for x in snap.inputs}
-        if all(
-            (b["item"], b["colour_result"], b["print_result"], b["texture_result"]) in held
-            for b in pinned
-        ):
+        held = {sim.input_key(x) for x in snap.inputs}
+        if all(b["print_result"] is not None and _pinned_key(b) in held for b in pinned):
             snap_id = snap.id
     return {"items": pinned, "snapshot": snap_id, "weights": dict(sim.DEFAULT_WEIGHTS)}
 
@@ -336,6 +380,7 @@ def add_scene(
     finding: str | None = None,
     recommendation: int | None = None,
     media: StudioMedia | None = None,
+    photo_id: int | None = None,
 ) -> Scene:
     template = TEMPLATES.get(template_name)
     if template is None:
@@ -354,7 +399,7 @@ def add_scene(
         item = session.get(Item, item_id) if item_id is not None else None
         if item_id is not None and item is None:
             raise StudioError(f"no specimen with id {item_id}")
-        bindings = current_bindings(session, template, item)
+        bindings = current_bindings(session, template, item, photo_id)
     scene = Scene(
         storyboard_id=board.id,
         position=max((s.position for s in board.scenes), default=-1) + 1,
@@ -418,7 +463,23 @@ def update_bindings(session: Session, scene: Scene) -> Scene:
     item = session.get(Item, int(str(item_id))) if item_id is not None else None
     if template.needs_item and item is None:
         raise StudioError("the specimen this scene shows no longer exists")
-    scene.bindings = current_bindings(session, template, item)
+    photo = None if item is None else pinned_photo(item, scene.bindings)
+    scene.bindings = current_bindings(session, template, item, None if photo is None else photo.id)
+    session.commit()
+    return scene
+
+
+def set_photo(session: Session, scene: Scene, photo_id: int) -> Scene:
+    """Show another photograph of the scene's specimen: pins that photograph's current
+    results (a single-specimen scene only)."""
+    template = TEMPLATES[scene.template]
+    if not template.needs_item or template.items[1]:
+        raise StudioError("only a scene of one specimen shows a chosen photograph")
+    item = session.get(Item, int(str(scene.bindings.get("item"))))
+    if item is None:
+        raise StudioError("the specimen this scene shows no longer exists")
+    scene.bindings = current_bindings(session, template, item, photo_id)
+    scene.storyboard.version += 1
     session.commit()
     return scene
 
@@ -511,11 +572,17 @@ def _resolve_item(session: Session, template: Template, b: dict[str, Any], out: 
         if value:
             out.token(key, str(value), "recorded", f"your record for {label}")
 
+    photo = pinned_photo(item, b)
+    if photo is None:
+        out.flag("broken", f"photograph {b.get('photo')} of {label} has been deleted")
+        return
+    if len(item.photos) > 1:
+        out.data["photo"] = {"id": photo.id, "kind": photo.kind, "primary": photo.is_primary}
     mv = b.get("mask_version")
     if mv is None:
         out.flag("missing", f"{label} is not isolated yet (§ 2)")
         return
-    mask = next((m for m in item.masks if m.version == int(mv)), None)
+    mask = next((m for m in photo.masks if m.version == int(mv)), None)
     if mask is None or mask.status != "ok":
         out.flag("broken", f"mask v{mv} of {label} no longer exists")
         return
@@ -526,10 +593,10 @@ def _resolve_item(session: Session, template: Template, b: dict[str, Any], out: 
         "version": mask.version,
         "coverage": coverage,
         "warnings": len(quality.get("warnings") or []),
-        "cutout": f"{base}/masks/{mask.version}/files/cutout",
-        "working": f"{base}/files/working",
-        "width": item.working_width,
-        "height": item.working_height,
+        "cutout": f"{base}/masks/{mask.version}/files/cutout{views.photo_query(photo)}",
+        "working": f"{base}/files/working{views.photo_query(photo)}",
+        "width": photo.working_width,
+        "height": photo.working_height,
     }
     msrc = f"{mask.method} v{mask.method_version} · mask v{mask.version}"
     out.token("coverage", _pct(coverage), "measured", msrc)
@@ -544,7 +611,7 @@ def _resolve_item(session: Session, template: Template, b: dict[str, Any], out: 
             "created_at": mask.created_at.isoformat(),
         }
     )
-    current = item.current_mask
+    current = photo.current_mask
     if current is not None and current.status == "ok" and current.version != mask.version:
         out.flag("stale", f"{label} has a newer mask (v{current.version}; pinned v{mask.version})")
     if out.data["mask"]["warnings"]:
@@ -558,7 +625,7 @@ def _resolve_item(session: Session, template: Template, b: dict[str, Any], out: 
             out.flag("missing", f"colour of {label} is not measured yet (§ 3)")
         return
     r = session.get(AnalysisResult, int(rid))
-    if r is None or r.item_id != item.id or r.status != "ok" or r.values is None:
+    if r is None or r.photo_id != photo.id or r.status != "ok" or r.values is None:
         out.flag("broken", f"colour result {rid} of {label} no longer exists")
         return
     v: dict[str, Any] = dict(r.values)
@@ -594,10 +661,10 @@ def _resolve_item(session: Session, template: Template, b: dict[str, Any], out: 
             "created_at": r.created_at.isoformat(),
         }
     )
-    latest = item.current_result(COLOUR)
+    latest = photo.current_result(COLOUR)
     if latest is not None and latest.id != r.id and latest.status == "ok":
         out.flag("stale", f"{label} has a newer colour measurement (result {latest.id})")
-    _resolve_print(session, template, b, item, label, mask.version, out)
+    _resolve_print(session, template, b, photo, label, mask.version, out)
 
 
 def _fmt(x: float | None, nd: int, suffix: str = "") -> str:
@@ -619,13 +686,13 @@ def _result_source(r: AnalysisResult, mask_version: int) -> dict[str, Any]:
 
 
 def _pinned(
-    session: Session, item: Item, rid: Any, analyzer: str, label: str, out: Resolved
+    session: Session, photo: Photo, rid: Any, analyzer: str, label: str, out: Resolved
 ) -> AnalysisResult | None:
     r = session.get(AnalysisResult, int(rid))
-    if r is None or r.item_id != item.id or r.analyzer != analyzer or r.status != "ok":
+    if r is None or r.photo_id != photo.id or r.analyzer != analyzer or r.status != "ok":
         out.flag("broken", f"{analyzer} result {rid} of {label} no longer exists")
         return None
-    latest = item.current_result(analyzer)
+    latest = photo.current_result(analyzer)
     if latest is not None and latest.id != r.id and latest.status == "ok":
         out.flag("stale", f"{label} has a newer {analyzer} measurement (result {latest.id})")
     return r
@@ -635,20 +702,20 @@ def _resolve_print(
     session: Session,
     template: Template,
     b: dict[str, Any],
-    item: Item,
+    photo: Photo,
     label: str,
     mask_version: int,
     out: Resolved,
 ) -> None:
     """Print structure and texture: required by the pattern template, optional elsewhere."""
-    base = f"/api/items/{item.id}/results"
+    base = f"/api/items/{photo.item_id}/results"
     sid, tid = b.get("print_result"), b.get("texture_result")
     if sid is None or tid is None:
         if template.needs_print:
             out.flag("missing", f"the print of {label} is not measured yet (§ 4)")
         return
-    s = _pinned(session, item, sid, STRUCTURE, label, out)
-    t = _pinned(session, item, tid, TEXTURE, label, out)
+    s = _pinned(session, photo, sid, STRUCTURE, label, out)
+    t = _pinned(session, photo, tid, TEXTURE, label, out)
     if s is None or t is None or s.values is None or t.values is None:
         return
     sv: dict[str, Any] = dict(s.values)
@@ -796,27 +863,24 @@ def _resolve_compare(
         colour = session.get(AnalysisResult, int(x["colour_result"]))
         cv: dict[str, Any] = dict(colour.values) if colour and colour.values is not None else {}
         samples: list[list[float]] = cv["samples"]["rows"] if cv else []
+        shown = colour.photo if colour is not None else item.primary_photo
         scene_items.append(
             {
-                "crop": _crop(samples, item.working_width, item.working_height),
+                "crop": _crop(samples, shown.working_width, shown.working_height),
                 "id": item.id,
                 "catalogue_number": item.catalogue_number,
                 "name": rec.name if rec else None,
-                "cutout": f"/api/items/{item.id}/masks/{mv}/files/cutout",
-                "width": item.working_width,
-                "height": item.working_height,
+                "cutout": views.cutout_url(shown, None if mv is None else int(mv)),
+                "width": shown.working_width,
+                "height": shown.working_height,
                 "palette": [
                     {"hex": p["hex"], "share": p["share"], "lab": p["lab"]}
                     for p in v["features"][i]["palette"]
                 ],
             }
         )
-        latest = sim.current_inputs(item)
-        if isinstance(latest, str) or (latest[0].id, latest[1].id, latest[2].id) != (
-            x.get("colour_result"),
-            x.get("print_result"),
-            x.get("texture_result"),
-        ):
+        latest = sim.specimen_of(item)
+        if isinstance(latest, str) or latest.key != _pinned_key(x):
             out.flag("stale", f"{label} has newer measurements than this comparison")
     threshold = float(v["threshold"]["value"])
     pairs = []
@@ -1037,16 +1101,16 @@ def _resolve_outfit(session: Session, b: dict[str, Any], out: Resolved) -> None:
         now = outfit_svc.fingerprint(outfit_svc.active_rule_set(session), pool)
     pieces = []
     for item in items:
-        mask = item.current_mask
+        photo = item.primary_photo
         rec_ = item.record
-        colour = item.current_result(COLOUR)
+        colour = photo.current_result(COLOUR)
         cv: dict[str, Any] = dict(colour.values) if colour and colour.values is not None else {}
         samples: list[list[float]] = cv["samples"]["rows"] if cv.get("samples") else []
         pieces.append(
             {
-                "crop": _crop(samples, item.working_width, item.working_height),
-                "width": item.working_width,
-                "height": item.working_height,
+                "crop": _crop(samples, photo.working_width, photo.working_height),
+                "width": photo.working_width,
+                "height": photo.working_height,
                 "id": item.id,
                 "catalogue_number": item.catalogue_number,
                 "name": rec_.name if rec_ else None,
@@ -1054,11 +1118,7 @@ def _resolve_outfit(session: Session, b: dict[str, Any], out: Resolved) -> None:
                 "category": rec_.category if rec_ else None,
                 "print_family": rec_.print_family if rec_ else None,
                 "hexes": hexes.get(item.id, []),
-                "cutout": (
-                    f"/api/items/{item.id}/masks/{mask.version}/files/cutout"
-                    if mask is not None and mask.status == "ok"
-                    else None
-                ),
+                "cutout": views.cutout_url(photo),
             }
         )
     out.data["outfit"] = {

@@ -11,12 +11,18 @@ from sqlalchemy import select
 
 from wardrobe_lab.analysis import correction
 from wardrobe_lab.api.deps import SessionDep, SettingsDep, StoreDep
-from wardrobe_lab.api.items import get_item_or_404
+from wardrobe_lab.api.items import (
+    PhotoParam,
+    get_item_or_404,
+    get_photo_or_404,
+    item_photo_or_404,
+)
 from wardrobe_lab.api.schemas import (
-    CardFromItem,
+    CardFromPhoto,
     CardOut,
     CardRect,
     CardValues,
+    PhotoRef,
     SessionCreate,
     SessionOut,
     SessionSuggestions,
@@ -34,6 +40,7 @@ def card_out(c: SessionCard) -> CardOut:
         version=c.version,
         source=c.source,
         source_item_id=c.source_item_id,
+        source_photo_id=c.source_photo_id,
         rect=CardRect.model_validate(c.rect),
         method=c.method,
         method_version=c.method_version,
@@ -54,7 +61,8 @@ def session_out(ps: PhotoSession) -> SessionOut:
         name=ps.name,
         notes=ps.notes,
         created_at=ps.created_at,
-        item_ids=sorted(i.id for i in ps.items),
+        photos=[PhotoRef.model_validate(sessions.photo_ref(p)) for p in ps.photos],
+        item_ids=sorted({p.item_id for p in ps.photos}),
         current_card=None if cur is None else card_out(cur),
         cards=[card_out(c) for c in sorted(ps.cards, key=lambda c: c.version)],
     )
@@ -98,10 +106,10 @@ def create_session(
     body: SessionCreate, db: SessionDep, background: BackgroundTasks, request: Request
 ) -> SessionOut:
     try:
-        ps = sessions.create(db, body.name, body.item_ids, body.notes)
+        ps = sessions.create(db, body.name, body.photo_ids, body.notes)
     except sessions.SessionError as exc:
         raise bad(exc) from exc
-    measure_after(background, request, [i.id for i in ps.items])
+    measure_after(background, request, sorted({p.item_id for p in ps.photos}))
     return session_out(ps)
 
 
@@ -124,7 +132,7 @@ def update_session(
     if "notes" in body.model_fields_set:
         ps.notes = body.notes
     try:
-        changed = sessions.set_items(db, ps, body.add, body.remove)
+        changed = sessions.set_photos(db, ps, body.add, body.remove)
     except sessions.SessionError as exc:
         raise bad(exc) from exc
     measure_after(background, request, changed)
@@ -144,14 +152,14 @@ def _after_card(
     card: SessionCard, ps: PhotoSession, background: BackgroundTasks, request: Request
 ) -> SessionOut:
     if card.status == "ok":
-        measure_after(background, request, [i.id for i in ps.items])
+        measure_after(background, request, sorted({p.item_id for p in ps.photos}))
     return session_out(ps)
 
 
 @router.post("/sessions/{session_id}/card", response_model=SessionOut)
-def card_from_item(
+def card_from_photo(
     session_id: int,
-    body: CardFromItem,
+    body: CardFromPhoto,
     db: SessionDep,
     store: StoreDep,
     background: BackgroundTasks,
@@ -160,16 +168,16 @@ def card_from_item(
     """Mark the grey card in one of the session's photographs. A refused card is stored
     with the reason and changes nothing else."""
     ps = get_or_404(db, session_id)
-    item = get_item_or_404(db, body.item_id)
-    if item.session_id != ps.id:
+    photo = get_photo_or_404(db, body.photo_id)
+    if photo.session_id != ps.id:
         raise HTTPException(
             http.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"No. {item.id:03d} is not in this session; add it first",
+            f"photograph {photo.id} (No. {photo.item_id:03d}) is not in this session; add it first",
         )
     r = body.rect
     try:
         card = sessions.set_card(
-            db, store, ps, correction.Rect(r.x, r.y, r.w, r.h), item_id=item.id
+            db, store, ps, correction.Rect(r.x, r.y, r.w, r.h), photo_id=photo.id
         )
     except sessions.SessionError as exc:
         raise bad(exc) from exc
@@ -219,10 +227,12 @@ def card_file(session_id: int, version: int, db: SessionDep, store: StoreDep) ->
 
 
 @router.get("/items/{item_id}/corrected", response_class=FileResponse)
-def corrected_file(item_id: int, db: SessionDep, store: StoreDep) -> FileResponse:
-    """The item's working image corrected with its session's current card."""
-    item = get_item_or_404(db, item_id)
-    corr = sessions.ensure_correction(db, store, item)
+def corrected_file(
+    item_id: int, db: SessionDep, store: StoreDep, photo: PhotoParam = None
+) -> FileResponse:
+    """A photograph's working image corrected with its session's current card."""
+    p = item_photo_or_404(get_item_or_404(db, item_id), photo)
+    corr = sessions.ensure_correction(db, store, p)
     if corr is None:
         raise HTTPException(http.HTTP_404_NOT_FOUND, "no accepted grey card for this photograph")
-    return FileResponse(store.corrected_path(item.id, corr.card_id), media_type="image/png")
+    return FileResponse(store.corrected_path(p, corr.card_id), media_type="image/png")

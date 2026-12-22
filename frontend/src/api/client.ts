@@ -3,6 +3,9 @@ import type { components } from "./schema";
 export type Schemas = components["schemas"];
 export type Health = Schemas["Health"];
 export type Item = Schemas["ItemOut"];
+export type Photo = Schemas["PhotoOut"];
+export type PhotoKind = Photo["kind"];
+export type ItemAggregate = Schemas["ItemAggregate"];
 export type ItemRecord = Schemas["RecordOut"];
 export type RecordUpdate = Schemas["RecordUpdate"];
 export type UploadResult = Schemas["UploadResult"];
@@ -173,6 +176,11 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
+/** `?photo=` for an item route: one of its photographs; none means the primary one. */
+function pq(photo?: number): string {
+  return photo === undefined ? "" : `?photo=${photo}`;
+}
+
 export const api = {
   health: (signal?: AbortSignal) => request<Health>("/health", { signal }),
   vocabulary: (signal?: AbortSignal) => request<Vocabulary>("/vocabulary", { signal }),
@@ -191,17 +199,27 @@ export const api = {
       body: JSON.stringify(update),
     }),
   deleteItem: (id: number) => request<void>(`/items/${id}`, { method: "DELETE" }),
-  getColour: (id: number, signal?: AbortSignal) =>
-    request<ColourResult>(`/items/${id}/colour`, { signal }),
-  runColour: (id: number, k: number | null) =>
-    request<ColourResult>(`/items/${id}/colour`, {
+  /** Another photograph of the same piece (M14): its back, or a close detail. */
+  addPhoto: (id: number, file: File, kind: PhotoKind) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("kind", kind);
+    return request<Item>(`/items/${id}/photos`, { method: "POST", body: form });
+  },
+  updatePhoto: (photoId: number, update: { kind?: PhotoKind; is_primary?: true }) =>
+    request<Item>(`/photos/${photoId}`, json("PATCH", update)),
+  deletePhoto: (photoId: number) => request<Item>(`/photos/${photoId}`, { method: "DELETE" }),
+  getColour: (id: number, signal?: AbortSignal, photo?: number) =>
+    request<ColourResult>(`/items/${id}/colour${pq(photo)}`, { signal }),
+  runColour: (id: number, k: number | null, photo?: number) =>
+    request<ColourResult>(`/items/${id}/colour${pq(photo)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ k }),
     }),
   methods: (signal?: AbortSignal) => request<Method[]>("/methods", { signal }),
-  getPrint: (id: number, signal?: AbortSignal) =>
-    request<PrintResult>(`/items/${id}/print`, { signal }),
+  getPrint: (id: number, signal?: AbortSignal, photo?: number) =>
+    request<PrintResult>(`/items/${id}/print${pq(photo)}`, { signal }),
   printIndex: (weights: Record<string, number> = {}, signal?: AbortSignal) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(weights)) q.append("weights", `${k}:${v}`);
@@ -243,12 +261,12 @@ export const api = {
       "/outfits/feedback",
       json("POST", { item_ids: itemIds, verdict, recommendation_id: recommendation }),
     ),
-  listMasks: (id: number, signal?: AbortSignal) =>
-    request<MaskDetail[]>(`/items/${id}/masks`, { signal }),
-  rerunIsolation: (id: number) =>
-    request<MaskDetail>(`/items/${id}/masks/auto`, { method: "POST" }),
-  correctMask: (id: number, correction: MaskCorrection) =>
-    request<MaskDetail>(`/items/${id}/masks`, {
+  listMasks: (id: number, signal?: AbortSignal, photo?: number) =>
+    request<MaskDetail[]>(`/items/${id}/masks${pq(photo)}`, { signal }),
+  rerunIsolation: (id: number, photo?: number) =>
+    request<MaskDetail>(`/items/${id}/masks/auto${pq(photo)}`, { method: "POST" }),
+  correctMask: (id: number, correction: MaskCorrection, photo?: number) =>
+    request<MaskDetail>(`/items/${id}/masks${pq(photo)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(correction),
@@ -259,8 +277,9 @@ export const api = {
     baseVersion: number | null,
     ops: MaskEditOp[],
     signal?: AbortSignal,
+    photo?: number,
   ): Promise<MaskPreview> => {
-    const res = await fetch(`/api/items/${id}/masks/edit/preview`, {
+    const res = await fetch(`/api/items/${id}/masks/edit/preview${pq(photo)}`, {
       method: "POST",
       signal,
       headers: { Accept: "image/png", "Content-Type": "application/json" },
@@ -274,18 +293,22 @@ export const api = {
       durationMs: Number(res.headers.get("X-Mask-Duration-Ms") ?? 0),
     };
   },
-  saveMaskEdit: (id: number, baseVersion: number | null, ops: MaskEditOp[]) =>
-    request<MaskDetail>(`/items/${id}/masks/edit`, {
+  saveMaskEdit: (id: number, baseVersion: number | null, ops: MaskEditOp[], photo?: number) =>
+    request<MaskDetail>(`/items/${id}/masks/edit${pq(photo)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ base_version: baseVersion, ops }),
     }),
-  confirmMask: (id: number, version: number) =>
-    request<MaskDetail>(`/items/${id}/masks/${version}/confirmation`, { method: "PUT" }),
-  withdrawConfirmation: (id: number, version: number) =>
-    request<MaskDetail>(`/items/${id}/masks/${version}/confirmation`, { method: "DELETE" }),
-  useMaskVersion: (id: number, version: number) =>
-    request<MaskDetail>(`/items/${id}/masks/current`, {
+  confirmMask: (id: number, version: number, photo?: number) =>
+    request<MaskDetail>(`/items/${id}/masks/${version}/confirmation${pq(photo)}`, {
+      method: "PUT",
+    }),
+  withdrawConfirmation: (id: number, version: number, photo?: number) =>
+    request<MaskDetail>(`/items/${id}/masks/${version}/confirmation${pq(photo)}`, {
+      method: "DELETE",
+    }),
+  useMaskVersion: (id: number, version: number, photo?: number) =>
+    request<MaskDetail>(`/items/${id}/masks/current${pq(photo)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ version }),
@@ -340,15 +363,16 @@ export const api = {
   listSessions: (signal?: AbortSignal) => request<PhotoSession[]>("/sessions", { signal }),
   sessionSuggestions: (signal?: AbortSignal) =>
     request<SessionSuggestions>("/sessions/suggestions", { signal }),
-  createSession: (name: string, itemIds: number[], notes: string | null = null) =>
-    request<PhotoSession>("/sessions", json("POST", { name, notes, item_ids: itemIds })),
+  /** A session of these photographs (ids of photographs, not specimens, since M14). */
+  createSession: (name: string, photoIds: number[], notes: string | null = null) =>
+    request<PhotoSession>("/sessions", json("POST", { name, notes, photo_ids: photoIds })),
   updateSession: (
     id: number,
     update: { name?: string; notes?: string | null; add?: number[]; remove?: number[] },
   ) => request<PhotoSession>(`/sessions/${id}`, json("PATCH", update)),
   deleteSession: (id: number) => request<void>(`/sessions/${id}`, { method: "DELETE" }),
-  cardFromItem: (id: number, itemId: number, rect: CardRect) =>
-    request<PhotoSession>(`/sessions/${id}/card`, json("POST", { item_id: itemId, rect })),
+  cardFromPhoto: (id: number, photoId: number, rect: CardRect) =>
+    request<PhotoSession>(`/sessions/${id}/card`, json("POST", { photo_id: photoId, rect })),
   cardFromUpload: (id: number, file: File, rect: CardRect) => {
     const form = new FormData();
     form.append("file", file, file.name);
@@ -382,4 +406,7 @@ export const api = {
   updateBindings: (id: number) =>
     request<Scene>(`/studio/scenes/${id}/update-bindings`, { method: "POST" }),
   deleteScene: (id: number) => request<void>(`/studio/scenes/${id}`, { method: "DELETE" }),
+  /** Show another photograph of the specimen on this scene (pinned to its results). */
+  setScenePhoto: (id: number, photoId: number) =>
+    request<Scene>(`/studio/scenes/${id}/photo`, json("PUT", { photo_id: photoId })),
 };

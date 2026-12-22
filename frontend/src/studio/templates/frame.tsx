@@ -38,6 +38,7 @@ export function provenanceText(scene: Scene, date: string): string {
     "The Wardrobe Lab",
     exp ? `Exp ${exp}` : null,
     scene.data.item ? `No. ${String(scene.data.item.catalogue_number).padStart(3, "0")}` : null,
+    scene.data.photo ? `${scene.data.photo.kind} photo` : null,
     provenanceKind(scene),
     ...scene.sources.map((s) => s.label),
     date,

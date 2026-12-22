@@ -17,7 +17,7 @@ from wardrobe_lab.api.schemas import (
     FindingsOut,
 )
 from wardrobe_lab.experiments import REGISTRY, ExperimentDef
-from wardrobe_lab.services import experiments, sessions
+from wardrobe_lab.services import experiments, sessions, views
 from wardrobe_lab.storage.models import Item
 
 router = APIRouter(tags=["experiments"])
@@ -68,7 +68,6 @@ def findings(
     items = sorted(session.scalars(select(Item)).unique().all(), key=lambda i: i.id)
     out_items = []
     for item in items:
-        mask = item.current_mask
         rec = item.record
         out_items.append(
             ExperimentItem(
@@ -76,11 +75,7 @@ def findings(
                 catalogue_number=item.catalogue_number,
                 name=rec.name if rec else None,
                 print_family=rec.print_family if rec else None,
-                cutout=(
-                    f"/api/items/{item.id}/masks/{mask.version}/files/cutout"
-                    if mask is not None and mask.status == "ok"
-                    else None
-                ),
+                cutout=views.cutout_url(item.primary_photo),
             )
         )
     return FindingsOut(

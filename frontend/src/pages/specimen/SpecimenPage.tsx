@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type Item } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
 import { Rule } from "../../design";
@@ -7,6 +7,9 @@ import { DeleteSpecimen } from "./DeleteSpecimen";
 import { ColourSection } from "./colour/ColourSection";
 import { IsolationSection } from "./isolation/IsolationSection";
 import { NeighboursSection } from "./neighbours/NeighboursSection";
+import { AggregateSection } from "./photos/AggregateSection";
+import { PhotoStrip } from "./photos/PhotoStrip";
+import { photoLabel, photoView, selectedPhoto } from "./photos/photos";
 import { PrintSection } from "./print/PrintSection";
 import { Provenance } from "./Provenance";
 import { RecordForm } from "./RecordForm";
@@ -16,6 +19,8 @@ export function SpecimenPage() {
   const navigate = useNavigate();
   const [item, reload, replaceItem] = useAsync((s) => api.getItem(id, s), `item-${id}`);
   const [vocab] = useAsync((s) => api.vocabulary(s), "vocabulary");
+  const [params, setParams] = useSearchParams();
+  const wanted = Number(params.get("photo")) || null;
 
   if (!Number.isInteger(id) || id <= 0) return <NotFound />;
   if (item.state === "loading" || item.state === "idle")
@@ -30,6 +35,19 @@ export function SpecimenPage() {
     );
 
   const data: Item = item.data;
+  const photo = selectedPhoto(data, wanted);
+  // The sections below show the selected photograph; `photoId` is undefined for the primary.
+  const view = photoView(data, photo);
+  const photoId = photo.is_primary ? undefined : photo.id;
+  const several = data.photos.length > 1;
+  // `from`: the specimen as just returned by a change (add, remove), else as shown.
+  const select = (pid: number, from: Item = data) => {
+    const next = new URLSearchParams(params);
+    const p = from.photos.find((x) => x.id === pid);
+    if (!p || p.is_primary) next.delete("photo");
+    else next.set("photo", String(pid));
+    setParams(next, { replace: true });
+  };
   return (
     <article className="flex flex-col gap-12 py-12">
       <header className="flex flex-col gap-2">
@@ -46,16 +64,16 @@ export function SpecimenPage() {
         <figure className="flex flex-col gap-3">
           <div className="flex items-center justify-center bg-ivory-deep p-8">
             <img
-              src={data.files.working}
-              alt={`${displayName(data)}, working image`}
+              src={view.files.working}
+              alt={`${displayName(data)}, ${several ? `${photoLabel(photo)}, ` : ""}working image`}
               className="max-h-[78vh] max-w-full object-contain"
-              width={data.provenance.working_width}
-              height={data.provenance.working_height}
+              width={view.provenance.working_width}
+              height={view.provenance.working_height}
             />
           </div>
           <figcaption className="font-mono text-label text-taupe">
-            Working image · {data.provenance.working_width} × {data.provenance.working_height} px ·
-            normalisation v{data.provenance.normalise_version}
+            {several && `${photoLabel(photo)} · `}Working image · {view.provenance.working_width} ×{" "}
+            {view.provenance.working_height} px · normalisation v{view.provenance.normalise_version}
           </figcaption>
         </figure>
         <div className="flex flex-col gap-12">
@@ -69,13 +87,29 @@ export function SpecimenPage() {
               return saved;
             }}
           />
-          <Provenance item={data} />
+          <Provenance item={view} />
         </div>
       </div>
 
-      <IsolationSection item={data} onChanged={reload} />
-      <ColourSection item={data} onChanged={reload} />
-      <PrintSection item={data} onChanged={reload} />
+      <PhotoStrip item={data} selected={photo} onSelect={select} onChanged={replaceItem} />
+      {several && <AggregateSection item={data} />}
+
+      {several && (
+        <p className="label border-l-2 border-oxblood pl-4 text-black" data-testid="sections-photo">
+          § 2–4 show {photoLabel(photo)}
+          {photo.is_primary ? " (primary)" : ""}: isolated and measured on its own.
+        </p>
+      )}
+      <div key={photo.id} className="flex flex-col gap-12">
+        <IsolationSection item={view} onChanged={reload} photoId={photoId} />
+        <ColourSection item={view} onChanged={reload} photoId={photoId} />
+        <PrintSection
+          item={view}
+          onChanged={reload}
+          photoId={photoId}
+          inCollection={photo.id === data.aggregate.print_photo_id}
+        />
+      </div>
       <NeighboursSection item={data} />
 
       <Rule />

@@ -1,4 +1,4 @@
-"""Run the registered analyzers on an item's current mask and store the results.
+"""Run the registered analyzers on a photograph's current mask and store the results.
 
 A stored result is reused when analyzer, version, params and mask version all match
 (a mask version's file never changes); otherwise the analyzer runs again. The SHA-256
@@ -31,7 +31,7 @@ import wardrobe_lab.analysis.texture  # noqa: F401  (registers texture.glcm_fft)
 from wardrobe_lab.analysis import base
 from wardrobe_lab.services import isolation, sessions
 from wardrobe_lab.storage.files import FileStore, MaskFileKind
-from wardrobe_lab.storage.models import AnalysisResult, Item, ItemCorrection
+from wardrobe_lab.storage.models import AnalysisResult, ItemCorrection, Photo
 
 _LOCK = threading.Lock()
 KEEP = object()  # sentinel: keep the owner's previous overrides
@@ -47,38 +47,36 @@ def _png(arr: NDArray[np.uint8]) -> bytes:
     return buf.getvalue()
 
 
-def input_hash(store: FileStore, item: Item, corr: ItemCorrection | None = None) -> str:
+def input_hash(store: FileStore, photo: Photo, corr: ItemCorrection | None = None) -> str:
     """SHA-256 of the image analysed (the corrected one, if any) and the mask file."""
-    mask = item.current_mask
+    mask = photo.current_mask
     assert mask is not None
     h = hashlib.sha256()
-    image = (
-        store.working_path(item.id) if corr is None else store.corrected_path(item.id, corr.card_id)
-    )
+    image = store.working_path(photo) if corr is None else store.corrected_path(photo, corr.card_id)
     h.update(image.read_bytes())
-    h.update(store.mask_path(item.id, mask.version, MaskFileKind.MASK).read_bytes())
+    h.update(store.mask_path(photo, mask.version, MaskFileKind.MASK).read_bytes())
     return h.hexdigest()
 
 
-def _make_current(item: Item, result: AnalysisResult) -> None:
-    for r in item.results:
+def _make_current(photo: Photo, result: AnalysisResult) -> None:
+    for r in photo.results:
         if r.analyzer == result.analyzer:
             r.is_current = r is result
 
 
-def analyse_item(
+def analyse_photo(
     session: Session,
     store: FileStore,
-    item: Item,
+    photo: Photo,
     *,
     names: list[str] | None = None,
     overrides: Mapping[str, Mapping[str, Any] | None] | None = None,
 ) -> list[AnalysisResult]:
-    """Analyse the item's current mask. `overrides[name]` = None resets to automatic;
+    """Analyse the photograph's current mask. `overrides[name]` = None resets to automatic;
     a missing name keeps the owner's previous overrides for that analyzer."""
-    mask = item.current_mask
+    mask = photo.current_mask
     if mask is None or mask.status != "ok":
-        raise AnalysisError("the item has no usable mask yet; isolate it first")
+        raise AnalysisError("the photograph has no usable mask yet; isolate it first")
     if mask.confirmed_at is None:
         raise AnalysisError(
             "the garment isolation is not confirmed; review and confirm the mask first"
@@ -87,17 +85,17 @@ def analyse_item(
     with _LOCK:
         # The session's grey-card correction, if any: measured on the corrected image, with
         # the mask from the uncorrected one (sessions.py).
-        corr = sessions.ensure_correction(session, store, item)
+        corr = sessions.ensure_correction(session, store, photo)
         if corr is None:
-            pixels, _ = isolation.load_working(store, item.id)
+            pixels, _ = isolation.load_working(store, photo)
         else:
             pixels, _ = sessions.load_corrected(store, corr)
         corr_id = None if corr is None else corr.id
-        mask_arr = isolation.load_mask(store, item.id, mask.version)
-        ihash = input_hash(store, item, corr)
+        mask_arr = isolation.load_mask(store, photo, mask.version)
+        ihash = input_hash(store, photo, corr)
         wanted = None if names is None else base.with_dependents(names)
         for analyzer in base.ordered(wanted):
-            previous = item.current_result(analyzer.name)
+            previous = photo.current_result(analyzer.name)
             given = (overrides or {}).get(analyzer.name, KEEP)
             if given is KEEP:
                 owner = dict(previous.overrides or {}) if previous is not None else {}
@@ -108,13 +106,13 @@ def analyse_item(
             except ValueError as exc:
                 raise AnalysisError(str(exc)) from exc
             phash = base.params_hash(params)
-            upstream, missing = _upstream(item, analyzer, mask.id)
+            upstream, missing = _upstream(photo, analyzer, mask.id)
             inputs = {name: u.result_id for name, u in upstream.items()}
             # Reuse needs the same input results too; params_hash stays the parameters' hash.
             cached = next(
                 (
                     r
-                    for r in item.results
+                    for r in photo.results
                     if r.analyzer == analyzer.name
                     and r.version == analyzer.version
                     and r.params_hash == phash
@@ -125,7 +123,7 @@ def analyse_item(
                 None,
             )
             if cached is not None:
-                _make_current(item, cached)
+                _make_current(photo, cached)
                 session.commit()
                 out.append(cached)
                 continue
@@ -146,7 +144,8 @@ def analyse_item(
             if analyzer.requires:
                 summary = {**(summary or {}), "inputs": inputs}
             result = AnalysisResult(
-                item_id=item.id,
+                item_id=photo.item_id,
+                photo_id=photo.id,
                 mask_id=mask.id,
                 analyzer=analyzer.name,
                 version=analyzer.version,
@@ -164,23 +163,23 @@ def analyse_item(
                 correction_id=corr_id,
             )
             session.add(result)
-            item.results.append(result)
+            photo.results.append(result)
             session.flush()
             for name, arr in measured.artefacts.items():
-                store.write_artefact(item.id, result.id, name, _png(arr))
-            _make_current(item, result)
+                store.write_artefact(photo.item_id, result.id, name, _png(arr))
+            _make_current(photo, result)
             session.commit()
             out.append(result)
     return out
 
 
 def _upstream(
-    item: Item, analyzer: base.Analyzer, mask_id: int
+    photo: Photo, analyzer: base.Analyzer, mask_id: int
 ) -> tuple[dict[str, base.Upstream], str | None]:
     """Current results this analyzer requires, or the reason it cannot run."""
     out: dict[str, base.Upstream] = {}
     for dep in analyzer.requires:
-        r = item.current_result(dep)
+        r = photo.current_result(dep)
         if r is None or r.mask_id != mask_id:
             return out, f"needs a {dep} result for this mask first"
         if r.status != "ok" or r.values is None:
@@ -189,14 +188,14 @@ def _upstream(
     return out, None
 
 
-def needs_analysis(item: Item) -> bool:
-    mask = item.current_mask
+def needs_analysis(photo: Photo) -> bool:
+    mask = photo.current_mask
     if mask is None or mask.status != "ok" or mask.confirmed_at is None:
         return False
-    card = item.current_card
+    card = photo.current_card
     want_card = None if card is None else card.id
     for analyzer in base.ordered():
-        r = item.current_result(analyzer.name)
+        r = photo.current_result(analyzer.name)
         if r is None or r.mask_id != mask.id:
             return True
         if (None if r.correction is None else r.correction.card_id) != want_card:
@@ -205,7 +204,7 @@ def needs_analysis(item: Item) -> bool:
             current = {
                 dep: d.id
                 for dep in analyzer.requires
-                if (d := item.current_result(dep)) is not None
+                if (d := photo.current_result(dep)) is not None
             }
             if (r.summary or {}).get("inputs", {}) != current:
                 return True
@@ -219,20 +218,20 @@ def process_pending(
     *,
     confirm_auto: bool = False,
 ) -> int:
-    """Isolate items without a mask, then analyse items whose confirmed mask has missing
-    or stale analysis. Runs in the background after uploads and mask changes. Returns
-    items analysed. `confirm_auto` (Settings.confirm_auto_isolation, fixtures only)
-    confirms new automatic masks."""
+    """Isolate photographs without a mask, then analyse those whose confirmed mask has
+    missing or stale analysis, for every item or these ones. Runs in the background after
+    uploads and mask changes. Returns how many photographs were analysed. `confirm_auto`
+    (Settings.confirm_auto_isolation, fixtures only) confirms new automatic masks."""
     isolation.isolate_missing(factory, store, item_ids)
     if confirm_auto:
         isolation.confirm_automatic(factory, item_ids)
     done = 0
     with factory() as session:
-        stmt = select(Item).order_by(Item.id)
+        stmt = select(Photo).order_by(Photo.id)
         if item_ids is not None:
-            stmt = stmt.where(Item.id.in_(item_ids))
-        for item in session.scalars(stmt).unique().all():
-            if needs_analysis(item):
-                analyse_item(session, store, item)
+            stmt = stmt.where(Photo.item_id.in_(item_ids))
+        for photo in session.scalars(stmt).unique().all():
+            if needs_analysis(photo):
+                analyse_photo(session, store, photo)
                 done += 1
     return done
