@@ -29,9 +29,9 @@ import wardrobe_lab.analysis.colour
 import wardrobe_lab.analysis.print_structure
 import wardrobe_lab.analysis.texture  # noqa: F401  (registers texture.glcm_fft)
 from wardrobe_lab.analysis import base
-from wardrobe_lab.services import isolation
+from wardrobe_lab.services import isolation, sessions
 from wardrobe_lab.storage.files import FileStore, MaskFileKind
-from wardrobe_lab.storage.models import AnalysisResult, Item
+from wardrobe_lab.storage.models import AnalysisResult, Item, ItemCorrection
 
 _LOCK = threading.Lock()
 KEEP = object()  # sentinel: keep the owner's previous overrides
@@ -47,11 +47,15 @@ def _png(arr: NDArray[np.uint8]) -> bytes:
     return buf.getvalue()
 
 
-def input_hash(store: FileStore, item: Item) -> str:
+def input_hash(store: FileStore, item: Item, corr: ItemCorrection | None = None) -> str:
+    """SHA-256 of the image analysed (the corrected one, if any) and the mask file."""
     mask = item.current_mask
     assert mask is not None
     h = hashlib.sha256()
-    h.update(store.working_path(item.id).read_bytes())
+    image = (
+        store.working_path(item.id) if corr is None else store.corrected_path(item.id, corr.card_id)
+    )
+    h.update(image.read_bytes())
     h.update(store.mask_path(item.id, mask.version, MaskFileKind.MASK).read_bytes())
     return h.hexdigest()
 
@@ -77,9 +81,16 @@ def analyse_item(
         raise AnalysisError("the item has no usable mask yet; isolate it first")
     out: list[AnalysisResult] = []
     with _LOCK:
-        pixels, _ = isolation.load_working(store, item.id)
+        # The session's grey-card correction, if any: measured on the corrected image, with
+        # the mask from the uncorrected one (sessions.py).
+        corr = sessions.ensure_correction(session, store, item)
+        if corr is None:
+            pixels, _ = isolation.load_working(store, item.id)
+        else:
+            pixels, _ = sessions.load_corrected(store, corr)
+        corr_id = None if corr is None else corr.id
         mask_arr = isolation.load_mask(store, item.id, mask.version)
-        ihash = input_hash(store, item)
+        ihash = input_hash(store, item, corr)
         wanted = None if names is None else base.with_dependents(names)
         for analyzer in base.ordered(wanted):
             previous = item.current_result(analyzer.name)
@@ -104,6 +115,7 @@ def analyse_item(
                     and r.version == analyzer.version
                     and r.params_hash == phash
                     and r.mask_id == mask.id
+                    and r.correction_id == corr_id
                     and (r.summary or {}).get("inputs", {}) == inputs
                 ),
                 None,
@@ -145,6 +157,7 @@ def analyse_item(
                 artefacts=sorted(measured.artefacts),
                 duration_ms=measured.duration_ms,
                 is_current=False,
+                correction_id=corr_id,
             )
             session.add(result)
             item.results.append(result)
@@ -176,9 +189,13 @@ def needs_analysis(item: Item) -> bool:
     mask = item.current_mask
     if mask is None or mask.status != "ok":
         return False
+    card = item.current_card
+    want_card = None if card is None else card.id
     for analyzer in base.ordered():
         r = item.current_result(analyzer.name)
         if r is None or r.mask_id != mask.id:
+            return True
+        if (None if r.correction is None else r.correction.card_id) != want_card:
             return True
         if analyzer.requires:
             current = {

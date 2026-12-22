@@ -51,6 +51,12 @@ export type TraceRule = Schemas["TraceRule"];
 export type RulesPreview = Schemas["PreviewOut"];
 export type Evaluation = Schemas["EvaluationOut"];
 export type FeedbackVerdict = Schemas["FeedbackIn"]["verdict"];
+export type PhotoSession = Schemas["SessionOut"];
+export type SessionCard = Schemas["CardOut"];
+export type CardRect = Schemas["CardRect"];
+export type SessionSuggestions = Schemas["SessionSuggestions"];
+export type Basis = Schemas["Basis"];
+export type BasisMix = Schemas["BasisMix"];
 
 /** Similarity weights and the owner's near-duplicate threshold; unset values use defaults. */
 export interface SimilarityParams {
@@ -270,6 +276,24 @@ export const api = {
     const form = new FormData();
     form.append("file", file, name);
     return request<Media>("/studio/media", { method: "POST", body: form });
+  },
+  listSessions: (signal?: AbortSignal) => request<PhotoSession[]>("/sessions", { signal }),
+  sessionSuggestions: (signal?: AbortSignal) =>
+    request<SessionSuggestions>("/sessions/suggestions", { signal }),
+  createSession: (name: string, itemIds: number[], notes: string | null = null) =>
+    request<PhotoSession>("/sessions", json("POST", { name, notes, item_ids: itemIds })),
+  updateSession: (
+    id: number,
+    update: { name?: string; notes?: string | null; add?: number[]; remove?: number[] },
+  ) => request<PhotoSession>(`/sessions/${id}`, json("PATCH", update)),
+  deleteSession: (id: number) => request<void>(`/sessions/${id}`, { method: "DELETE" }),
+  cardFromItem: (id: number, itemId: number, rect: CardRect) =>
+    request<PhotoSession>(`/sessions/${id}/card`, json("POST", { item_id: itemId, rect })),
+  cardFromUpload: (id: number, file: File, rect: CardRect) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    for (const [k, v] of Object.entries(rect)) form.append(k, String(v));
+    return request<PhotoSession>(`/sessions/${id}/card/upload`, { method: "POST", body: form });
   },
   deleteMedia: (id: number) => request<void>(`/studio/media/${id}`, { method: "DELETE" }),
   createRender: (body: RenderCreate) => request<Render>("/studio/renders", json("POST", body)),

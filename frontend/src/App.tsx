@@ -8,6 +8,7 @@ import { ArchivePage } from "./pages/archive/ArchivePage";
 import { MethodsPage } from "./pages/methods/MethodsPage";
 import { OutfitsPage } from "./pages/outfits/OutfitsPage";
 import { RulesPage } from "./pages/outfits/RulesPage";
+import { SessionsPage } from "./pages/sessions/SessionsPage";
 import { Placeholder } from "./pages/Placeholder";
 import { experimentRoutes } from "./experiments";
 
@@ -19,6 +20,7 @@ const BUILT = new Set([
   "/studio",
   "/similarity",
   "/outfits",
+  "/sessions",
   ...experimentRoutes.map((r) => r.path),
 ]);
 import { ComparePage } from "./pages/similarity/ComparePage";
@@ -81,6 +83,7 @@ export function App() {
         <Route path="/similarity/compare/:a/:b" element={<ComparePage />} />
         <Route path="/outfits" element={<OutfitsPage />} />
         <Route path="/outfits/rules" element={<RulesPage />} />
+        <Route path="/sessions" element={<SessionsPage />} />
         {experimentRoutes.map(({ path, page: Page }) => (
           <Route key={path} path={path} element={<Page />} />
         ))}

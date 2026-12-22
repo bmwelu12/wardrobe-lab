@@ -13,6 +13,7 @@ from wardrobe_lab.api import (
     masks,
     meta,
     renders,
+    sessions,
     similarity,
     studio,
     studio_media,
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(renders.router, prefix="/api")
     app.include_router(experiments.router, prefix="/api")
     app.include_router(styling.router, prefix="/api")
+    app.include_router(sessions.router, prefix="/api")
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory(engine)

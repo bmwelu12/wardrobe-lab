@@ -159,10 +159,22 @@ class ItemAnalysis(BaseModel):
     print: PrintSummary
 
 
+class ItemSession(BaseModel):
+    """The photo session the photograph is in (recorded by the owner) and whether its grey
+    card has been accepted."""
+
+    id: int
+    name: str
+    corrected: bool
+
+
 class ItemOut(BaseModel):
     id: int
     catalogue_number: int
     created_at: datetime
+    # The day the photograph was taken, read from the original's EXIF; never the time.
+    captured_on: date | None = None
+    session: ItemSession | None = None
     record: RecordOut
     provenance: ItemProvenance
     files: ItemFiles
@@ -215,6 +227,20 @@ class ColourValues(BaseModel):
     samples: ColourSamples
 
 
+class Basis(BaseModel):
+    """How the image a result was measured on was prepared (a fact about the file)."""
+
+    kind: Literal["corrected", "as_photographed"]
+    label: str
+    session_id: int | None = None
+    session_name: str | None = None
+    card_id: int | None = None
+    card_version: int | None = None
+    correction_id: int | None = None
+    gains: list[float] | None = None
+    clipped_share: float | None = None
+
+
 class ResultProvenance(BaseModel):
     analyzer: str
     version: str
@@ -223,6 +249,7 @@ class ResultProvenance(BaseModel):
     overrides: dict[str, object] | None
     input_hash: str
     mask_version: int
+    basis: Basis
     duration_ms: int
     created_at: datetime
 
@@ -889,6 +916,15 @@ class SimilarityItem(BaseModel):
     palette: list[Swatch]
 
 
+class BasisMix(BaseModel):
+    """Which specimens were measured on grey-card-corrected images (facts about the files)."""
+
+    corrected: list[int]
+    as_photographed: list[int]
+    mixed: bool
+    note: str | None
+
+
 class SimilarityExcluded(BaseModel):
     item_id: int
     catalogue_number: int
@@ -961,6 +997,7 @@ class SimilarityOut(BaseModel):
     threshold: SimilarityThreshold | None = None
     near_duplicates: list[SimilarityPair] = []
     map: SimilarityMap | None = None
+    basis: BasisMix | None = None
 
 
 class Neighbour(BaseModel):
@@ -1135,6 +1172,7 @@ class FindingsOut(BaseModel):
     profile: Profile
     items: list[ExperimentItem]
     excluded: list[ExperimentExcluded]
+    basis: BasisMix
 
 
 class InsightExperiment(BaseModel):
@@ -1380,3 +1418,93 @@ class RenderOut(BaseModel):
 
 class FramesIn(BaseModel):
     received: int
+
+
+# --- photo sessions and grey-card correction (M13) ----------------------------------------
+
+
+class CardRect(BaseModel):
+    """The grey card's rectangle on the working image, in pixels."""
+
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    w: int = Field(gt=0)
+    h: int = Field(gt=0)
+
+
+class CardValues(BaseModel):
+    """What the card check measured (statement kind: measured)."""
+
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    patch: dict[str, int]
+    mean_srgb: list[float]
+    mean_linear: list[float]
+    mean_lab: list[float]
+    l_sd: float
+    clipped_share: float
+    block_spread: float
+    white_balance: list[float]
+    exposure: float
+    gains: list[float]
+    target_l_star: float
+
+
+class CardOut(BaseModel):
+    id: int
+    version: int
+    source: Literal["item", "upload"]
+    source_item_id: int | None
+    rect: CardRect
+    method: str
+    method_version: str
+    params: dict[str, Any]
+    status: Literal["ok", "refused"]
+    refusal_reason: str | None
+    values: CardValues | None
+    is_current: bool
+    created_at: datetime
+    file: str
+
+
+class SessionOut(BaseModel):
+    """A photo session: photographs the owner says were taken in the same light (recorded)."""
+
+    id: int
+    kind: Literal[StatementKind.RECORDED] = StatementKind.RECORDED
+    name: str
+    notes: str | None
+    created_at: datetime
+    item_ids: list[int]
+    current_card: CardOut | None
+    cards: list[CardOut]
+
+
+class SessionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+    item_ids: list[int] = Field(default_factory=list)
+
+
+class SessionUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    notes: str | None = Field(default=None, max_length=2000)
+    add: list[int] = Field(default_factory=list)
+    remove: list[int] = Field(default_factory=list)
+
+
+class CardFromItem(BaseModel):
+    item_id: int
+    rect: CardRect
+
+
+class SessionSuggestionGroup(BaseModel):
+    captured_on: date
+    item_ids: list[int]
+
+
+class SessionSuggestions(BaseModel):
+    """Photographs in no session, grouped by the capture date read from each original.
+    A suggestion: nothing is grouped until the owner says so."""
+
+    groups: list[SessionSuggestionGroup]
+    undated: list[int]

@@ -2,6 +2,17 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.13.0 — M13: photo sessions and grey-card colour correction
+
+New method: `colour.correction` 1.0.0. No existing analyzer version changed: photographs in no session, or in a session without an accepted card, measure exactly as before.
+
+- Photo sessions (Sessions page, `/api/sessions`): you group photographs taken in the same light. The capture date (day only) is read from each original's EXIF and suggests groups; older uploads are read on first visit.
+- Grey card: mark an 18 % grey card in one of the session's photographs, or in a separate photo of the card. It is checked for size, clipping, darkness, uniformity and evenness, and refused with the reason if it fails; a refused card leaves the previous one in use. Each attempt is a new card version.
+- `colour.correction` 1.0.0: per-channel gains in linear RGB make the card neutral, and an exposure scale brings it to L* 50. Every photograph in the session gets a corrected working image; colour, print and texture are measured on it, and isolation stays on the uncorrected image, so masks do not change. Tests: neutral patches within ΔE00 1.41 under a warm tungsten cast and 1.35 under cool shade (threshold 2); coloured median 7.7 → 0.28 and 6.3 → 0.24 (threshold 3).
+- Every result's provenance has a `basis`: *colour-corrected (session, card version, card photo)* or *as photographed*, shown in the Specimen page method lines. Similarity and Experiment 001 return a `basis` summary and say when a collection mixes the two. Specimen provenance shows the capture date and session.
+- `make reproduce` re-runs each accepted card's check and re-applies its gains pixel by pixel; `export-methods` and the Methods page list `colour.correction` with its parameters and limitations.
+- Migration 0008 (`photo_sessions`, `session_cards`, `item_corrections`; new item and result columns). It keeps `items` on AUTOINCREMENT and puts back SQLite's counter of the largest id ever used after rebuilding the table, so catalogue numbers are still never reused, also after the last item was deleted (`tests/test_migration_data.py` upgrades a database with data from 0007).
+
 ## 0.12.0 — M12: method fixes from Phase 1
 
 Method versions changed: `texture.glcm_fft` 1.0.0 → 1.1.0, `features` and `similarity` 1.0.0 → 1.1.0, `e001` 1.0.0 → 1.1.0. Run `make remeasure` to bring stored results up to date. Old results are kept, and the report shows every value and finding before → after.

@@ -114,9 +114,21 @@ So that measurements are comparable across photos taken at different distances a
 
 1. Apply EXIF orientation; convert to sRGB (embedded ICC profile honoured via Pillow `ImageCms`, otherwise assumed sRGB); drop alpha onto white.
 2. Resize so the long side is **1024 px** (`INTER_AREA`). Record the scale factor. Smaller images are never upscaled; they are flagged `low_resolution`.
-3. Optional grey-world white balance, **off by default** (it would distort the colours the experiment measures). If the owner photographs a grey card, a card-based correction can be enabled per session (later phase).
+3. No white balance at this step (grey-world would distort the colours the experiment measures). Photographs in a photo session with an accepted grey card are corrected afterwards: see "Photo sessions and colour correction".
 
 Scale-dependent metrics (motif size, motif density) are also reported relative to the item's bounding box, since a scarf photographed close up and a coat photographed whole differ in physical scale. This limitation is stated on the Methods page.
+
+### Photo sessions and colour correction (`colour.correction`, v1.0.0)
+
+Photographs taken in different light differ in colour for reasons that have nothing to do with the garments. M13 corrects that with an 18 % grey card, per *photo session* (`services/sessions.py`, `analysis/correction.py`).
+
+- **Sessions are recorded.** The owner says which photographs share a light. The capture *date* is read from each original's EXIF (DateTimeOriginal, else DateTimeDigitized, else DateTime) at upload, or lazily for older uploads, and photographs in no session are grouped by date as a suggestion. Nothing is grouped without the owner. The time and place are never stored.
+- **The card is measured.** The owner draws a rectangle on the card, in one of the session's photographs or in a separate card photo (normalised like any upload). The inner 70 % of the rectangle is checked: at least 16 px a side, under 0.5 % of pixels clipped (≥ 250 or ≤ 5 in any channel), L* ≥ 15, L* SD ≤ 4, and luminance of a 3 × 3 grid of blocks within 6 % of the mean. A failing card is stored as refused with the reason, and the previous accepted card, if any, stays current. Each attempt is a new card version (`session_cards`).
+- **The correction.** In sRGB's linear RGB, with the card's mean `m` and luminance `Y`: white balance `w_c = Y / m_c`, exposure `e = Y_t / Y` with `Y_t = 0.1842` (L* 50), gains `g_c = e · w_c`. The gains multiply every pixel of each working image in the session, which is re-encoded to sRGB and stored as `items/<id>/corrected_c<card>.png` (`item_corrections`, with its SHA-256 and the share of pixels the correction clipped).
+- **What uses it.** Isolation always runs on the uncorrected working image, so masks never change because of a card (P5). Colour, print and texture run on the corrected image when the item's session has an accepted card. Each result stores its `correction_id`, which joins the reuse key. A new card, or moving a photograph into or out of a session, re-measures the photographs affected.
+- **Labels.** Every result's provenance has a `basis`: *colour-corrected (session …, card v…, No. … / card photo)* or *as photographed*. Similarity and Experiment 001 return a `basis` summary of their specimens and a note when a collection mixes the two.
+- **Validation** (`tests/test_correction.py`, thresholds fixed before the first run): a chart of 18 coloured and 6 neutral patches under a warm tungsten cast (1.05, 0.80, 0.50) and a cool shade cast (0.70, 0.80, 0.98). After correction the neutral patches are within ΔE00 2 of their true values (measured: 1.41 and 1.35 at worst), every coloured patch is closer than before, and the coloured median is ≤ 3 (measured: 0.28 and 0.24, from 7.7 and 6.3). End to end (`tests/test_sessions_api.py`): a leopard print photographed under the warm cast measures within ΔE00 2.5 of the neutral photograph in every palette cluster after correction.
+- **Limits** (also on the Methods page): a diagonal correction in sRGB linear RGB, not the camera's own space, so it neutralises the card exactly and other colours less so in light far from daylight; one card corrects one light; the exposure scale assumes the card and garment are lit alike; highlights already clipped stay clipped.
 
 ### Segmentation (`segmentation.grabcut`, v1)
 
@@ -290,7 +302,10 @@ rules:
 | `scenes` | id, storyboard_id, position, template, duration_ms (0.1 s steps), entrance, transition (`cut`/`dissolve`/`wipe`), text_json (owner's words), bindings_json (pinned references), media_id, trim_in_ms, trim_out_ms, mute |
 | `studio_media` (your footage) | id, sha256 (unique), kind (`video`/`photo`/`audio`), original_filename, original_ext, duration_ms, width, height, has_audio, had_location, created_at |
 | `studio_exports` | id, storyboard_id, storyboard_version, kind (`mp4`), scope (`board`/`scene`), scene_id, format, settings (the frame plan), manifest, status (`receiving`/`encoding`/`done`/`failed`), progress, error, files, created_at, finished_at |
-| `analysis_results` (measured) | id, item_id, mask_id, analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
+| `photo_sessions` (recorded) | id, name, notes, created_at. Items carry `session_id`, `captured_on` (date only) and `captured_on_checked` |
+| `session_cards` (measured) | id, session_id, version, source (`item`/`upload`), source_item_id, rect, method, method_version, params, status (`ok`/`refused`), refusal_reason, values (patch means, gains, exposure, checks), working_sha256, is_current, created_at |
+| `item_corrections` | id, item_id, card_id, sha256 of the corrected image, clipped_share, created_at |
+| `analysis_results` (measured) | id, item_id, mask_id, correction_id (null: as photographed), analyzer, version, params, params_hash, overrides (owner's), input_hash, status, failure_reason, values (deferred), summary (for lists), artefacts, duration_ms, is_current, created_at |
 | `collection_snapshots` (measured) | id, kind (`similarity` / `experiment`), method (`similarity`, `e001`), method_version, fingerprint (unique), params, inputs (per specimen: item, colour, print, texture result ids), values (similarity: matrices, scaler, order, map, threshold; experiment: findings, profile, exclusions), duration_ms, created_at |
 | `styling_rule_sets` | id, version (unique), yaml, sha256, is_active, created_at |
 | `outfit_runs` (opinion) | id, rule_set_id, engine_version, fingerprint (unique), inputs (per specimen: records and result ids), stats, excluded, duration_ms, created_at |
@@ -321,6 +336,8 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | `GET /experiments`, `GET /experiments/{id}/findings?as_of=` | Registered experiments; every finding and the Obsession Profile on the collection as it is now (stored snapshot, reused while unchanged) |
 | `GET/PUT /styling/rules`, `GET /styling/rules/default`, `POST /styling/rules/preview` | The active rules (each save is a new version), the shipped default, recommendations for unsaved rules |
 | `GET /outfits`, `POST /outfits/evaluate`, `POST /outfits/feedback` | Recommendations with traces (stored run, reused while unchanged); the rules applied to pieces you chose; worn / rejected (recorded) |
+| `GET/POST /sessions`, `GET/PATCH/DELETE /sessions/{id}`, `GET /sessions/suggestions` | Photo sessions: create, rename, add and remove photographs (re-measured in the background), delete one without cards; photographs in no session grouped by capture date |
+| `POST /sessions/{id}/card`, `POST /sessions/{id}/card/upload` (multipart), `GET /sessions/{id}/cards/{version}/file`, `GET /items/{id}/corrected` | Mark the grey card in a session photograph or a separate card photo (accepted or refused with the reason); the card image; the corrected working image |
 | `GET /methods` | Every method (normalise, segmentation, analyzers): version, parameters, limitations, runs, last run |
 | `GET/POST /studio/storyboards`, `GET/PATCH/DELETE /studio/storyboards/{id}`, `POST /studio/storyboards/{id}/duplicate` | Storyboards with their scenes, version, voiceover and timeline |
 | `POST /studio/storyboards/default?experiment=e001` | Build the default Experiment 001 storyboard (eight scenes) from current data |
@@ -392,7 +409,9 @@ The MP4's frames are deterministic, but encoder bytes can differ between machine
 |---|---|---|
 | normalise | the original upload | working-image pixels |
 | isolation | the working image, the stored parameters, and for owner masks the stored rectangle, strokes and base mask | mask pixels and quality figures |
-| each analyzer | working image + mask, the stored parameters (owner overrides included) and the stored upstream results | values, summary and artefact images |
+| grey card | the stored card image, rectangle and parameters | status, refusal reason and every value |
+| correction | the working image and the card's gains | corrected-image pixels |
+| each analyzer | working image (the stored corrected image, checked against its hash, for corrected results) + mask, the stored parameters (owner overrides included) and the stored upstream results | values, summary and artefact images |
 | similarity, experiments | the collection's current results, when the snapshot's fingerprint still matches | every stored value |
 | outfit runs | the run's rule set and the current results, when the fingerprint still matches | stats, ranks, scores and traces |
 

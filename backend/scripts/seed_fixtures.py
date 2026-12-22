@@ -2,7 +2,8 @@
 
 Used by CI (`make reproduce-fixtures`), the accessibility check and the tests. Five
 procedural product photos (tests/fixtures/scenes.py) are uploaded through the API and
-isolated and measured as usual; one mask is corrected by the owner, one colour result
+isolated and measured as usual; one is in a photo session corrected with a grey-card
+photo; one mask is corrected by the owner, one colour result
 uses the owner's k; records are set; similarity, Experiment 001 (fixed reference date),
 outfits and the default storyboard are computed and stored.
 
@@ -18,10 +19,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import numpy as np  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from tests.fixtures import scenes as S  # noqa: E402
+from wardrobe_lab.analysis import correction  # noqa: E402
 from wardrobe_lab.config import Settings  # noqa: E402
 from wardrobe_lab.main import create_app  # noqa: E402
 
@@ -83,6 +86,11 @@ def _ok(res: object, what: str) -> dict:
     return res.json()  # type: ignore[attr-defined, no-any-return]
 
 
+def _card_photo() -> object:
+    grey = np.full((300, 400, 3), 119, np.uint8)  # sRGB of L* 50
+    return correction.to_srgb8(correction.to_linear(grey) * np.array([1.0, 0.96, 0.88]))
+
+
 def seed(data_dir: Path) -> dict[str, int]:
     if (data_dir / "lab.sqlite3").exists():
         raise SystemExit(f"{data_dir} already holds data; give an empty folder")
@@ -102,6 +110,20 @@ def seed(data_dir: Path) -> dict[str, int]:
                 json={"base_version": 1, "rect": {"x": 180, "y": 120, "width": 480, "height": 800}},
             ),
             "correction",
+        )
+        # A photo session for the grey coat, corrected with a separate grey-card photo taken
+        # in slightly warm light (synthetic: an 18 % grey field under a mild cast).
+        session = _ok(
+            c.post("/api/sessions", json={"name": "Fixture session", "item_ids": [ids[3]]}),
+            "session",
+        )
+        _ok(
+            c.post(
+                f"/api/sessions/{session['id']}/card/upload",
+                files={"file": ("card.png", _png(_card_photo()), "image/png")},
+                data={"x": "100", "y": "75", "w": "200", "h": "150"},
+            ),
+            "grey card",
         )
         _ok(c.post("/api/analysis/pending"), "analysis")
         # The owner sets k = 4 on the tote.

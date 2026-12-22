@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { BasisNote } from "../sessions/BasisNote";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type Similarity, type SimilarityParams } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
@@ -212,6 +213,7 @@ function SimilarityView({
           )}
         </section>
         <Excluded data={data} />
+        <BasisNote basis={data.basis} />
       </div>
       <Controls data={data} params={params} onParams={onParams} />
     </div>

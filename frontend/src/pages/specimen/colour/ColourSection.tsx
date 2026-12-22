@@ -136,7 +136,7 @@ function ColourResultView({
     );
   const method =
     `${prov.analyzer} v${prov.version} · K-means in CIELAB (D65) on ${v.n_pixels.toLocaleString("en-GB")} item pixels ` +
-    `(mask v${prov.mask_version}, eroded ${String(p.erode_px)} px) · seed ${String(p.seed)} · ${(prov.duration_ms / 1000).toFixed(1)} s`;
+    `(mask v${prov.mask_version}, eroded ${String(p.erode_px)} px) · seed ${String(p.seed)} · ${prov.basis.label} · ${(prov.duration_ms / 1000).toFixed(1)} s`;
   const rows: Row[] = v.clusters.map((c) => ({
     swatch: c.hex,
     hex: c.hex,

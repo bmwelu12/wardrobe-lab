@@ -27,6 +27,7 @@ from wardrobe_lab.api.schemas import (
     ItemFiles,
     ItemOut,
     ItemProvenance,
+    ItemSession,
     PaletteEntry,
     PrintSummary,
     RecordOut,
@@ -119,6 +120,14 @@ def to_out(item: Item) -> ItemOut:
         id=item.id,
         catalogue_number=item.catalogue_number,
         created_at=item.created_at,
+        captured_on=item.captured_on,
+        session=None
+        if item.photo_session is None
+        else ItemSession(
+            id=item.photo_session.id,
+            name=item.photo_session.name,
+            corrected=item.current_card is not None,
+        ),
         record=RecordOut.model_validate(item.record),
         provenance=ItemProvenance.model_validate(item, from_attributes=True),
         files=ItemFiles(working=f"{base}/working", thumb=f"{base}/thumb"),

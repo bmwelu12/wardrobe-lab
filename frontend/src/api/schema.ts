@@ -178,6 +178,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/corrected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Corrected File
+         * @description The item's working image corrected with its session's current card.
+         */
+        get: operations["corrected_file_api_items__item_id__corrected_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/files/{kind}": {
         parameters: {
             query?: never;
@@ -391,6 +411,119 @@ export interface paths {
          *     it never changes a measurement, a rule or a score.
          */
         post: operations["feedback_api_outfits_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_api_sessions_get"];
+        put?: never;
+        /** Create Session */
+        post: operations["create_session_api_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggestions */
+        get: operations["suggestions_api_sessions_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_api_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Session */
+        delete: operations["delete_session_api_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Session */
+        patch: operations["update_session_api_sessions__session_id__patch"];
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Card From Item
+         * @description Mark the grey card in one of the session's photographs. A refused card is stored
+         *     with the reason and changes nothing else.
+         */
+        post: operations["card_from_item_api_sessions__session_id__card_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/card/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Card From Upload
+         * @description A separate photograph of the card, taken in the session's light. The rectangle is
+         *     on its working image (normalised like any upload).
+         */
+        post: operations["card_from_upload_api_sessions__session_id__card_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/cards/{version}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Card File */
+        get: operations["card_file_api_sessions__session_id__cards__version__file_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -843,6 +976,64 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Basis
+         * @description How the image a result was measured on was prepared (a fact about the file).
+         */
+        Basis: {
+            /** Card Id */
+            card_id?: number | null;
+            /** Card Version */
+            card_version?: number | null;
+            /** Clipped Share */
+            clipped_share?: number | null;
+            /** Correction Id */
+            correction_id?: number | null;
+            /** Gains */
+            gains?: number[] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "corrected" | "as_photographed";
+            /** Label */
+            label: string;
+            /** Session Id */
+            session_id?: number | null;
+            /** Session Name */
+            session_name?: string | null;
+        };
+        /**
+         * BasisMix
+         * @description Which specimens were measured on grey-card-corrected images (facts about the files).
+         */
+        BasisMix: {
+            /** As Photographed */
+            as_photographed: number[];
+            /** Corrected */
+            corrected: number[];
+            /** Mixed */
+            mixed: boolean;
+            /** Note */
+            note: string | null;
+        };
+        /** Body_card_from_upload_api_sessions__session_id__card_upload_post */
+        Body_card_from_upload_api_sessions__session_id__card_upload_post: {
+            /**
+             * File
+             * Format: binary
+             * @description A photograph of the grey card
+             */
+            file: string;
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** Body_upload_items_api_items_post */
         Body_upload_items_api_items_post: {
             /**
@@ -858,6 +1049,102 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** CardFromItem */
+        CardFromItem: {
+            /** Item Id */
+            item_id: number;
+            rect: components["schemas"]["CardRect"];
+        };
+        /** CardOut */
+        CardOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File */
+            file: string;
+            /** Id */
+            id: number;
+            /** Is Current */
+            is_current: boolean;
+            /** Method */
+            method: string;
+            /** Method Version */
+            method_version: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            rect: components["schemas"]["CardRect"];
+            /** Refusal Reason */
+            refusal_reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "item" | "upload";
+            /** Source Item Id */
+            source_item_id: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "refused";
+            values: components["schemas"]["CardValues"] | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * CardRect
+         * @description The grey card's rectangle on the working image, in pixels.
+         */
+        CardRect: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * CardValues
+         * @description What the card check measured (statement kind: measured).
+         */
+        CardValues: {
+            /** Block Spread */
+            block_spread: number;
+            /** Clipped Share */
+            clipped_share: number;
+            /** Exposure */
+            exposure: number;
+            /** Gains */
+            gains: number[];
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /** L Sd */
+            l_sd: number;
+            /** Mean Lab */
+            mean_lab: number[];
+            /** Mean Linear */
+            mean_linear: number[];
+            /** Mean Srgb */
+            mean_srgb: number[];
+            /** Patch */
+            patch: {
+                [key: string]: number;
+            };
+            /** Target L Star */
+            target_l_star: number;
+            /** White Balance */
+            white_balance: number[];
         };
         /** ChartRow */
         ChartRow: {
@@ -1436,6 +1723,7 @@ export interface components {
              * Format: date
              */
             as_of: string;
+            basis: components["schemas"]["BasisMix"];
             /**
              * Created At
              * Format: date-time
@@ -1602,6 +1890,8 @@ export interface components {
         /** ItemOut */
         ItemOut: {
             analysis: components["schemas"]["ItemAnalysis"];
+            /** Captured On */
+            captured_on?: string | null;
             /** Catalogue Number */
             catalogue_number: number;
             /**
@@ -1615,6 +1905,7 @@ export interface components {
             isolation: components["schemas"]["Isolation"];
             provenance: components["schemas"]["ItemProvenance"];
             record: components["schemas"]["RecordOut"];
+            session?: components["schemas"]["ItemSession"] | null;
         };
         /**
          * ItemProvenance
@@ -1649,6 +1940,19 @@ export interface components {
             working_height: number;
             /** Working Width */
             working_width: number;
+        };
+        /**
+         * ItemSession
+         * @description The photo session the photograph is in (recorded by the owner) and whether its grey
+         *     card has been accepted.
+         */
+        ItemSession: {
+            /** Corrected */
+            corrected: boolean;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /**
          * ItemType
@@ -2425,6 +2729,7 @@ export interface components {
         ResultProvenance: {
             /** Analyzer */
             analyzer: string;
+            basis: components["schemas"]["Basis"];
             /**
              * Created At
              * Format: date-time
@@ -2941,6 +3246,75 @@ export interface components {
             /** Trim Out Ms */
             trim_out_ms?: number | null;
         };
+        /** SessionCreate */
+        SessionCreate: {
+            /** Item Ids */
+            item_ids?: number[];
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
+        };
+        /**
+         * SessionOut
+         * @description A photo session: photographs the owner says were taken in the same light (recorded).
+         */
+        SessionOut: {
+            /** Cards */
+            cards: components["schemas"]["CardOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            current_card: components["schemas"]["CardOut"] | null;
+            /** Id */
+            id: number;
+            /** Item Ids */
+            item_ids: number[];
+            /**
+             * Kind
+             * @default recorded
+             * @constant
+             */
+            kind: "recorded";
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+        };
+        /** SessionSuggestionGroup */
+        SessionSuggestionGroup: {
+            /**
+             * Captured On
+             * Format: date
+             */
+            captured_on: string;
+            /** Item Ids */
+            item_ids: number[];
+        };
+        /**
+         * SessionSuggestions
+         * @description Photographs in no session, grouped by the capture date read from each original.
+         *     A suggestion: nothing is grouped until the owner says so.
+         */
+        SessionSuggestions: {
+            /** Groups */
+            groups: components["schemas"]["SessionSuggestionGroup"][];
+            /** Undated */
+            undated: number[];
+        };
+        /** SessionUpdate */
+        SessionUpdate: {
+            /** Add */
+            add?: number[];
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Remove */
+            remove?: number[];
+        };
         /** SimilarityExcluded */
         SimilarityExcluded: {
             /** Catalogue Number */
@@ -3008,6 +3382,7 @@ export interface components {
         };
         /** SimilarityOut */
         SimilarityOut: {
+            basis?: components["schemas"]["BasisMix"] | null;
             /** Created At */
             created_at?: string | null;
             /** Duration Ms */
@@ -3841,6 +4216,35 @@ export interface operations {
             };
         };
     };
+    corrected_file_api_items__item_id__corrected_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_file_api_items__item_id__files__kind__get: {
         parameters: {
             query?: never;
@@ -4234,6 +4638,274 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FeedbackOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"][];
+                };
+            };
+        };
+    };
+    create_session_api_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggestions_api_sessions_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSuggestions"];
+                };
+            };
+        };
+    };
+    get_session_api_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_session_api_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_session_api_sessions__session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_from_item_api_sessions__session_id__card_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardFromItem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_from_upload_api_sessions__session_id__card_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_card_from_upload_api_sessions__session_id__card_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    card_file_api_sessions__session_id__cards__version__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

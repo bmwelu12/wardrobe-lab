@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item, PrintIndex, PrintResult } from "../../../api/client";
-import { isolated, makeItem, makeMask, mockApi } from "../../../test/mockApi";
+import { AS_PHOTOGRAPHED, isolated, makeItem, makeMask, mockApi } from "../../../test/mockApi";
 import { PrintSection } from "./PrintSection";
 
 const prov = (analyzer: string) => ({
@@ -12,6 +12,7 @@ const prov = (analyzer: string) => ({
   overrides: null,
   input_hash: "b".repeat(64),
   mask_version: 1,
+  basis: AS_PHOTOGRAPHED,
   duration_ms: 420,
   created_at: "2026-12-20T09:00:00Z",
 });

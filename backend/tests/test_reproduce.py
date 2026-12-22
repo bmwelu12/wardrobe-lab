@@ -199,7 +199,7 @@ def test_export_methods_lists_methods_and_each_episodes_sources(data: Path) -> N
     m = json.loads(out.read_text())
     assert m["software"]["wardrobe_lab"] and "numpy" in m["software"]["libraries"]
     names = [x["name"] for x in m["methods"]]
-    assert names[:2] == ["normalise", "segmentation.grabcut"]
+    assert names[:3] == ["normalise", "colour.correction", "segmentation.grabcut"]
     assert {"colour.kmeans_lab", "similarity", "experiment.e001", "styling.rules"} <= set(names)
     (ep,) = m["episodes"]
     assert ep["title"].startswith("Experiment 001")
