@@ -154,7 +154,8 @@ Why GrabCut and not a neural model: it needs no model download, runs offline, is
 The owner selects the one garment to measure in the Specimen page editor (`analysis/interactive.py`, `GarmentEditor.tsx`). An edit is an ordered list of operations in working-image pixels, applied to a base version (or an empty mask) and stored with the new version (`corrections.ops`), so the mask can be rebuilt exactly:
 
 - `box`: the garment lies inside this frame; everything outside it is background.
-- `click` include / exclude: fixes a disc (6 px) as garment or background. An exclude click also removes the selected region connected to it whose CIE76 ΔE from the click's colour is below 12, so one click takes out a wall stripe or a trouser leg.
+- `click` include / exclude: fixes a disc (6 px) as garment or background. An exclude click also removes the selected region connected to it whose CIE76 ΔE from the click's colour is below 12 *and* nearer the click's colour than every colour sampled at an include click, so one click takes out a wall stripe or a trouser leg, and a click on a hand does not take the tan fur behind it (skin and tan are within ΔE 12). A later click wins over an earlier brush stroke.
+- Previews: the editor sends the whole operation list after every change. The state after each prefix is kept in a small in-memory cache keyed by a digest of the image, base mask, parameters and operations, so a preview computes only the new operations (a brush stroke in milliseconds, a click in about a second on a 1024 px photo). The result equals a full recomputation (tested).
 - `brush` add / erase, with a width: exact pixels, never second-guessed.
 - `reset`: start again from an empty mask.
 
@@ -184,6 +185,7 @@ Only a **confirmed** mask (`masks.confirmed_at`, recorded) is analysed (`pipelin
 - **Merging**, closest pair first, each merge recorded:
   - centres closer than ΔE₀₀ 3; or
   - *no gap* between two clusters. Their pixels are projected onto the line joining the centres; if the density midway is ≥ 0.75 of the lower density at the centres, it is one colour that K-means cut in two. Near black, sensor noise gives two "blacks" ΔE₀₀ 6 apart, so a fixed threshold can't catch this.
+  - **Limit (v1.1.0):** the no-gap test sees colour only. A soft-edged print whose two tones share a hue (dark rosettes on tan fur, photographed by a phone) has no density gap and looks like shading, so the automatic k merges it to one colour; the merge is recorded and shown (on a real leopard-fur photo: #231B15 and #92795B, ΔE₀₀ 34, silhouette 0.70 for k = 2, merged). Telling shading from print would need the spatial pattern, which this method does not use. When the owner sets k, only the ΔE₀₀ 3 merge applies; in v1.0.0 the no-gap merge undid the owner's k as well (fixed in 1.1.0, test `test_owner_k_is_not_undone_by_the_no_gap_merge`). For fur and other soft-edged prints, check the palette and set k.
 - Clusters are ordered by share. The largest is the *ground*, the rest *print*.
 - Per cluster: Lab, sRGB, HEX (out-of-gamut flag), share, pixel count, median ΔE₀₀ spread, and the nearest CSS Color 4 named colour (`colour_names.py`, 139 names, duplicate spellings removed) with its ΔE₀₀.
 - Also stored:
