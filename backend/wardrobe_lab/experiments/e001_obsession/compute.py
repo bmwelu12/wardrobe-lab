@@ -29,7 +29,7 @@ from wardrobe_lab.statements import StatementKind
 from wardrobe_lab.storage.models import Item
 from wardrobe_lab.vocab import PrintFamily
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 MIN_N = 3  # measured collection metrics
 MIN_DATED = 10  # escalation (EXPERIMENTS.md)
 SEED = 42
@@ -433,7 +433,8 @@ def compute(c: Collected) -> dict[str, Any]:
         "Redundancy rate",
         [MEASURED],
         "share of pieces whose nearest neighbour's similarity ≥ the near-duplicate "
-        "threshold, Q3 + 1.5 × IQR of all pair similarities (fixed per run)",
+        "threshold: Q3 + 1.5 × IQR of all pair similarities, or their 95th percentile when "
+        "that fence is 1 or more (fixed per run)",
         "How many pieces are \u201canother one of those\u201d. The threshold is a choice: "
         "the curve shows the rate at every threshold.",
         unit="of print pieces",
@@ -464,11 +465,7 @@ def compute(c: Collected) -> dict[str, Any]:
             n=n,
             items=flagged,
             stats=[
-                _stat(
-                    "Threshold",
-                    f"{threshold:.3f}"
-                    + (" (above 1: no pair can reach it; see the curve)" if threshold > 1 else ""),
-                ),
+                _stat("Threshold", sim.threshold_rule_text(sv["threshold"])),
                 _stat("Pieces with a near-duplicate", f"{len(flagged)} of {n}"),
                 _stat(
                     "Similarity weights",

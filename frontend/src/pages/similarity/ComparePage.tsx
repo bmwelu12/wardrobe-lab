@@ -90,7 +90,7 @@ function CompareView({ data }: { data: Compare }) {
           </p>
           {data.near_duplicate && (
             <p className="label text-oxblood">
-              Near-duplicate (≥ {data.threshold.toFixed(3)}, automatic fence)
+              Near-duplicate (≥ {data.threshold.toFixed(3)}: {data.threshold_rule})
             </p>
           )}
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-t border-black pt-3 font-mono text-caption">

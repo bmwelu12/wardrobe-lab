@@ -130,12 +130,26 @@ export function measurementRows(r: PrintResult): MRow[] {
         unit: "0–1",
         method: "same matrices",
       },
+      ...(t.fft.high_freq_rms != null
+        ? [
+            {
+              group: "Complexity",
+              metric: "High-frequency energy",
+              value: f(t.fft.high_freq_rms, 2),
+              unit: "RMS L* above 0.1 cycles/px",
+              method: "FFT of the analysed patch",
+            },
+          ]
+        : []),
       {
         group: "Complexity",
-        metric: "High-frequency energy",
+        metric: "High-frequency share",
         value: pc(t.fft.high_freq_share),
-        unit: "above 0.1 cycles/px",
-        method: "FFT of the analysed patch",
+        unit: "of energy, above 0.1 cycles/px",
+        method:
+          t.fft.high_freq_rms != null
+            ? "for reference: mostly noise on plain items"
+            : "measured before v1.1: run make remeasure",
       },
       {
         group: "Scale",
@@ -333,7 +347,7 @@ function PrintResultView({
         kind="measured"
         caption={
           tv.fft.patch
-            ? `Left: the analysed patch, the largest square inside the item (dashed in Fig. ${figureStart}). Centre: its power spectrum (log scale). Right: power by spatial frequency; the shaded band above 0.1 cycles/px holds ${pc(tv.fft.high_freq_share)} of the energy.${tv.fft.period_px ? ` The strongest repeat is every ${f(tv.fft.period_px, 1)} px${(tv.fft.peak_prominence ?? 0) < 3 ? ", but the peak is weak: no clear repeat" : ""}.` : ""}`
+            ? `Left: the analysed patch, the largest square inside the item (dashed in Fig. ${figureStart}). Centre: its power spectrum (log scale). Right: power by spatial frequency; the shaded band above 0.1 cycles/px holds ${tv.fft.high_freq_rms != null ? `an RMS of ${f(tv.fft.high_freq_rms, 2)} L*, ${pc(tv.fft.high_freq_share)} of the energy (on a plain item most of that share is noise)` : `${pc(tv.fft.high_freq_share)} of the energy`}.${tv.fft.period_px ? ` The strongest repeat is every ${f(tv.fft.period_px, 1)} px${(tv.fft.peak_prominence ?? 0) < 3 ? ", but the peak is weak: no clear repeat" : ""}.` : ""}`
             : (tv.fft.note ?? "No frequency patch.")
         }
         method={methodT}

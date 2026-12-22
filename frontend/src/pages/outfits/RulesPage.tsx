@@ -28,7 +28,7 @@ const CHECKS: [string, string][] = [
   ],
   [
     "metric_difference",
-    "|difference| of a measured metric between two pieces: print_intensity, edge_density, motif_density, print_scale, contrast_rms, entropy_bits, glcm_contrast, glcm_homogeneity, high_freq_share.",
+    "|difference| of a measured metric between two pieces: print_intensity, edge_density, motif_density, print_scale, contrast_rms, entropy_bits, glcm_contrast, glcm_homogeneity, high_freq_rms, high_freq_share.",
   ],
   ["combination", "require: filters that must each be present; forbid: pairs that must not meet."],
 ];

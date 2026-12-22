@@ -11,9 +11,12 @@ from wardrobe_lab.analysis.colour import KMEANS_LAB
 from wardrobe_lab.analysis.print_structure import PRINT_STRUCTURE, edge_map
 from wardrobe_lab.analysis.texture import (
     TEXTURE,
+    band_rms,
+    denoise,
     entropy_bits,
     glcm,
     glcm_props,
+    hann2,
     inscribed_square,
     spectrum,
 )
@@ -201,7 +204,9 @@ def ordered_textures():
     stripes[band] = (60, 60, 60)
     noise = flat.copy()
     rng = np.random.default_rng(7)
-    g = rng.integers(0, 256, (size, size), dtype=np.uint8)
+    # A fine random texture in 2×2-px cells: coarser than sensor noise, which the denoise of
+    # texture.glcm_fft 1.1 is meant to suppress (see the per-pixel noise test below).
+    g = rng.integers(0, 256, (size // 2, size // 2), dtype=np.uint8).repeat(2, 0).repeat(2, 1)
     noise[mask > 0] = np.stack([g, g, g], axis=2)[mask > 0]
     return mask, flat, stripes, noise
 
@@ -219,6 +224,7 @@ def test_complexity_orders_flat_stripes_noise_on_every_metric() -> None:
     assert increasing([v["glcm"]["mean"]["contrast"] for v in t])
     assert increasing([-v["glcm"]["mean"]["homogeneity"] for v in t])
     assert increasing([v["fft"]["high_freq_share"] for v in t])
+    assert increasing([v["fft"]["high_freq_rms"] for v in t])
     assert increasing([v["edges"]["density"] for v in p])
     assert t[0]["entropy_bits"] == 0.0 and t[0]["fft"]["period_px"] is None
 
@@ -239,3 +245,93 @@ def test_too_small_items_fail_with_a_reason() -> None:
     img, mask = canvas(60, 25)
     r = texture(img, mask)
     assert r.status == "failed" and "too few item pixels" in (r.failure_reason or "")
+
+
+def test_denoise_suppresses_per_pixel_noise_but_keeps_print_edges() -> None:
+    """v1.1: GLCM and entropy run on L* smoothed with σ = 1 px inside the mask. Independent
+    per-pixel noise loses most of its GLCM contrast; a print's 8-px stripes keep theirs."""
+    mask, flat, stripes, _ = ordered_textures()
+    pixel_noise = flat.copy()
+    g = np.random.default_rng(7).integers(0, 256, mask.shape, dtype=np.uint8)
+    pixel_noise[mask > 0] = np.stack([g, g, g], axis=2)[mask > 0]
+
+    def contrast(img, sigma: float) -> float:
+        p = resolve_params(TEXTURE, {"denoise_sigma_px": sigma})
+        v = TEXTURE.run(ItemContext(img, mask), p).values
+        assert v is not None
+        return float(v["glcm"]["mean"]["contrast"])
+
+    assert contrast(pixel_noise, 1.0) < 0.1 * contrast(pixel_noise, 0.0)
+    assert contrast(stripes, 1.0) > 0.6 * contrast(stripes, 0.0)
+
+
+def test_denoise_never_mixes_in_the_backdrop() -> None:
+    l_star = np.full((40, 40), 80.0)
+    inside = np.zeros((40, 40), bool)
+    inside[10:30, 10:30] = True
+    l_star[inside] = 20.0
+    out = denoise(l_star, inside, 1.0)
+    assert np.allclose(out[inside], 20.0)  # a flat item stays flat up to its edge
+    assert np.array_equal(out[~inside], l_star[~inside])
+    assert denoise(l_star, inside, 0.0) is l_star
+
+
+def test_plain_items_score_lowest_on_high_frequency_energy() -> None:
+    """The v1.0 limitation: on a plain item the share above 0.1 cycles/px is mostly sensor
+    noise, so the plainest scene scored the highest share. The RMS ranks it lowest."""
+    from tests.fixtures.scenes import scenes
+
+    got = {s.name: texture(s.pixels, s.truth).values["fft"] for s in scenes()}
+    plain = got["black scarf, no shadow"]
+    prints = [v for k, v in got.items() if k != "black scarf, no shadow"]
+    assert plain["high_freq_share"] > max(v["high_freq_share"] for v in prints)  # the old flaw
+    assert plain["high_freq_rms"] < 2.0  # about the noise level, σ = 3 on 0–255
+    assert all(v["high_freq_rms"] > 3 * plain["high_freq_rms"] for v in prints)
+
+
+def test_band_rms_is_parseval() -> None:
+    """A sine of amplitude A has RMS A/√2; all of it above the cutoff when its frequency is."""
+    n = 256
+    xs = np.arange(n)
+    patch = 10.0 * np.sin(2 * np.pi * 0.25 * xs)[None, :].repeat(n, axis=0)
+    win = hann2(n)
+    power = np.abs(np.fft.fft2(patch * win)) ** 2
+    hf, ac = band_rms(power, win, 0.1)
+    assert hf == pytest.approx(10 / np.sqrt(2), rel=0.02)
+    assert ac == pytest.approx(hf, rel=1e-6)
+    low = 10.0 * np.sin(2 * np.pi * (8 / n) * xs)[None, :].repeat(n, axis=0)
+    hf_low, ac_low = band_rms(np.abs(np.fft.fft2(low * win)) ** 2, win, 0.1)
+    assert hf_low < 0.01 and ac_low == pytest.approx(10 / np.sqrt(2), rel=0.02)
+
+
+def test_jpeg_resave_moves_entropy_and_homogeneity_little() -> None:
+    """Bounds fixed before the test (Phase 2, M12): re-saving a photograph as JPEG at quality
+    95, 85 or 75 moves L* entropy by at most 0.15 bits and mean GLCM homogeneity by at most
+    0.05, on every synthetic scene; and less than without the denoise."""
+    import io
+
+    from PIL import Image
+
+    from tests.fixtures.scenes import scenes
+
+    def resave(img, quality: int):
+        buf = io.BytesIO()
+        Image.fromarray(img).save(buf, format="JPEG", quality=quality)
+        return np.asarray(Image.open(io.BytesIO(buf.getvalue())).convert("RGB"))
+
+    def stats(img, mask, sigma: float) -> tuple[float, float]:
+        p = resolve_params(TEXTURE, {"denoise_sigma_px": sigma})
+        v = TEXTURE.run(ItemContext(img, mask), p).values
+        assert v is not None
+        return float(v["entropy_bits"]), float(v["glcm"]["mean"]["homogeneity"])
+
+    worst = {1.0: [0.0, 0.0], 0.0: [0.0, 0.0]}
+    for s in scenes():
+        for sigma in worst:
+            e0, h0 = stats(s.pixels, s.truth, sigma)
+            for q in (95, 85, 75):
+                e1, h1 = stats(resave(s.pixels, q), s.truth, sigma)
+                worst[sigma][0] = max(worst[sigma][0], abs(e1 - e0))
+                worst[sigma][1] = max(worst[sigma][1], abs(h1 - h0))
+    assert worst[1.0][0] <= 0.15 and worst[1.0][1] <= 0.05
+    assert worst[1.0][0] < worst[0.0][0] and worst[1.0][1] < worst[0.0][1]

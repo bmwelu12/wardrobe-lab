@@ -1120,6 +1120,11 @@ export interface components {
             texture_norm: number;
             /** Threshold */
             threshold: number;
+            /**
+             * Threshold Rule
+             * @default
+             */
+            threshold_rule: string;
             /** Weights */
             weights: {
                 [key: string]: number;
@@ -1338,6 +1343,10 @@ export interface components {
         };
         /** Fft */
         Fft: {
+            /** Ac Rms */
+            ac_rms?: number | null;
+            /** High Freq Rms */
+            high_freq_rms?: number | null;
             /** High Freq Share */
             high_freq_share: number | null;
             /** Note */
@@ -1923,6 +1932,11 @@ export interface components {
             snapshot_id: number;
             /** Threshold */
             threshold: number;
+            /**
+             * Threshold Rule
+             * @default
+             */
+            threshold_rule: string;
             /** Weights */
             weights: {
                 [key: string]: number;
@@ -2145,6 +2159,8 @@ export interface components {
             glcm_contrast?: number | null;
             /** Glcm Homogeneity */
             glcm_homogeneity?: number | null;
+            /** High Freq Rms */
+            high_freq_rms?: number | null;
             /** High Freq Share */
             high_freq_share?: number | null;
             /**
@@ -2573,6 +2589,11 @@ export interface components {
             snapshot_id: number;
             /** Threshold */
             threshold: number;
+            /**
+             * Threshold Rule
+             * @default
+             */
+            threshold_rule: string;
             /** Version */
             version: string;
             /** Weights */
@@ -2883,6 +2904,8 @@ export interface components {
             glcm_contrast: number;
             /** Glcm Homogeneity */
             glcm_homogeneity: number;
+            /** High Freq Rms */
+            high_freq_rms?: number | null;
             /** High Freq Share */
             high_freq_share: number | null;
             patch: components["schemas"]["ScenePatch"] | null;
@@ -3077,8 +3100,23 @@ export interface components {
         SimilarityThreshold: {
             /** Auto */
             auto: number;
+            /**
+             * Auto Rule
+             * @default fence
+             * @enum {string}
+             */
+            auto_rule: "fence" | "p95";
+            /**
+             * Auto Rule Text
+             * @default
+             */
+            auto_rule_text: string;
+            /** Fence */
+            fence: number;
             /** Iqr */
             iqr: number;
+            /** P95 */
+            p95?: number | null;
             /** Q1 */
             q1: number;
             /** Q3 */
@@ -4215,7 +4253,7 @@ export interface operations {
                 palette?: number | null;
                 /** @description texture weight (default 0.4) */
                 texture?: number | null;
-                /** @description near-duplicate threshold; default Q3 + 1.5 IQR */
+                /** @description near-duplicate threshold; default Q3 + 1.5 IQR, or the 95th percentile when that is 1 or more */
                 threshold?: number | null;
             };
             header?: never;

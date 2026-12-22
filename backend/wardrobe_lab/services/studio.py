@@ -678,6 +678,7 @@ def _resolve_print(
         "entropy_bits": tv["entropy_bits"],
         "glcm_contrast": tv["glcm"]["mean"]["contrast"],
         "glcm_homogeneity": tv["glcm"]["mean"]["homogeneity"],
+        "high_freq_rms": fft.get("high_freq_rms"),
         "high_freq_share": fft["high_freq_share"],
         "period_px": fft["period_px"],
         "peak_prominence": fft["peak_prominence"],
@@ -706,6 +707,13 @@ def _resolve_print(
         )
     out.token("entropy", _fmt(tv["entropy_bits"], 2, " bits"), "measured", tsrc)
     out.token("glcm_contrast", _fmt(tv["glcm"]["mean"]["contrast"], 2), "measured", tsrc)
+    if fft.get("high_freq_rms") is not None:
+        out.token(
+            "hf_energy",
+            _fmt(fft["high_freq_rms"], 2, " L*"),
+            "measured",
+            f"{tsrc} · RMS above 0.1 cycles/px",
+        )
     if fft["high_freq_share"] is not None:
         out.token(
             "hf_share", _pct(fft["high_freq_share"]), "measured", f"{tsrc} · above 0.1 cycles/px"
@@ -852,6 +860,7 @@ def _resolve_compare(
         "n": len(ids),
         "weights": weights,
         "threshold": threshold,
+        "threshold_rule": sim.threshold_rule_text(v["threshold"]),
         "shared_delta_e00": sim.SHARED_DELTA_E00,
         "items": scene_items,
         "pairs": pairs,

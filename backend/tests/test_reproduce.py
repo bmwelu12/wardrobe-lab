@@ -154,7 +154,14 @@ def test_a_newer_method_version_is_skipped_not_failed(data: Path) -> None:
     code, report = run(data)
     assert code == 0
     skipped = [c for c in report["checks"] if c["outcome"] == "skipped"]
-    assert skipped and all("stored by v0.9.0, code is v" in c["detail"] for c in skipped)
+    texture = [c for c in skipped if c["step"] == "texture.glcm_fft"]
+    assert texture and all("stored by v0.9.0, code is v" in c["detail"] for c in texture)
+    # With those results outdated the collection no longer includes these items, so the
+    # stored snapshots are not current any more: skipped, not failed.
+    assert all(
+        c["step"] == "texture.glcm_fft" or c["detail"] == "made from earlier results; not current"
+        for c in skipped
+    )
 
 
 def test_reproduce_writes_nothing(data: Path) -> None:

@@ -151,6 +151,24 @@ def test_auto_threshold_is_a_tukey_fence() -> None:
     t = sim.auto_threshold(np.array([0.1, 0.2, 0.3, 0.4, 0.5]))
     assert (t["q1"], t["q3"]) == pytest.approx((0.2, 0.4))
     assert t["value"] == pytest.approx(0.4 + 1.5 * 0.2)
+    assert t["rule"] == "fence" and t["fence"] == t["value"]
+    assert "Q3 + 1.5 × IQR" in sim.threshold_rule_text(t)
+
+
+def test_auto_threshold_falls_back_to_the_95th_percentile() -> None:
+    """Similarity 1.1: a fence of 1 or more can never be reached, so the 95th percentile of
+    the pair similarities is used instead (numpy's linear interpolation)."""
+    values = np.array([0.1, 0.2, 0.3, 0.4, 0.9, 0.95])  # Q1 0.225, Q3 0.775: fence 1.6
+    t = sim.auto_threshold(values)
+    assert t["fence"] == pytest.approx(0.775 + 1.5 * 0.55)
+    assert t["rule"] == "p95"
+    # Hand count: rank 0.95 × (6 − 1) = 4.75 → 0.9 + 0.75 × (0.95 − 0.9) = 0.9375.
+    assert t["value"] == pytest.approx(0.9375) == t["p95"]
+    text = sim.threshold_rule_text(t)
+    assert "95th percentile" in text and "1.600" in text
+    # Exactly 1 is unreachable in practice too: the fallback applies from 1 on.
+    edge = sim.auto_threshold(np.array([0.0, 0.0, 0.4, 0.4]))  # Q1 0, Q3 0.4: fence 1.0
+    assert edge["fence"] == pytest.approx(1.0) and edge["rule"] == "p95"
 
 
 def test_near_duplicates_follow_the_threshold() -> None:
@@ -173,5 +191,6 @@ def test_texture_features_from_stored_values() -> None:
     }
     f = sim.texture_features(structure, texture)
     assert f["print_scale"] == 0.0 and f["high_freq_share"] == 0.0
+    assert f["high_freq_rms"] == 0.0  # a v1.1 result without a patch
     structure["motifs"]["diameter_median_px"] = np.e - 1
     assert sim.texture_features(structure, texture)["print_scale"] == pytest.approx(1.0)
