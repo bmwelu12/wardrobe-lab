@@ -208,6 +208,29 @@ class PhotoOut(BaseModel):
     analysis: ItemAnalysis
 
 
+class ItemReview(BaseModel):
+    """The garment review of a specimen across its photographs: the state of the photograph
+    that most needs the owner (order: REVIEW_ORDER in api/items.py), and how many of its
+    photographs still need review or confirmation."""
+
+    state: ReviewState
+    photo_id: int
+    photos_to_review: int
+
+
+class ItemAggregate(BaseModel):
+    """features v2 of a specimen (services/views.py, services/similarity.specimen_of): which
+    photographs each part came from and the pooled palette. `waiting` gives the reason."""
+
+    kind: Literal[StatementKind.MEASURED] = StatementKind.MEASURED
+    rule: str
+    state: Literal["ok", "waiting"]
+    reason: str | None = None
+    colour_photo_ids: list[int]
+    print_photo_id: int
+    palette: list[PaletteEntry] = []
+
+
 class ItemOut(BaseModel):
     """A specimen. The top-level photograph fields (captured_on to analysis) describe its
     primary photograph; `photos` lists every photograph, the primary one first."""
@@ -224,6 +247,8 @@ class ItemOut(BaseModel):
     isolation: Isolation
     analysis: ItemAnalysis
     photos: list[PhotoOut]
+    review: ItemReview
+    aggregate: ItemAggregate
 
 
 class PhotoUpdate(BaseModel):
@@ -657,8 +682,17 @@ class SceneMedia(BaseModel):
     urls: MediaUrls
 
 
+class ScenePhotoShown(BaseModel):
+    """Which photograph of the specimen the scene shows; only for a specimen with several."""
+
+    id: int
+    kind: Literal["front", "back", "detail"]
+    primary: bool
+
+
 class SceneData(BaseModel):
     media: SceneMedia | None = None
+    photo: ScenePhotoShown | None = None
     experiment: SceneExperiment | None = None
     counts: SceneCounts | None = None
     item: SceneItem | None = None
@@ -1595,12 +1629,14 @@ class SessionOut(BaseModel):
 
 
 class SessionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=2000)
     photo_ids: list[int] = Field(default_factory=list)
 
 
 class SessionUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str | None = Field(default=None, min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=2000)
     # Photograph ids to move into or out of the session.
@@ -1609,6 +1645,7 @@ class SessionUpdate(BaseModel):
 
 
 class CardFromPhoto(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     photo_id: int
     rect: CardRect
 

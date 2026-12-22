@@ -157,15 +157,17 @@ def _edit_error(exc: isolation.IsolationError) -> HTTPException:
     response_class=Response,
     responses={200: {"content": {"image/png": {}}}},
 )
-def preview_edit(session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit) -> Response:
+def preview_edit(
+    session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit, photo: PhotoParam = None
+) -> Response:
     """The mask the operations give, as a PNG (white = garment), without storing anything.
     Headers give the selected pixel count and share of the photo."""
-    item = get_item_or_404(session, item_id)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
     try:
-        res, _ = isolation.preview_edit(store, item, body.base_version, body.ops)
+        res, _ = isolation.preview_edit(store, p, body.base_version, body.ops)
     except isolation.IsolationError as exc:
         raise _edit_error(exc) from exc
-    h, w = isolation.load_working(store, item.id)[0].shape[:2]
+    h, w = isolation.load_working(store, p)[0].shape[:2]
     mask = res.mask if res.mask is not None else np.zeros((h, w), np.uint8)
     return Response(
         isolation.mask_png(mask),
@@ -180,12 +182,14 @@ def preview_edit(session: SessionDep, store: StoreDep, item_id: int, body: MaskE
 
 
 @router.post("/items/{item_id}/masks/edit", response_model=MaskDetail)
-def save_edit(session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit) -> MaskDetail:
+def save_edit(
+    session: SessionDep, store: StoreDep, item_id: int, body: MaskEdit, photo: PhotoParam = None
+) -> MaskDetail:
     """Store the owner's edit as a new mask version. It becomes current, unconfirmed: it is
     measured only once confirmed."""
-    item = get_item_or_404(session, item_id)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
     try:
-        m = isolation.run_edit(session, store, item, base_version=body.base_version, ops=body.ops)
+        m = isolation.run_edit(session, store, p, base_version=body.base_version, ops=body.ops)
     except isolation.IsolationError as exc:
         raise _edit_error(exc) from exc
     return mask_detail(m, store)
@@ -199,13 +203,14 @@ def confirm_mask(
     background: BackgroundTasks,
     item_id: int,
     version: int,
+    photo: PhotoParam = None,
 ) -> MaskDetail:
     """The owner confirms the mask holds the garment and nothing else. It becomes current
     and is measured; collection results then use those measurements."""
-    item = get_item_or_404(session, item_id)
-    get_mask_or_404(item, version)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    get_mask_or_404(p, version)
     try:
-        m = isolation.confirm(session, item, version)
+        m = isolation.confirm(session, p, version)
     except isolation.IsolationError as exc:
         raise _edit_error(exc) from exc
     analyse_after(background, request, item_id)
@@ -214,13 +219,13 @@ def confirm_mask(
 
 @router.delete("/items/{item_id}/masks/{version}/confirmation", response_model=MaskDetail)
 def withdraw_confirmation(
-    session: SessionDep, store: StoreDep, item_id: int, version: int
+    session: SessionDep, store: StoreDep, item_id: int, version: int, photo: PhotoParam = None
 ) -> MaskDetail:
     """Withdraw the confirmation: the mask's measurements stop counting in collection
     results until it is confirmed again. Nothing is deleted."""
-    item = get_item_or_404(session, item_id)
-    get_mask_or_404(item, version)
-    m = isolation.unconfirm(session, item, version)
+    p = item_photo_or_404(get_item_or_404(session, item_id), photo)
+    get_mask_or_404(p, version)
+    m = isolation.unconfirm(session, p, version)
     return mask_detail(m, store)
 
 

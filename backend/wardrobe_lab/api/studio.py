@@ -10,9 +10,9 @@ from sqlalchemy import select
 from wardrobe_lab.api.deps import SessionDep
 from wardrobe_lab.api.schemas import (
     SceneCreate,
-    ScenePhoto,
     SceneOrder,
     SceneOut,
+    ScenePhoto,
     SceneUpdate,
     StoryboardCreate,
     StoryboardOut,

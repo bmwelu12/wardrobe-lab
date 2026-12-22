@@ -74,7 +74,9 @@ DEFAULT_WEIGHTS: dict[str, float] = {"palette": 0.6, "texture": 0.4}
 MIN_N = 3
 SHARED_DELTA_E00 = 5.0  # palette colours this close count as shared
 # Colours of different photographs of one specimen this close are pooled as one colour.
-POOL_DELTA_E00 = 5.0
+# No new threshold: the same distance at which two palettes already count a colour as
+# shared (SHARED_DELTA_E00), a stated choice rather than a measured one.
+POOL_DELTA_E00 = SHARED_DELTA_E00
 NEIGHBOURS = 5
 
 # (key, label, unit, source analyzer)

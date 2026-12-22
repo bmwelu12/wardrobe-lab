@@ -342,11 +342,21 @@ def review_state(photo: Photo) -> str:
         if any(r is not None and outdated(r) for r in current):
             return "reanalysis_required"  # an older method version: make remeasure
         return "analysis_complete"
+    from wardrobe_lab.services.similarity import outdated
+
     names = [a.name for a in base.ordered()]
     on_this_mask = [r for r in photo.results if r.mask_id == mask.id and r.analyzer in names]
     earlier = [r for r in photo.results if r.analyzer in names]
     if earlier and not on_this_mask:
-        return "reanalysis_required"
-    if any(r.is_current for r in on_this_mask):
-        return "reanalysis_required"  # measured on this mask, but stale (method or image)
-    return "confirmed"
+        return "reanalysis_required"  # measured on an earlier mask only
+    card = photo.current_card
+    want_card = None if card is None else card.id
+    live = [r for r in photo.results if r.is_current and r.analyzer in names]
+    if any(
+        r.mask_id != mask.id
+        or outdated(r)
+        or (None if r.correction is None else r.correction.card_id) != want_card
+        for r in live
+    ):
+        return "reanalysis_required"  # a current result is from another mask, method or image
+    return "confirmed"  # measuring: some analyzers have not run on this mask yet

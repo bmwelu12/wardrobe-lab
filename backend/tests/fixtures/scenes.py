@@ -147,3 +147,12 @@ def busy_backdrop() -> Scene:
     pix = bg.copy()
     pix[truth.astype(bool)] = leopard(7)[truth.astype(bool)]
     return Scene("busy backdrop", pix, truth)
+
+
+def leopard_coat_detail() -> Scene:
+    """A close view of the first leopard coat (M14): the same print and colours at twice the
+    scale, on the same silhouette, so it isolates like the front."""
+    pattern = leopard(1)
+    h, w = pattern.shape[:2]
+    big = cv2.resize(pattern[: h // 2, : w // 2], (w, h), interpolation=cv2.INTER_NEAREST)
+    return Scene("leopard coat detail", compose(big, coat_mask(), seed=11), coat_mask())

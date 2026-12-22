@@ -64,12 +64,12 @@ def main() -> int:
                 )
                 assert isinstance(got, ingest.Created), got
                 t1 = time.perf_counter()
-                mask = isolation.run_auto(session, store, got.item)
+                mask = isolation.run_auto(session, store, got.photo)
                 t2 = time.perf_counter()
                 # The owner's review is not machine time: confirm outside the timing.
-                isolation.confirm(session, got.item, mask.version)
+                isolation.confirm(session, got.photo, mask.version)
                 ta = time.perf_counter()
-                pipeline.analyse_item(session, store, got.item)
+                pipeline.analyse_photo(session, store, got.photo)
                 t3 = time.perf_counter()
             rows.append(
                 {

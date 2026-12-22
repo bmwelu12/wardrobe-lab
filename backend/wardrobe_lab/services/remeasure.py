@@ -77,7 +77,13 @@ class Report:
             "started_at": self.started_at,
             "dry_run": self.dry_run,
             "methods": {a.name: a.version for a in base.ordered()}
-            | {"similarity": sim.SIMILARITY_VERSION, "features": sim.FEATURES_VERSION},
+            | {
+                "similarity": sim.SIMILARITY_VERSION,
+                "features": sim.FEATURES_VERSION,
+                # A collection whose specimens have one photograph each keeps this version:
+                # its features are identical (services/similarity.features_version).
+                "features (one photograph per specimen)": sim.SINGLE_PHOTO_FEATURES_VERSION,
+            },
             "outdated": [o.__dict__ for o in self.outdated],
             "results": [r.__dict__ for r in self.results],
             "errors": self.errors,

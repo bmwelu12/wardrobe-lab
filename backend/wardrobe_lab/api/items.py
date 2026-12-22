@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
+import numpy as np
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -19,15 +20,18 @@ from fastapi import (
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 
+from wardrobe_lab.analysis.colour import nearest_name
 from wardrobe_lab.api.deps import SessionDep, SettingsDep, StoreDep
 from wardrobe_lab.api.schemas import (
     ColourSummary,
     DuplicateOut,
     Isolation,
+    ItemAggregate,
     ItemAnalysis,
     ItemFiles,
     ItemOut,
     ItemProvenance,
+    ItemReview,
     ItemSession,
     PaletteEntry,
     PhotoOut,
@@ -39,7 +43,7 @@ from wardrobe_lab.api.schemas import (
     UploadResult,
     Vocabulary,
 )
-from wardrobe_lab.services import isolation, pipeline
+from wardrobe_lab.services import isolation, pipeline, similarity, views
 from wardrobe_lab.services.ingest import Created, Duplicate, ingest
 from wardrobe_lab.storage.files import SERVED_FILES, FileKind
 from wardrobe_lab.storage.models import Item, ItemRecord, Photo
@@ -155,6 +159,52 @@ def photo_out(photo: Photo) -> PhotoOut:
     )
 
 
+# Most in need of the owner first: the item-level review shows the first that applies.
+REVIEW_ORDER = (
+    "awaiting_isolation",
+    "needs_review",
+    "manually_corrected",
+    "reanalysis_required",
+    "confirmed",
+    "analysis_complete",
+)
+TO_REVIEW = {"awaiting_isolation", "needs_review", "manually_corrected"}
+
+
+def review_out(photos: list[PhotoOut]) -> ItemReview:
+    worst = min(photos, key=lambda p: REVIEW_ORDER.index(p.isolation.review))
+    return ItemReview(
+        state=worst.isolation.review,
+        photo_id=worst.id,
+        photos_to_review=sum(p.isolation.review in TO_REVIEW for p in photos),
+    )
+
+
+def aggregate_out(item: Item) -> ItemAggregate:
+    colour_ids = [p.id for p in views.colour_photos(item)]
+    print_id = views.structure_photo(item).id
+    got = similarity.specimen_of(item)
+    if isinstance(got, str):
+        return ItemAggregate(
+            rule=views.RULE,
+            state="waiting",
+            reason=got,
+            colour_photo_ids=colour_ids,
+            print_photo_id=print_id,
+        )
+    palette = []
+    for (lab, share), hx in zip(got.palette, got.hexes, strict=True):
+        name = nearest_name(np.array(lab, np.float64))[0]
+        palette.append(PaletteEntry(hex=hx, share=round(share, 4), name=name))
+    return ItemAggregate(
+        rule=views.RULE,
+        state="ok",
+        colour_photo_ids=colour_ids,
+        print_photo_id=print_id,
+        palette=palette,
+    )
+
+
 def to_out(item: Item) -> ItemOut:
     primary = item.primary_photo
     photos = [photo_out(p) for p in [primary, *(p for p in item.photos if p is not primary)]]
@@ -172,6 +222,8 @@ def to_out(item: Item) -> ItemOut:
         isolation=first.isolation,
         analysis=first.analysis,
         photos=photos,
+        review=review_out(photos),
+        aggregate=aggregate_out(item),
     )
 
 
@@ -363,7 +415,11 @@ async def add_photo(
     if not isinstance(outcome, Created):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, outcome.reason)
     background.add_task(
-        pipeline.process_pending, request.app.state.session_factory, store, [item.id]
+        pipeline.process_pending,
+        request.app.state.session_factory,
+        store,
+        [item.id],
+        confirm_auto=settings.confirm_auto_isolation,
     )
     session.refresh(item)
     return to_out(item)

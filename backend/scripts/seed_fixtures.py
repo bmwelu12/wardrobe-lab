@@ -3,7 +3,8 @@
 Used by CI (`make reproduce-fixtures`), the accessibility check and the tests. Five
 procedural product photos (tests/fixtures/scenes.py) are uploaded through the API and
 isolated and measured as usual; one is in a photo session corrected with a grey-card
-photo; one mask is corrected by the owner, one colour result
+photo; the first coat has a second, close detail photograph (M14); one mask is corrected by
+the owner, one colour result
 uses the owner's k; records are set; similarity, Experiment 001 (fixed reference date),
 outfits and the default storyboard are computed and stored.
 
@@ -118,7 +119,10 @@ def seed(data_dir: Path) -> dict[str, int]:
         # A photo session for the grey coat, corrected with a separate grey-card photo taken
         # in slightly warm light (synthetic: an 18 % grey field under a mild cast).
         session = _ok(
-            c.post("/api/sessions", json={"name": "Fixture session", "item_ids": [ids[3]]}),
+            c.post(
+                "/api/sessions",
+                json={"name": "Fixture session", "photo_ids": [created[3]["primary_photo_id"]]},
+            ),
             "session",
         )
         _ok(
@@ -128,6 +132,15 @@ def seed(data_dir: Path) -> dict[str, int]:
                 data={"x": "100", "y": "75", "w": "200", "h": "150"},
             ),
             "grey card",
+        )
+        # A close detail of the first coat (M14): its print and texture come from it.
+        _ok(
+            c.post(
+                f"/api/items/{ids[0]}/photos",
+                files={"file": ("detail.png", _png(S.leopard_coat_detail().pixels), "image/png")},
+                data={"kind": "detail"},
+            ),
+            "detail photo",
         )
         _ok(c.post("/api/analysis/pending"), "analysis")
         # The owner sets k = 4 on the tote.
