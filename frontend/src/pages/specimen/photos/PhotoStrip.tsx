@@ -73,7 +73,6 @@ export function PhotoStrip({
                 type="button"
                 onClick={() => onSelect(p.id)}
                 aria-pressed={active}
-                aria-label={`${photoLabel(p)}${p.is_primary ? ", primary" : ""}: ${REVIEW_LABEL[review]}`}
                 className={`flex w-28 flex-col gap-1.5 border-b-2 pb-1.5 text-left ${active ? "border-oxblood" : "border-transparent hover:border-bone"}`}
               >
                 <span className="flex h-28 items-center justify-center bg-ivory-deep">
@@ -85,6 +84,7 @@ export function PhotoStrip({
                 </span>
                 <span className="label text-black">
                   {KIND_LABEL[p.kind]}
+                  <span className="sr-only"> · photo {p.id}</span>
                   {p.is_primary && <span className="text-taupe"> · primary</span>}
                 </span>
                 <span className={`font-mono text-label ${settled ? "text-taupe" : "text-oxblood"}`}>

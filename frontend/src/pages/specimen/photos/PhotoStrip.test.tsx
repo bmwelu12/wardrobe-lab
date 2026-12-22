@@ -89,10 +89,9 @@ describe("Specimen page with several photographs", () => {
     renderAt("/specimens/7");
     const strip = await screen.findByTestId("photo-strip");
     expect(within(strip).getByText("Photographs · 2")).toBeInTheDocument();
-    expect(within(strip).getByRole("button", { name: /Front · photo 7, primary/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(
+      within(strip).getByRole("button", { name: /Front\s*· photo 7\s*· primary/ }),
+    ).toHaveAttribute("aria-pressed", "true");
     const agg = screen.getByTestId("aggregate");
     expect(within(agg).getByTestId("aggregate-colour")).toHaveTextContent("Front · photo 7");
     expect(within(agg).getByTestId("aggregate-print")).toHaveTextContent("Detail · photo 21");
@@ -101,7 +100,7 @@ describe("Specimen page with several photographs", () => {
       "§ 2–4 show Front · photo 7 (primary)",
     );
 
-    fireEvent.click(within(strip).getByRole("button", { name: /Detail · photo 21/ }));
+    fireEvent.click(within(strip).getByRole("button", { name: /Detail\s*· photo 21/ }));
     await waitFor(() =>
       expect(screen.getByTestId("sections-photo")).toHaveTextContent("Detail · photo 21:"),
     );
