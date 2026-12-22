@@ -27,6 +27,7 @@ import { renderScene, sceneDuration } from "../../studio/SceneSvg";
 import { lintText } from "../../studio/tokens";
 import { formatSeconds, lengthReading } from "../../studio/timeline";
 import { renderFileUrl, renderVideo } from "../../studio/video";
+import { photoLabel } from "../specimen/photos/photos";
 import { BoardPreview } from "./BoardPreview";
 import { MediaPanel, mediaLabel } from "./MediaPanel";
 
@@ -742,6 +743,16 @@ export function BoardEditor({
               )}
             </div>
 
+            <ScenePhotoField
+              scene={scene}
+              disabled={!!busy}
+              onChoose={(photoId) =>
+                void run("photo", async () =>
+                  replaceScene(await api.setScenePhoto(scene.id, photoId)),
+                )
+              }
+            />
+
             <SceneTextFields
               scene={scene}
               onDraft={(field, value) =>
@@ -1098,6 +1109,46 @@ function SceneMediaFields({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Which photograph of the specimen a single-specimen scene shows (M14): front, back or a
+ * detail. Choosing one pins that photograph's current results. Shown only for a specimen
+ * with more than one photograph.
+ */
+function ScenePhotoField({
+  scene,
+  disabled,
+  onChoose,
+}: {
+  scene: Scene;
+  disabled: boolean;
+  onChoose: (photoId: number) => void;
+}) {
+  const b = scene.bindings as Record<string, unknown>;
+  const itemId = typeof b.item === "number" && b.items === undefined ? b.item : null;
+  const [item] = useAsync(
+    (s) => api.getItem(itemId!, s),
+    itemId === null ? null : `scene-item-${itemId}`,
+  );
+  if (item.state !== "ready" || item.data.photos.length < 2) return null;
+  const current = typeof b.photo === "number" ? b.photo : item.data.primary_photo_id;
+  return (
+    <Select
+      label="Photograph shown"
+      placeholder="choose a photograph"
+      value={String(current)}
+      disabled={disabled}
+      options={item.data.photos.map((p) => ({
+        value: String(p.id),
+        label: `${photoLabel(p)}${p.is_primary ? " · primary" : ""}`,
+      }))}
+      onChange={(e) => {
+        const id = Number(e.target.value);
+        if (id && id !== current) onChoose(id);
+      }}
+    />
   );
 }
 

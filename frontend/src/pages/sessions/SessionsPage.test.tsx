@@ -13,6 +13,7 @@ const okCard: SessionCard = {
   version: 1,
   source: "item",
   source_item_id: 2,
+  source_photo_id: 2,
   rect: { x: 12, y: 12, w: 72, h: 72 },
   method: "colour.correction",
   method_version: "1.0.0",
@@ -55,23 +56,30 @@ function session(over: Partial<PhotoSession> = {}): PhotoSession {
     notes: null,
     created_at: "2026-12-21T09:00:00Z",
     item_ids: [2],
+    photos: [{ photo_id: 2, item_id: 2, kind: "front" }],
     current_card: okCard,
     cards: [okCard, refused],
     ...over,
   };
 }
 
+const base2 = makeItem(2);
+const session2 = { id: 1, name: "Hall, evening", corrected: true };
 const item2 = {
-  ...makeItem(2),
+  ...base2,
   captured_on: "2026-03-14",
-  session: { id: 1, name: "Hall, evening", corrected: true },
+  session: session2,
+  photos: base2.photos.map((p) => ({ ...p, captured_on: "2026-03-14", session: session2 })),
 };
 const item3 = { ...makeItem(3), captured_on: null, session: null };
 
 function routes(sessions: PhotoSession[]) {
   return {
     "GET /api/sessions": sessions,
-    "GET /api/sessions/suggestions": { groups: [], undated: [3] },
+    "GET /api/sessions/suggestions": {
+      groups: [],
+      undated: [{ photo_id: 3, item_id: 3, kind: "front" }],
+    },
     "GET /api/items": [item2, item3],
   };
 }
@@ -133,7 +141,7 @@ describe("SessionsPage", () => {
     fireEvent.click(screen.getByText("Check card"));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({
-        item_id: 2,
+        photo_id: 2,
         rect: { x: 10, y: 20, w: 80, h: 60 },
       }),
     );
@@ -143,7 +151,15 @@ describe("SessionsPage", () => {
     const { calls } = mockApi({
       ...routes([]),
       "GET /api/sessions/suggestions": {
-        groups: [{ captured_on: "2026-03-14", item_ids: [2, 3] }],
+        groups: [
+          {
+            captured_on: "2026-03-14",
+            photos: [
+              { photo_id: 2, item_id: 2, kind: "front" },
+              { photo_id: 3, item_id: 3, kind: "front" },
+            ],
+          },
+        ],
         undated: [],
       },
       "POST /api/sessions": session(),
@@ -159,7 +175,7 @@ describe("SessionsPage", () => {
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({
         name: "2026-03-14",
         notes: null,
-        item_ids: [2, 3],
+        photo_ids: [2, 3],
       }),
     );
   });

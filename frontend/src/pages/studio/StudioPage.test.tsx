@@ -1,7 +1,14 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Template } from "../../api/client";
-import { makeBoard, makeFootageScene, makeMedia, makeScene, mockApi } from "../../test/mockApi";
+import {
+  makeBoard,
+  makeFootageScene,
+  makeItem,
+  makeMedia,
+  makeScene,
+  mockApi,
+} from "../../test/mockApi";
 import { StudioPage } from "./StudioPage";
 
 const templates: Template[] = [
@@ -235,6 +242,31 @@ describe("StudioPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update to the current measurements" }));
     await waitFor(() => expect(screen.queryByText("Note: mask v3 is newer")).toBeNull());
     expect(calls.some((c) => c.path === "/api/studio/scenes/1/update-bindings")).toBe(true);
+  });
+
+  it("lets a specimen card show another photograph of the specimen", async () => {
+    const base = makeScene(1, "specimen");
+    const scene = { ...base, bindings: { ...base.bindings, item: 4, photo: 4 } };
+    const item = makeItem(4);
+    const detail = { ...item.photos[0]!, id: 30, kind: "detail" as const, is_primary: false };
+    const { calls } = mockApi({
+      "GET /api/studio/storyboards": [makeBoard([scene])],
+      "GET /api/items": [],
+      "GET /api/items/4": { ...item, photos: [...item.photos, detail] },
+      "GET /api/studio/templates": templates,
+      "GET /api/studio/media": [],
+      "PUT /api/studio/scenes/1/photo": { ...scene, bindings: { ...scene.bindings, photo: 30 } },
+    });
+    render(<StudioPage />);
+    const picker = await screen.findByLabelText("Photograph shown");
+    expect(picker).toHaveValue("4");
+    fireEvent.change(picker, { target: { value: "30" } });
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/studio/scenes/1/photo")?.body).toEqual({
+        photo_id: 30,
+      }),
+    );
+    await waitFor(() => expect(screen.getByLabelText("Photograph shown")).toHaveValue("30"));
   });
 
   it("flags a number typed into a caption", async () => {

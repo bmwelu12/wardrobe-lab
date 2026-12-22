@@ -39,14 +39,17 @@ export function ColourSection({
   item,
   onChanged,
   figureStart = 1,
+  photoId,
 }: {
   item: Item;
   onChanged: () => void;
   figureStart?: number;
+  /** A photograph other than the primary one (M14); undefined: the primary. */
+  photoId?: number;
 }) {
   const summary = item.analysis.colour;
   const [result, , replace] = useAsync(
-    (s) => api.getColour(item.id, s),
+    (s) => api.getColour(item.id, s, photoId),
     summary.state === "ok" || summary.state === "failed" ? `colour-${summary.result_id}` : null,
   );
   const [busy, setBusy] = useState(false);
@@ -63,7 +66,7 @@ export function ColourSection({
     setBusy(true);
     setError(null);
     try {
-      replace(await api.runColour(item.id, k));
+      replace(await api.runColour(item.id, k, photoId));
       onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

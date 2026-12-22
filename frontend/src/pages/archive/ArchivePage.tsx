@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type Item, type UploadResult } from "../../api/client";
+import { api, type Item, type ReviewState, type UploadResult } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
 import { SectionHeading, SpecimenPlate, StatementMarker } from "../../design";
 import { PaletteStrip } from "../../figures/PaletteStrip";
@@ -33,7 +33,13 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
         i.isolation.state === "pending" ||
         i.analysis.colour.state === "pending" ||
         i.isolation.review === "confirmed" ||
-        i.isolation.review === "reanalysis_required",
+        i.isolation.review === "reanalysis_required" ||
+        otherPhotos(i).some(
+          (p) =>
+            p.isolation.state === "pending" ||
+            p.isolation.review === "confirmed" ||
+            p.analysis.colour.state === "pending",
+        ),
     );
 
   // New uploads are isolated and measured in the background; refresh until they are done.
@@ -183,7 +189,14 @@ export function ArchivePage({ initialView = "plates" }: { initialView?: View }) 
 
 function IsolationNote({ item }: { item: Item }) {
   const iso = item.isolation;
+  const others = otherPhotos(item).filter((p) => TO_REVIEW.has(p.isolation.review));
   if (iso.state === "pending") return <p className="label text-taupe">Isolating…</p>;
+  if (others.length > 0 && !TO_REVIEW.has(iso.review))
+    return (
+      <p className="label text-oxblood">
+        {others.length} other photograph{others.length > 1 ? "s" : ""} to review
+      </p>
+    );
   if (iso.state === "failed") return <p className="label text-oxblood">Isolation failed</p>;
   if (iso.review !== "analysis_complete")
     return (
@@ -201,12 +214,23 @@ function IsolationNote({ item }: { item: Item }) {
   ) : null;
 }
 
-/** How many specimens still need the owner's garment review: shown above the archive. */
+const TO_REVIEW = new Set<ReviewState>([
+  "awaiting_isolation",
+  "needs_review",
+  "manually_corrected",
+]);
+
+/** A specimen's photographs other than the primary one (whose state is `item.isolation`). */
+function otherPhotos(item: Item) {
+  return (item.photos ?? []).filter((p) => !p.is_primary);
+}
+
+/** How many specimens still need the owner's garment review, on any of their photographs:
+ * shown above the archive. */
 export function reviewBacklog(items: Item[]): number {
   return items.filter(
     (i) =>
-      i.isolation.review === "awaiting_isolation" ||
-      i.isolation.review === "needs_review" ||
-      i.isolation.review === "manually_corrected",
+      TO_REVIEW.has(i.isolation.review) ||
+      otherPhotos(i).some((p) => TO_REVIEW.has(p.isolation.review)),
   ).length;
 }

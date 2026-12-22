@@ -5,6 +5,7 @@ import {
   ApiError,
   type CardRect,
   type Item,
+  type Photo,
   type PhotoSession,
   type SessionCard,
   type SessionSuggestions,
@@ -16,6 +17,18 @@ import { CardPicker } from "./CardPicker";
 const WORKING_LONG_SIDE = 1024;
 
 export const no = (id: number) => `No. ${String(id).padStart(3, "0")}`;
+
+/** A photograph with its specimen: sessions hold photographs (M14). */
+type Shot = { item: Item; photo: Photo };
+
+/** "No. 004" for a specimen's only photograph, "No. 004 · back" when it has several. */
+export function shotLabel(itemId: number, kind: string, several: boolean): string {
+  return several ? `${no(itemId)} · ${kind}` : no(itemId);
+}
+
+function shots(items: Item[]): Shot[] {
+  return items.flatMap((item) => item.photos.map((photo) => ({ item, photo })));
+}
 
 function message(e: unknown): string {
   return e instanceof ApiError || e instanceof Error ? e.message : String(e);
@@ -81,6 +94,7 @@ export function SessionsPage() {
       {suggestions.state === "ready" && items.state === "ready" && (
         <Suggestions
           data={suggestions.data}
+          items={items.data}
           onCreate={(name, ids) => run(() => api.createSession(name, ids))}
         />
       )}
@@ -112,12 +126,17 @@ export function SessionsPage() {
 
 function Suggestions({
   data,
+  items,
   onCreate,
 }: {
   data: SessionSuggestions;
-  onCreate: (name: string, ids: number[]) => void;
+  items: Item[];
+  onCreate: (name: string, photoIds: number[]) => void;
 }) {
   if (data.groups.length === 0 && data.undated.length === 0) return null;
+  const count = new Map(items.map((i) => [i.id, i.photos.length]));
+  const label = (itemId: number, kind: string) =>
+    shotLabel(itemId, kind, (count.get(itemId) ?? 1) > 1);
   return (
     <section aria-labelledby="suggested" className="flex flex-col gap-3">
       <h2 id="suggested" className="font-display text-h3 italic text-black">
@@ -132,16 +151,24 @@ function Suggestions({
           <li key={g.captured_on} className="flex flex-wrap items-baseline gap-4">
             <span className="font-mono text-body text-black">{g.captured_on}</span>
             <span className="font-mono text-label text-espresso">
-              {g.item_ids.map(no).join(", ")}
+              {g.photos.map((p) => label(p.item_id, p.kind)).join(", ")}
             </span>
-            <Button variant="text" onClick={() => onCreate(g.captured_on, g.item_ids)}>
+            <Button
+              variant="text"
+              onClick={() =>
+                onCreate(
+                  g.captured_on,
+                  g.photos.map((p) => p.photo_id),
+                )
+              }
+            >
               Make a session of these
             </Button>
           </li>
         ))}
         {data.undated.length > 0 && (
           <li className="font-mono text-label text-taupe">
-            No date in the file: {data.undated.map(no).join(", ")}
+            No date in the file: {data.undated.map((p) => label(p.item_id, p.kind)).join(", ")}
           </li>
         )}
       </ul>
@@ -174,7 +201,7 @@ function NewSession({ onCreate }: { onCreate: (name: string) => void }) {
   );
 }
 
-type Picking = { kind: "item"; item: Item } | { kind: "upload"; file: File; url: string };
+type Picking = { kind: "item"; shot: Shot } | { kind: "upload"; file: File; url: string };
 
 function SessionEntry({
   session,
@@ -185,9 +212,11 @@ function SessionEntry({
   items: Item[];
   run: (fn: () => Promise<unknown>) => Promise<void>;
 }) {
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const members = session.item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i);
-  const free = items.filter((i) => !i.session);
+  const all = shots(items);
+  const byPhoto = new Map(all.map((s) => [s.photo.id, s]));
+  const members = session.photos.map((p) => byPhoto.get(p.photo_id)).filter((s): s is Shot => !!s);
+  const free = all.filter((s) => !s.photo.session);
+  const label = (s: Shot) => shotLabel(s.item.id, s.photo.kind, s.item.photos.length > 1);
   const [adding, setAdding] = useState("");
   const [picking, setPicking] = useState<Picking | null>(null);
   const [busy, setBusy] = useState(false);
@@ -207,7 +236,8 @@ function SessionEntry({
     if (!picking) return;
     setBusy(true);
     await run(() => {
-      if (picking.kind === "item") return api.cardFromItem(session.id, picking.item.id, rect);
+      if (picking.kind === "item")
+        return api.cardFromPhoto(session.id, picking.shot.photo.id, rect);
       // The rectangle was drawn on the photo as the browser shows it; the server measures
       // the working copy, scaled the same way as any upload.
       const [w, h] = natural!;
@@ -249,7 +279,10 @@ function SessionEntry({
           <p className="font-mono text-label text-espresso" data-testid="card-current">
             v{card.version} ·{" "}
             {card.source === "item" && card.source_item_id
-              ? `in ${no(card.source_item_id)}`
+              ? `in ${(() => {
+                  const s = card.source_photo_id ? byPhoto.get(card.source_photo_id) : undefined;
+                  return s ? label(s) : no(card.source_item_id);
+                })()}`
               : "separate card photo"}{" "}
             · {cardLine(card)}
           </p>
@@ -263,9 +296,9 @@ function SessionEntry({
         {picking ? (
           picking.kind === "item" ? (
             <CardPicker
-              imageSrc={picking.item.files.working}
-              width={picking.item.provenance.working_width}
-              height={picking.item.provenance.working_height}
+              imageSrc={picking.shot.photo.files.working}
+              width={picking.shot.photo.provenance.working_width}
+              height={picking.shot.photo.provenance.working_height}
               busy={busy}
               onCheck={(r) => void check(r)}
               onCancel={() => setPicking(null)}
@@ -288,10 +321,10 @@ function SessionEntry({
               label="Mark the card in"
               placeholder="choose a photograph"
               value=""
-              options={members.map((m) => ({ value: String(m.id), label: no(m.id) }))}
+              options={members.map((m) => ({ value: String(m.photo.id), label: label(m) }))}
               onChange={(e) => {
-                const it = byId.get(Number(e.target.value));
-                if (it) setPicking({ kind: "item", item: it });
+                const shot = byPhoto.get(Number(e.target.value));
+                if (shot) setPicking({ kind: "item", shot });
               }}
               disabled={members.length === 0}
             />
@@ -319,17 +352,21 @@ function SessionEntry({
         )}
         <ul className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {members.map((m) => (
-            <li key={m.id} className="flex flex-col gap-2">
+            <li key={m.photo.id} className="flex flex-col gap-2">
               <div className="grid grid-cols-2 gap-2">
                 <figure className="flex flex-col gap-1">
-                  <img src={m.files.thumb} alt={`${no(m.id)} as photographed`} className="w-full" />
+                  <img
+                    src={m.photo.files.thumb}
+                    alt={`${label(m)} as photographed`}
+                    className="w-full"
+                  />
                   <figcaption className="label text-taupe">As photographed</figcaption>
                 </figure>
                 {card && (
                   <figure className="flex flex-col gap-1">
                     <img
-                      src={`/api/items/${m.id}/corrected?card=${card.id}`}
-                      alt={`${no(m.id)} colour-corrected`}
+                      src={`/api/items/${m.item.id}/corrected?card=${card.id}${m.photo.is_primary ? "" : `&photo=${m.photo.id}`}`}
+                      alt={`${label(m)} colour-corrected`}
                       className="w-full"
                     />
                     <figcaption className="label text-taupe">
@@ -340,17 +377,19 @@ function SessionEntry({
               </div>
               <div className="flex items-baseline gap-4">
                 <Link
-                  to={`/specimens/${m.id}`}
+                  to={`/specimens/${m.item.id}${m.photo.is_primary ? "" : `?photo=${m.photo.id}`}`}
                   className="font-mono text-label text-oxblood underline"
                 >
-                  {no(m.id)}
+                  {label(m)}
                 </Link>
                 <span className="font-mono text-label text-taupe">
-                  {m.captured_on ? `taken ${m.captured_on}` : "no date in file"}
+                  {m.photo.captured_on ? `taken ${m.photo.captured_on}` : "no date in file"}
                 </span>
                 <Button
                   variant="text"
-                  onClick={() => void run(() => api.updateSession(session.id, { remove: [m.id] }))}
+                  onClick={() =>
+                    void run(() => api.updateSession(session.id, { remove: [m.photo.id] }))
+                  }
                 >
                   Remove
                 </Button>
@@ -364,8 +403,8 @@ function SessionEntry({
             placeholder={free.length ? "choose" : "every photograph is in a session"}
             value={adding}
             options={free.map((f) => ({
-              value: String(f.id),
-              label: `${no(f.id)}${f.captured_on ? ` · ${f.captured_on}` : ""}`,
+              value: String(f.photo.id),
+              label: `${label(f)}${f.photo.captured_on ? ` · ${f.photo.captured_on}` : ""}`,
             }))}
             onChange={(e) => setAdding(e.target.value)}
             disabled={free.length === 0}

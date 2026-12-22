@@ -59,6 +59,7 @@ function outsideStyle(url: string) {
  */
 export function GarmentEditor({
   itemId,
+  photoId,
   catalogueNumber,
   imageSrc,
   width,
@@ -68,6 +69,8 @@ export function GarmentEditor({
   onCancel,
 }: {
   itemId: number;
+  /** A photograph other than the primary one (M14); undefined: the primary. */
+  photoId?: number;
   catalogueNumber: number;
   imageSrc: string;
   width: number;
@@ -125,7 +128,7 @@ export function GarmentEditor({
     const t = setTimeout(() => {
       setComputing(true);
       api
-        .previewMaskEdit(itemId, baseVersion, ops, ctrl.signal)
+        .previewMaskEdit(itemId, baseVersion, ops, ctrl.signal, photoId)
         .then((p) => {
           const url = URL.createObjectURL(p.blob);
           if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
@@ -146,7 +149,7 @@ export function GarmentEditor({
     };
     // `usable` follows `baseVersion`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ops, itemId, baseVersion]);
+  }, [ops, itemId, baseVersion, photoId]);
 
   useEffect(
     () => () => {
@@ -290,11 +293,11 @@ export function GarmentEditor({
     try {
       let version = baseVersion;
       if (ops.length > 0) {
-        const saved = await api.saveMaskEdit(itemId, baseVersion, ops);
+        const saved = await api.saveMaskEdit(itemId, baseVersion, ops, photoId);
         if (saved.status !== "ok") throw new Error(saved.failure_reason ?? "the edit failed");
         version = saved.version;
       }
-      if (confirm && version !== null) await api.confirmMask(itemId, version);
+      if (confirm && version !== null) await api.confirmMask(itemId, version, photoId);
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
