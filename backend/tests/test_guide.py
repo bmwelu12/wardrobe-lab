@@ -89,3 +89,13 @@ def test_highlights_match_the_findings(lab: tuple[TestClient, list[int]]) -> Non
         assert set(rec["items"]) <= set(f["ground_spread"]["items"])
     else:
         assert "share a ground colour" in rec["reason"]
+
+
+def test_a_piece_measured_on_a_print_section_is_named(lab: tuple[TestClient, list[int]]) -> None:
+    client, ids = lab
+    ops = [{"op": "area", "x": 300, "y": 400, "width": 120, "height": 120}]
+    m = client.post(f"/api/items/{ids[0]}/masks/edit", json={"ops": ops}).json()
+    assert client.put(f"/api/items/{ids[0]}/masks/{m['version']}/confirmation").status_code == 200
+    pieces = {p["id"]: p for p in client.get("/api/guide/discover").json()["pieces"]}
+    assert pieces[ids[0]]["section"] is True
+    assert not any(pieces[i]["section"] for i in ids[1:])

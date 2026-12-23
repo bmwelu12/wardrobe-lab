@@ -49,6 +49,8 @@ class GuidePiece(BaseModel):
     print_family: str | None
     cutout: str | None
     measured: bool
+    # Measured on a rectangle of its print chosen by the owner, not the whole piece.
+    section: bool = False
 
 
 class GuideColour(BaseModel):
@@ -101,6 +103,12 @@ class DiscoverOut(BaseModel):
 
 def _hex(lab: Any) -> str:
     return str(e001c._hex(lab))
+
+
+def _is_section(item: Item) -> bool:
+    mask = item.primary_photo.current_mask
+    ops: Any = (mask.corrections or {}).get("ops") if mask is not None else None
+    return isinstance(ops, list) and any(isinstance(o, dict) and o.get("op") == "area" for o in ops)
 
 
 def recurring_groups(
@@ -160,6 +168,7 @@ def discover(session: SessionDep) -> DiscoverOut:
                 print_family=fam,
                 cutout=views.cutout_url(item.primary_photo),
                 measured=item.id in all_measured,
+                section=_is_section(item),
             )
         )
     fams = [p.print_family for p in pieces]

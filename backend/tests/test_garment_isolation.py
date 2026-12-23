@@ -400,7 +400,7 @@ def test_a_print_section_is_exactly_the_rectangle_chosen() -> None:
 def test_a_confirmed_print_section_is_measured_alone(client: TestClient) -> None:
     img, _ = outfit()
     item_id = upload(client, img, "outfit.png")
-    x0, y0, x1, y1 = JACKET
+    x0, y0, x1, _y1 = JACKET
     ops = [{"op": "area", "x": x0 + 20, "y": y0 + 20, "width": x1 - x0 - 40, "height": 120}]
     saved = client.post(f"/api/items/{item_id}/masks/edit", json={"ops": ops})
     assert saved.status_code == 200, saved.text
