@@ -48,6 +48,27 @@ export function breaks(trace: Outfit["trace"]): string[] {
     .map((t) => t.description);
 }
 
+/** The rules behind an outfit in measurement terms, for Technical details only. */
+function TechnicalTrace({ trace }: { trace: Outfit["trace"] }) {
+  const used = trace.filter((t) => t.outcome === "passed" || t.outcome === "rejected");
+  if (used.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2">
+      {used.map((t) => (
+        <li key={t.rule}>
+          <span className="text-black">{t.description}</span>
+          {t.technical && <span> {t.technical}</span>}
+          {t.checks.map((c, i) => (
+            <span key={i} className="block text-taupe">
+              {c.summary}
+            </span>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PieceImg({ p, className = "" }: { p: OutfitPiece | undefined; className?: string }) {
   if (!p) return <div className={`bg-ivory-deep ${className}`} />;
   return (
@@ -317,6 +338,25 @@ export function StyleStep() {
                   );
                 })}
               </ul>
+              {suggestions.length > 0 && (
+                <details data-testid="style-technical">
+                  <summary className="label cursor-pointer text-taupe hover:text-oxblood">
+                    Technical details
+                  </summary>
+                  <ol className="mt-3 flex max-w-measure flex-col gap-4 font-mono text-caption text-espresso">
+                    {suggestions.map((x) => (
+                      <li key={x.id ?? x.rank}>
+                        <p className="label text-black">
+                          {x.item_ids
+                            .map((id) => (byId(id) ? pieceName(byId(id)!) : `No. ${id}`))
+                            .join(" + ")}
+                        </p>
+                        <TechnicalTrace trace={x.trace} />
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
 
               <details className="border-t border-bone pt-4" open={suggestions.length === 0}>
                 <summary className="label cursor-pointer text-oxblood">
@@ -365,6 +405,14 @@ export function StyleStep() {
                         ))}
                       </ul>
                     )}
+                    <details>
+                      <summary className="label cursor-pointer text-taupe hover:text-oxblood">
+                        Technical details
+                      </summary>
+                      <div className="mt-2 max-w-measure font-mono text-caption text-espresso">
+                        <TechnicalTrace trace={evaln.trace} />
+                      </div>
+                    </details>
                     <button
                       type="button"
                       onClick={() => setChosen({ ids: evaln.item_ids, recommendation: null })}

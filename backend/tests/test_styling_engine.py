@@ -239,6 +239,9 @@ def test_default_rule_set_golden() -> None:
             "one-of-each-accessory": 0,
             "a-garment-to-build-on": 22,
             "one-jacket": 0,
+            "one-pair-of-trousers": 0,
+            "one-pair-of-shorts": 0,
+            "no-shorts-with-sneakers": 0,
         },
     }
     got = [(o["item_ids"], o["score"]) for o in out["outfits"]]
@@ -295,3 +298,35 @@ def test_never_two_jackets_and_shorts_and_skirts_go_with_anything() -> None:
     for other in (5, 24, 25):  # a skirt with trousers, a dress, a jumpsuit
         assert ev(20, 23, other).valid, other
     assert ev(20, 24, 5).rejected_by == ["a-garment-to-build-on"]  # dress and trousers still not
+
+
+def test_trousers_shorts_and_sneakers_rules_match_whole_words_of_the_category() -> None:
+    rs = rules(default_yaml())
+    knit = wardrobe()[3]  # item 4, plain
+
+    def piece(i: int, category: str, kind: str = "garment") -> eng.Piece:
+        return eng.Piece(i, None, kind, category, "leopard" if i == 30 else "none", knit.palette)
+
+    pieces = [
+        piece(30, "jacket"),
+        piece(31, "trousers"),
+        piece(32, "Wide-leg jeans"),
+        piece(33, "shorts"),
+        piece(34, "denim shorts"),
+        piece(35, "sneakers", "shoe"),
+        piece(36, "boots", "shoe"),
+        piece(37, "Denim jacket"),
+    ]
+    ids = {p.item_id: i for i, p in enumerate(pieces)}
+    ctx = eng.Context(pieces)
+
+    def ev(*item_ids: int) -> eng.Evaluation:
+        return eng.evaluate(rs, ctx, [ids[i] for i in item_ids])
+
+    assert ev(30, 31, 32).rejected_by == ["one-pair-of-trousers"]
+    assert ev(30, 33, 34).rejected_by == ["one-pair-of-shorts"]
+    assert ev(30, 34, 35).rejected_by == ["no-shorts-with-sneakers"]
+    assert ev(30, 37, 31).rejected_by == ["one-jacket"]  # "denim jacket" is a jacket
+    assert ev(30, 34, 36).valid  # shorts with boots
+    assert ev(30, 31, 35).valid  # trousers with sneakers
+    assert ev(30, 33, 31).valid  # shorts still go with trousers

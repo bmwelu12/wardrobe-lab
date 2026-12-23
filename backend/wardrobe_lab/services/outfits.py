@@ -52,14 +52,16 @@ EARLIER_DEFAULTS = frozenset(
     {
         # 0.9.0–0.15.1; 0.16.0 adds "one-jacket" and lets shorts and skirts go with anything.
         "8405129c02e6cf0d78aa4c1089287512febd601fb0ef511a1594458dcdfbba46",
+        # 0.16.0; 0.16.1 adds trousers, shorts and sneakers rules and plain descriptions.
+        "f4cf3219d9c8f28b6bcb1d2a4b4aaad6b411b39febd410de93e1d07faec5ae84",
     }
 )
 
 
 def _untouched_default(session: Session, active: StylingRuleSet) -> bool:
-    """The only rule set ever stored is an earlier shipped default, unedited."""
-    count = session.scalar(select(func.count()).select_from(StylingRuleSet))
-    return count == 1 and active.sha256 in EARLIER_DEFAULTS
+    """Every rule set ever stored is an earlier shipped default: the owner never edited one."""
+    shas = set(session.scalars(select(StylingRuleSet.sha256)))
+    return active.sha256 in EARLIER_DEFAULTS and shas <= EARLIER_DEFAULTS
 
 
 def active_rule_set(session: Session) -> StylingRuleSet:

@@ -94,9 +94,9 @@ function discover(over: Partial<Discover> = {}): Discover {
       available: true,
       n: 4,
       colours: [
-        { hex: TAN, share: 0.58, items: [1, 3, 4] },
-        { hex: BLACK, share: 0.29, items: [1, 2, 3] },
-        { hex: IVORY, share: 0.13, items: [2] },
+        { hex: TAN, name: "Tan", share: 0.58, items: [1, 3, 4] },
+        { hex: BLACK, name: "Black", share: 0.29, items: [1, 2, 3] },
+        { hex: IVORY, name: "Linen", share: 0.13, items: [2] },
       ],
     },
     roles: {
@@ -106,23 +106,23 @@ function discover(over: Partial<Discover> = {}): Discover {
       base_share: 0.75,
       accent_share: 0.25,
       base: [
-        { hex: TAN, share: 0.5, items: [1, 3, 4] },
-        { hex: IVORY, share: 0.25, items: [2] },
+        { hex: TAN, name: "Tan", share: 0.5, items: [1, 3, 4] },
+        { hex: IVORY, name: "Linen", share: 0.25, items: [2] },
       ],
-      accent: [{ hex: BLACK, share: 0.25, items: [1, 2, 3] }],
+      accent: [{ hex: BLACK, name: "Black", share: 0.25, items: [1, 2, 3] }],
       pieces: [
         {
           item_id: 1,
           colours: [
-            { hex: TAN, share: 0.6, role: "base", corrected: false },
-            { hex: BLACK, share: 0.4, role: "accent", corrected: false },
+            { hex: TAN, name: "Tan", share: 0.6, role: "base", corrected: false },
+            { hex: BLACK, name: "Black", share: 0.4, role: "accent", corrected: false },
           ],
         },
         {
           item_id: 2,
           colours: [
-            { hex: IVORY, share: 0.7, role: "base", corrected: false },
-            { hex: BLACK, share: 0.3, role: "accent", corrected: true },
+            { hex: IVORY, name: "Linen", share: 0.7, role: "base", corrected: false },
+            { hex: BLACK, name: "Black", share: 0.3, role: "accent", corrected: true },
           ],
         },
       ],
@@ -150,7 +150,7 @@ function discover(over: Partial<Discover> = {}): Discover {
           item_id: 4,
           print_family: "leopard",
           measured: true,
-          colours: [{ hex: TAN, share: 1, role: "base", corrected: false }],
+          colours: [{ hex: TAN, name: "Tan", share: 1, role: "base", corrected: false }],
         },
       ],
     },
@@ -192,7 +192,7 @@ describe("finding copy", () => {
   it("leads with percentages and never speaks of wearing", () => {
     const d = discover();
     expect(headline(d, "palette")).toBe(
-      "Your largest colour makes up 58% of the colour across your pieces.",
+      "Your largest colour, tan, makes up 58% of the colour across your pieces.",
     );
     expect(headline(d, "roles")).toBe("Base colours make up 75% of your colour; accents 25%.");
     expect(headline(d, "prints")).toBe("75% of your printed pieces are leopard: 3 of 4.");
@@ -204,10 +204,10 @@ describe("finding copy", () => {
   it("exports each finding with its own swatches, crops and percentages", () => {
     const d = discover();
     const palette = imageOf(d, "palette");
-    expect(palette.groups[0]!.tiles.map((t) => [t.hex, t.big])).toEqual([
-      [TAN, "58%"],
-      [BLACK, "29%"],
-      [IVORY, "13%"],
+    expect(palette.groups[0]!.tiles.map((t) => [t.hex, t.big, t.small])).toEqual([
+      [TAN, "58%", "Tan"],
+      [BLACK, "29%", "Black"],
+      [IVORY, "13%", "Linen"],
     ]);
     const roles = imageOf(d, "roles");
     expect(roles.groups.map((g) => g.heading)).toEqual([
@@ -297,9 +297,9 @@ describe("Discover step", () => {
         .getAllByTestId("colour-tile")
         .map((t) => t.textContent),
     ).toEqual([
-      expect.stringContaining(`58%${TAN}`),
-      expect.stringContaining(`29%${BLACK}`),
-      expect.stringContaining(`13%${IVORY}`),
+      expect.stringContaining("58%Tan"),
+      expect.stringContaining("29%Black"),
+      expect.stringContaining("13%Linen"),
     ]);
     expect(palette).toHaveTextContent("Across all your photographs · each piece counts equally");
     expect(palette).toHaveTextContent("It is not how often you wear it.");
@@ -323,6 +323,7 @@ describe("Discover step", () => {
     );
     expect(screen.getByText(/1 measured from a section of the print/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/tiktok|wear frequency|most worn/i);
+    expect(palette.textContent).not.toMatch(/#[0-9A-F]{6}/i); // names, not codes
   });
 
   it("corrects a colour to base and undoes a correction", async () => {
@@ -334,7 +335,7 @@ describe("Discover step", () => {
     at("/discover", <DiscoverStep />);
     const row = await screen.findByTestId("roles-1");
     fireEvent.click(
-      within(row).getByRole("button", { name: /#171210, 40% of the piece, accent: make it base/ }),
+      within(row).getByRole("button", { name: /Black, 40% of the piece, accent: make it base/ }),
     );
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")).toMatchObject({
@@ -395,6 +396,7 @@ describe("Style step", () => {
         .getAllByRole("radio")
         .map((r) => r.textContent),
     ).toEqual(["No. 001 piece 1", "No. 004 piece 4", "No. 002 piece 2"]);
+    expect(screen.getByTestId("style-technical")).not.toHaveAttribute("open");
     fireEvent.click(screen.getByTestId("suggestion-1").querySelector("button")!);
     expect(screen.getByText("Save and export")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save outfit and download images" }));

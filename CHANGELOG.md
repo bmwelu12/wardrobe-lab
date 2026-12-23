@@ -2,6 +2,15 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.16.1 — Colour names, plain styling words, more outfit rules
+
+No method version changed. The default styling rules change (see below).
+
+- **Colour names instead of codes.** Every swatch in Discover and in its downloaded images is labelled with a colour name, such as *Saddle brown* for #4C382B: the nearest of the CSS named colours (CIEDE2000), the same rule the colour analysis already reports. Names are approximate; the HEX code shows when you hover over a swatch, and the method is under *Technical details*.
+- **Plain words in Style.** Styling rules have a plain description and an optional `technical` text. The default rules no longer show ΔE or SD where you read them (for example, "A plain piece in a colour close to the print's background."); the thresholds and every measured value are under *Technical details*, closed by default, for each suggested outfit and for your own combination.
+- **New rules:** never two pairs of trousers (trousers, pants or jeans), never two pairs of shorts, never shorts with sneakers. A new filter, `category_word`, matches whole words of a category, so *denim shorts* counts as shorts and *denim jacket* as a jacket (the jacket rule uses it too). Shorts still go with trousers and skirts with anything.
+- Default rules you never edited, including ones already updated to 0.16.0, follow the new default automatically; rules you edited are left as they are, and the new rules can be added in the Rules editor.
+
 ## 0.16.0 — Discover in swatches and percentages
 
 Method versions: no analyzer, `features`, `similarity` or `e001` version changed. Migration `0011` adds the `colour_roles` table (the database is backed up automatically first). The default styling rules change (see below).

@@ -44,7 +44,7 @@ export function headline(d: Discover, key: FindingKey): string | null {
     case "palette": {
       const top = d.palette.colours[0];
       return top
-        ? `Your largest colour makes up ${pct(top.share)} of the colour across your pieces.`
+        ? `Your largest colour, ${top.name.toLowerCase()}, makes up ${pct(top.share)} of the colour across your pieces.`
         : null;
     }
     case "roles":

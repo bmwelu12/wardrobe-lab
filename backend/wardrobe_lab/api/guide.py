@@ -33,9 +33,11 @@ import cv2
 import numpy as np
 from fastapi import APIRouter, HTTPException, Response, status
 from PIL import Image
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 
+from wardrobe_lab.analysis.colour import nearest_name
+from wardrobe_lab.analysis.colour_space import lab_from_srgb, srgb_from_hex
 from wardrobe_lab.api.deps import SessionDep, StoreDep
 from wardrobe_lab.experiments.e001_obsession import compute as e001c
 from wardrobe_lab.experiments.e001_obsession import metrics
@@ -64,7 +66,53 @@ class GuidePiece(BaseModel):
     section: bool = False
 
 
-class ColourSwatch(BaseModel):
+# Words of the CSS colour names, to write "darkolivegreen" as "Dark olive green".
+_WORDS = (
+    "alice antique aqua aquamarine azure beige bisque black blanched almond blue violet "
+    "brown burly wood cadet chartreuse chocolate coral cornflower cornsilk crimson cyan "
+    "dark goldenrod green grey khaki magenta olive orange orchid red salmon sea slate "
+    "turquoise deep pink sky dim dodger firebrick floral forest gainsboro ghost gold "
+    "honeydew hot indian indigo ivory lavender blush lawn lemon chiffon light yellow lime "
+    "linen maroon medium purple spring midnight mint cream misty rose moccasin navajo navy "
+    "old lace drab pale papaya whip peach puff peru plum powder rebecca rosy royal saddle "
+    "sandy seashell sienna silver snow steel tan teal thistle tomato wheat smoke white "
+    "fuchsia gray"
+)
+_NAME_WORDS = frozenset(_WORDS.split())
+
+
+def _spaced(css: str) -> str:
+    """Splits a CSS colour name into words, fewest words first; unknown names stay whole."""
+    best: list[list[str] | None] = [[]] + [None] * len(css)
+    for j in range(1, len(css) + 1):
+        for i in range(j):
+            prev = best[i]
+            fewer = best[j] is None or len(prev or []) + 1 < len(best[j] or [])
+            if prev is not None and css[i:j] in _NAME_WORDS and fewer:
+                best[j] = [*prev, css[i:j]]
+    words = best[-1] or [css]
+    return " ".join(words).capitalize()
+
+
+def colour_name(hx: str) -> str:
+    """The nearest CSS named colour (CIEDE2000) to an extracted colour, as words. Approximate:
+    the same nearest-name rule the colour analysis reports, applied to the swatch's colour."""
+    name, _, _ = nearest_name(lab_from_srgb(np.array(srgb_from_hex(hx), dtype=np.float64)))
+    return _spaced(name)
+
+
+class _Named(BaseModel):
+    hex: str
+    name: str = ""
+
+    @model_validator(mode="after")
+    def _name(self) -> _Named:
+        if not self.name:
+            self.name = colour_name(self.hex)
+        return self
+
+
+class ColourSwatch(_Named):
     hex: str  # a colour as extracted from one of the pieces
     share: float  # of all the colour measured across the pieces
     items: list[int]
@@ -78,7 +126,7 @@ class PaletteSection(BaseModel):
     colours: list[ColourSwatch] = []
 
 
-class PieceColour(BaseModel):
+class PieceColour(_Named):
     hex: str
     share: float  # of this piece
     role: Role

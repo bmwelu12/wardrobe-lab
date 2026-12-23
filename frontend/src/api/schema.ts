@@ -1542,6 +1542,11 @@ export interface components {
             hex: string;
             /** Items */
             items: number[];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
             /** Share */
             share: number;
         };
@@ -2882,6 +2887,11 @@ export interface components {
             corrected: boolean;
             /** Hex */
             hex: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
             /**
              * Role
              * @enum {string}
@@ -4508,6 +4518,8 @@ export interface components {
              * @enum {string}
              */
             status: "pass" | "fail" | "n/a" | "unknown";
+            /** Technical */
+            technical?: string | null;
             /** Weight */
             weight: number | null;
         };

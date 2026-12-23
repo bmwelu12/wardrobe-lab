@@ -64,11 +64,15 @@ class Filter(_Strict):
     print: bool | None = None
     type: list[ItemType] | None = None
     category: list[str] | None = None
+    # Whole words of the category: "shorts" matches "shorts" and "denim shorts".
+    category_word: list[str] | None = None
     print_family: list[PrintFamily] | None = None
 
-    _lists = field_validator("type", "category", "print_family", mode="before")(_listify)
+    _lists = field_validator("type", "category", "category_word", "print_family", mode="before")(
+        _listify
+    )
 
-    @field_validator("category")
+    @field_validator("category", "category_word")
     @classmethod
     def _lower(cls, v: list[str] | None) -> list[str] | None:
         return None if v is None else [c.strip().lower() for c in v]
@@ -81,6 +85,8 @@ class Filter(_Strict):
             parts.append(" or ".join(t.value for t in self.type))
         if self.category:
             parts.append(" or ".join(self.category))
+        if self.category_word:
+            parts.append(" or ".join(f"any {w}" for w in self.category_word))
         if self.print_family:
             parts.append(" or ".join(f.value for f in self.print_family))
         return ", ".join(parts) or "any piece"
@@ -193,6 +199,9 @@ class Rule(_Strict):
     id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=60)
     kind: Literal["constraint", "preference"]
     description: str = Field(min_length=1, max_length=300)
+    # The exact thresholds in measurement terms, shown only under Technical details; the
+    # description says the same in plain words.
+    technical: str | None = Field(None, max_length=300)
     checks: list[Check] = Field(min_length=1)
     weight: float | None = Field(None, gt=0, le=10)
     unless: str | None = None
