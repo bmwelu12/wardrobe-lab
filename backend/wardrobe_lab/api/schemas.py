@@ -1398,6 +1398,15 @@ class Feedback(BaseModel):
     created_at: datetime
 
 
+class ExplanationLine(BaseModel):
+    """One sentence of a stylist's explanation, written from a rule this outfit passed and
+    naming its own pieces (items) and measured colours. Opinion, not measurement."""
+
+    rule: str
+    text: str
+    items: list[int]
+
+
 class OutfitOut(BaseModel):
     kind: Literal[StatementKind.OPINION] = StatementKind.OPINION
     id: int | None = Field(description="stored recommendation id (none in a preview)")
@@ -1406,6 +1415,9 @@ class OutfitOut(BaseModel):
     score: float = Field(description="share of the total preference weight earned, 0–1")
     passed: list[str]
     trace: list[TraceRule]
+    explanation: list[ExplanationLine] = Field(
+        default_factory=list, description="why this outfit works, from its own pieces"
+    )
     feedback: Feedback | None = None
 
 
@@ -1462,6 +1474,7 @@ class EvaluationOut(BaseModel):
     rejected_by: list[str]
     passed: list[str]
     trace: list[TraceRule]
+    explanation: list[ExplanationLine] = Field(default_factory=list)
     rule_set: dict[str, int]
     fingerprint: str
 
@@ -1494,6 +1507,7 @@ class SceneOutfit(BaseModel):
     rejected_by: list[str]
     passed: list[str]
     trace: list[TraceRule]
+    explanation: list[ExplanationLine] = Field(default_factory=list)
     rule_set: dict[str, int]
     engine_version: str
     pieces: list[SceneOutfitPiece]

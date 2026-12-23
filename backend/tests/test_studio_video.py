@@ -23,8 +23,8 @@ RECORDS = [
     {"type": "garment", "category": "coat", "print_family": "leopard"},
     {"type": "accessory", "category": "scarf", "print_family": "zebra"},
     {"type": "bag", "category": "tote", "print_family": "leopard"},
-    {"type": "garment", "category": "coat", "print_family": "leopard"},
-    {"type": "accessory", "category": "scarf", "print_family": "none"},
+    {"type": "garment", "category": "dress", "print_family": "leopard"},
+    {"type": "garment", "category": "knitwear", "print_family": "none"},
 ]
 
 

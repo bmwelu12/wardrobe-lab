@@ -34,6 +34,7 @@ from wardrobe_lab.storage.models import (
 )
 from wardrobe_lab.styling import default_yaml
 from wardrobe_lab.styling import engine as eng
+from wardrobe_lab.styling.explain import explain
 from wardrobe_lab.styling.rules import RuleSet, parse
 
 VERDICTS = ("worn", "rejected", "cleared")
@@ -54,6 +55,9 @@ EARLIER_DEFAULTS = frozenset(
         "8405129c02e6cf0d78aa4c1089287512febd601fb0ef511a1594458dcdfbba46",
         # 0.16.0; 0.16.1 adds trousers, shorts and sneakers rules and plain descriptions.
         "f4cf3219d9c8f28b6bcb1d2a4b4aaad6b411b39febd410de93e1d07faec5ae84",
+        # 0.16.1; 0.16.2 adds complete outfits, layering and print accents, and drops the
+        # oxblood-accent preference (its colour came from the site's palette, not the owner).
+        "438dff7e7e27382a386e3cd7b01163c1eddb73fabcd932148bc476f44a3ebda2",
     }
 )
 
@@ -245,6 +249,15 @@ def preview(session: Session, text: str) -> tuple[RuleSet, dict[str, Any], Pool]
     return rs, eng.recommend(rs, pool.pieces), pool
 
 
+def explanation(
+    pool: Pool, item_ids: list[int], trace: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The outfit's explanation, written now from its trace and the pieces as they are
+    recorded now (so a saved outfit reads with today's names)."""
+    by_id = {p.item_id: p for p in pool.pieces}
+    return [line.as_dict() for line in explain(by_id, item_ids, trace)]
+
+
 def evaluate(session: Session, item_ids: list[int]) -> dict[str, Any]:
     """The active rules applied to a chosen set of pieces (ValueError if not possible)."""
     ids = sorted(set(item_ids))
@@ -255,6 +268,7 @@ def evaluate(session: Session, item_ids: list[int]) -> dict[str, Any]:
     result = eng.evaluate_set(parse(rule_set.yaml), pool.pieces, ids)
     return {
         **result,
+        "explanation": explanation(pool, result["item_ids"], result["trace"]),
         "rule_set": {"id": rule_set.id, "version": rule_set.version},
         "fingerprint": fingerprint(rule_set, pool),
     }

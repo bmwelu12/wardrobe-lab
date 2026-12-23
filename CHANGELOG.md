@@ -2,6 +2,17 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.16.2 — Outfit explanations, wearable outfits, styling separate from the design
+
+Method versions: outfit engine 1.0.0 → 1.1.0 (garment roles, `complete_outfit`, `when`, and scores over the preferences that apply). No analyzer, `features`, `similarity` or `e001` version changed; the Experiment 001 print-share chart's rows no longer carry colours (its counts are unchanged). The default styling rules change (see below).
+
+- **Explanations per outfit.** Every outfit is explained from its own pieces: one sentence for each rule it passed, naming its garments, prints and measured colours ("The black trousers create a visual break between the leopard jacket and the zebra heels."; "Layer the red knit sweater over the leopard dress so the dress shows below it like a skirt."). Before, every outfit that passed the same rules showed the same generic rule descriptions. The same sentences appear in Style, on the Outfits page, in Studio outfit scenes and their exported cards and manifests (`explanation` in `GET /outfits`, `POST /outfits/evaluate` and outfit scenes). Thresholds and values stay under *Technical details*.
+- **Styling separate from the design.** The default `oxblood-accent` preference scored outfits against the site's own oxblood (#6B1E24) and, at its ΔE 20 limit, also matched the dark browns of leopard prints, so outfits were credited with, and told about, an oxblood accent they did not have. It is removed: no default rule refers to the site's palette, and a test checks that no design colour appears in the analysis, styling or experiment code. Colour matching between garments is unchanged, whatever colours they are. Experiment 001's print-share chart now picks its display colours in the interface instead of receiving them as data.
+- **Complete, wearable outfits.** An outfit is a dress or jumpsuit, or a top with a bottom; a jacket or coat is never the top. One bottom per outfit (never trousers, jeans, a skirt or shorts together), one jacket or coat, one knit and one other top; knitwear can go over a shirt or a dress; a dress never goes with a shirt or a bottom. Roles come from the words of the recorded category; a garment whose category names none leaves the completeness check not applying rather than guessing. This replaces 0.16's "skirts and shorts go with anything".
+- **Print mixing.** Only printed garments count towards the one statement print; printed shoes, bags and accessories may join a printed garment when they share a colour with it (closest colours within ΔE 12); never more than two prints. New preference `a-plain-break` (two-print outfits only): a plain garment between the prints.
+- **Style** shows at least one single-print and one mixed-print outfit with the chosen piece when the recommendations have both.
+- Default rules you never edited, including ones updated to 0.16.0 or 0.16.1, follow the new default automatically; rules you edited are left as they are.
+
 ## 0.16.1 — Colour names, plain styling words, more outfit rules
 
 No method version changed. The default styling rules change (see below).

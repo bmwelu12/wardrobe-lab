@@ -19,10 +19,9 @@ const fmt = (v: number | null | undefined, unit: string) => {
   return `${Number.isInteger(v) ? v : v.toFixed(unit === "ΔE00" ? 1 : 2)}${u ? ` ${u}` : ""}`;
 };
 
-/** The opinion in words: the descriptions of the preferences an outfit passed. */
-export function reasons(outfit: Pick<Outfit, "passed" | "trace">): string {
-  const by = new Map(outfit.trace.map((t) => [t.rule, t.description]));
-  const text = outfit.passed.map((p) => by.get(p) ?? p).join(" ");
+/** The opinion in words: the explanation written from this outfit's own pieces. */
+export function reasons(outfit: Pick<Outfit, "explanation">): string {
+  const text = (outfit.explanation ?? []).map((l) => l.text).join(" ");
   return text || "It breaks no constraint, but meets none of the preferences.";
 }
 

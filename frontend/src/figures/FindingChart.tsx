@@ -85,6 +85,11 @@ function Label({
   );
 }
 
+/** Display colours for share rows that are counts rather than measured colours: the
+ * theme's, chosen here in the interface, never sent by the analysis. */
+const SHARE_FILLS = [palette.oxblood, palette.espresso, palette.bone];
+const shareFill = (i: number) => SHARE_FILLS[i % SHARE_FILLS.length]!;
+
 /** Proportions of a whole, as one bar split into parts. */
 function Share({ chart, width, title }: Props) {
   const total = chart.rows.reduce((s, r) => s + r.value, 0) || 1;
@@ -92,13 +97,13 @@ function Share({ chart, width, title }: Props) {
   let at = 0;
   return (
     <Svg width={width} height={64} title={title}>
-      {chart.rows.map((r) => {
+      {chart.rows.map((r, i) => {
         const x0 = x(at);
         at += r.value;
         const w = x(at) - x0;
         return (
           <g key={r.label}>
-            <rect x={x0} y={0} width={w} height={28} fill={r.hex ?? palette.bone} />
+            <rect x={x0} y={0} width={w} height={28} fill={r.hex ?? shareFill(i)} />
             {w > 60 && (
               <Label x={x0} y={46} fill={palette.espresso}>
                 {r.label} · {r.value}

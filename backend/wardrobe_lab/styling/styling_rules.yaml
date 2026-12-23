@@ -9,25 +9,45 @@
 #             weight it earns, from 0 to 1.
 #
 # Filters use recorded fields: print (print family not "none"), type,
-# category, print_family. Colours and metrics are measured.
+# category, category_word, garment (one-piece, outer, bottom, knit, top: read
+# from the category) and print_family. Colours and metrics are measured.
+# A preference whose `when` does not hold for an outfit neither adds to its
+# score nor counts against it.
 
 version: 1
 size: { min: 2, max: 4 }   # pieces per outfit
 show: 12                   # outfits listed
 
 rules:
-  - id: features-a-print
-    kind: constraint
-    description: "Every outfit features at least one animal print."
-    checks:
-      - count: { where: { print: true }, min: 1 }
+  # --- a complete, wearable outfit ---------------------------------------------
 
-  - id: one-statement-print
+  - id: a-complete-outfit
     kind: constraint
-    description: "At most one animal print per outfit."
+    description: "A complete outfit: a dress or jumpsuit, or a top with a bottom. A jacket or coat is never the top."
     checks:
-      - count: { where: { print: true }, max: 1 }
-    unless: tonal-print-pairing
+      - complete_outfit: {}
+
+  - id: layers-that-work
+    kind: constraint
+    description: "Layers that work: knitwear can go over a shirt or a dress, and a jacket or coat over anything; a dress never goes with a shirt, trousers, a skirt or shorts, and there is one knit and one shirt at most."
+    checks:
+      - combination:
+          forbid:
+            - [{ garment: one-piece }, { garment: [one-piece, bottom, top] }]
+      - count: { where: { garment: knit }, max: 1 }
+      - count: { where: { garment: top }, max: 1 }
+
+  - id: one-bottom
+    kind: constraint
+    description: "One bottom per outfit: never two pairs of trousers, two pairs of shorts, or a skirt with trousers."
+    checks:
+      - count: { where: { garment: bottom }, max: 1 }
+
+  - id: one-outer-layer
+    kind: constraint
+    description: "One jacket or coat per outfit."
+    checks:
+      - count: { where: { garment: outer }, max: 1 }
 
   - id: one-of-each-accessory
     kind: constraint
@@ -36,35 +56,6 @@ rules:
       - count: { where: { type: shoe }, max: 1 }
       - count: { where: { type: bag }, max: 1 }
 
-  - id: a-garment-to-build-on
-    kind: constraint
-    description: "At least one garment, and no garments that compete for the same place. Skirts go with anything; shorts too, except other shorts and sneakers."
-    checks:
-      - combination:
-          require:
-            - { type: garment }
-          forbid:
-            - [{ category: dress }, { category: [trousers, jumpsuit] }]
-            - [{ category: trousers }, { category: jumpsuit }]
-
-  - id: one-jacket
-    kind: constraint
-    description: "Never two jackets in one outfit."
-    checks:
-      - count: { where: { category_word: [jacket, jackets] }, max: 1 }
-
-  - id: one-pair-of-trousers
-    kind: constraint
-    description: "Never two pairs of trousers in one outfit."
-    checks:
-      - count: { where: { category_word: [trousers, pants, jeans] }, max: 1 }
-
-  - id: one-pair-of-shorts
-    kind: constraint
-    description: "Never two pairs of shorts in one outfit."
-    checks:
-      - count: { where: { category_word: shorts }, max: 1 }
-
   - id: no-shorts-with-sneakers
     kind: constraint
     description: "Never shorts with sneakers."
@@ -72,6 +63,37 @@ rules:
       - combination:
           forbid:
             - [{ category_word: shorts }, { category_word: [sneakers, sneaker, trainers] }]
+
+  # --- prints ---------------------------------------------------------------------
+
+  - id: features-a-print
+    kind: constraint
+    description: "Every outfit features at least one animal print."
+    checks:
+      - count: { where: { print: true }, min: 1 }
+
+  - id: one-statement-print
+    kind: constraint
+    description: "One printed garment leads the outfit; a second printed garment only when the two prints suit each other."
+    technical: "At most one printed garment, unless tonal-print-pairing passes. Printed shoes, bags and accessories are not counted here."
+    checks:
+      - count: { where: { print: true, type: garment }, max: 1 }
+    unless: tonal-print-pairing
+
+  - id: at-most-two-prints
+    kind: constraint
+    description: "No more than two prints in one outfit."
+    checks:
+      - count: { where: { print: true }, max: 2 }
+
+  - id: print-accents-share-a-colour
+    kind: constraint
+    description: "Printed shoes, bags and accessories join a printed garment only when the two prints share a colour."
+    technical: "Every printed garment ↔ printed shoe, bag or accessory: closest colours (share ≥ 0.1) within ΔE00 12."
+    checks:
+      - colour_distance: { between: [{ print: true, type: garment }, { print: true, type: [shoe, bag, accessory] }], colour: any, max: 12, require: all }
+
+  # --- preferences ----------------------------------------------------------------
 
   - id: tonal-print-pairing
     kind: preference
@@ -82,6 +104,15 @@ rules:
       - colour_distance: { between: [{ print: true }, { print: true }], colour: ground, max: 12, require: all }
       - metric_difference: { metric: print_intensity, between: [{ print: true }, { print: true }], min: 1.0, require: all }
 
+  - id: a-plain-break
+    kind: preference
+    description: "When two prints meet, a plain garment sits between them."
+    technical: "Applies when the outfit has two prints; passes with at least one plain garment."
+    weight: 0.6
+    when: { where: { print: true }, min: 2 }
+    checks:
+      - count: { where: { print: false, type: garment }, min: 1 }
+
   - id: echo-the-ground
     kind: preference
     description: "A plain piece in a colour close to the print's background."
@@ -89,11 +120,3 @@ rules:
     weight: 1.0
     checks:
       - colour_distance: { between: [{ print: true }, { print: false }], colour: ground, max: 15 }
-
-  - id: oxblood-accent
-    kind: preference
-    description: "An accent in the oxblood family, the deep red of the lab's palette."
-    technical: "A colour within ΔE00 20 of #6B1E24 covering at least a tenth of a piece."
-    weight: 0.4
-    checks:
-      - colour_distance: { to: "#6B1E24", colour: any, min_share: 0.1, max: 20 }

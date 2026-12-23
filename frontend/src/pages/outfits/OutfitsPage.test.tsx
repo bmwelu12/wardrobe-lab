@@ -22,10 +22,13 @@ describe("OutfitsPage", () => {
       screen.getByTestId("outfit-2").querySelector('[data-statement-kind="opinion"]'),
     ).toBeVisible();
     expect(within(first).getByTestId("outfit-score")).toHaveTextContent("0.82");
-    // The opinion in words: the descriptions of the preferences it passed.
+    // The opinion in words: the explanation written from this outfit's own pieces.
     expect(within(first).getByTestId("outfit-reasons")).toHaveTextContent(
-      /^Prints may pair.*A plain piece/,
+      /^Leopard on leopard works here: the leopard coat and the leopard skirt.*The knitwear in tan/,
     );
+    expect(
+      within(screen.getByTestId("outfit-2")).getByTestId("outfit-reasons"),
+    ).not.toHaveTextContent("leopard skirt");
     // The trace keeps measured and recorded values apart.
     const tonal = within(first).getByTestId("trace-tonal-print-pairing");
     expect(within(tonal).getByLabelText("measured")).toBeInTheDocument();

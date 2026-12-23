@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wardrobe-lab"
-version = "0.16.1"
+version = "0.16.2"
 description = "The Wardrobe Lab: computational experiments on a personal wardrobe"
 requires-python = ">=3.11"
 dependencies = [

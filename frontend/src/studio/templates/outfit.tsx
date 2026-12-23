@@ -17,15 +17,10 @@ const MONO = '"IBM Plex Mono", monospace';
 const MAX_LINES = 4;
 const no = (n: number) => `No. ${String(n).padStart(3, "0")}`;
 
-/** The rules shown in the scene, in order: passed preferences, then excused constraints. */
+/** Why the outfit works, in a stylist's words: the explanation written from this outfit's
+ * own pieces and the rules it passed (the same lines as the Style page). */
 export function outfitLines(d: OutfitData): Array<{ text: string; value: string }> {
-  const lines = d.trace
-    .filter((t) => t.kind === "preference" && t.outcome === "passed")
-    .map((t) => ({ text: t.description, value: `+${t.contribution.toFixed(2)}` }));
-  for (const t of d.trace)
-    if (t.outcome === "excused")
-      lines.push({ text: `${t.rule}, excused by ${t.excused_by}`, value: "ok" });
-  return lines;
+  return (d.explanation ?? []).map((l) => ({ text: l.text, value: "" }));
 }
 
 /** What the outfit scene shows, label → value. Also listed in the export manifest. */
@@ -39,7 +34,7 @@ export function outfitRows(ctx: Pick<Ctx, "scene">): [string, string][] {
     ["Rules", `v${d.rule_set.version}`],
   ];
   if (d.rank !== null) rows.splice(1, 0, ["Rank", String(d.rank)]);
-  for (const l of outfitLines(d)) rows.push([l.text, l.value]);
+  outfitLines(d).forEach((l, i) => rows.push([`Why ${i + 1}`, l.text]));
   if (!d.valid) rows.push(["Breaks", d.rejected_by.join(", ")]);
   return rows;
 }
@@ -123,7 +118,7 @@ export function outfitApplication(ctx: Ctx): Composed {
   y -= 32;
 
   const size = ctx.format === "1:1" ? 24 : 28;
-  const valueW = size * 3.6;
+  const valueW = 0; // the card shows sentences only; scores stay in the manifest
   const all = outfitLines(d);
   if (!d.valid)
     all.push({ text: `The rules would not recommend it: ${d.rejected_by.join(", ")}`, value: "" });
@@ -141,7 +136,7 @@ export function outfitApplication(ctx: Ctx): Composed {
       lineHeight: 1.25,
       fill: ink,
       italic: true,
-      maxLines: 2,
+      maxLines: 3,
     }),
   );
   const listH = probes.reduce((h, p) => h + p.rect.height + 22, 0);

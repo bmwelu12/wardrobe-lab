@@ -1646,6 +1646,13 @@
       },
       "EvaluationOut": {
         "properties": {
+          "explanation": {
+            "items": {
+              "$ref": "#/components/schemas/ExplanationLine"
+            },
+            "title": "Explanation",
+            "type": "array"
+          },
           "fingerprint": {
             "title": "Fingerprint",
             "type": "string"
@@ -1940,6 +1947,33 @@
           "required_analyzers"
         ],
         "title": "ExperimentSummary",
+        "type": "object"
+      },
+      "ExplanationLine": {
+        "description": "One sentence of a stylist's explanation, written from a rule this outfit passed and\nnaming its own pieces (items) and measured colours. Opinion, not measurement.",
+        "properties": {
+          "items": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "text",
+          "items"
+        ],
+        "title": "ExplanationLine",
         "type": "object"
       },
       "FamilyRow": {
@@ -4300,6 +4334,14 @@
       },
       "OutfitOut": {
         "properties": {
+          "explanation": {
+            "description": "why this outfit works, from its own pieces",
+            "items": {
+              "$ref": "#/components/schemas/ExplanationLine"
+            },
+            "title": "Explanation",
+            "type": "array"
+          },
           "feedback": {
             "anyOf": [
               {
@@ -7309,6 +7351,13 @@
             "title": "Engine Version",
             "type": "string"
           },
+          "explanation": {
+            "items": {
+              "$ref": "#/components/schemas/ExplanationLine"
+            },
+            "title": "Explanation",
+            "type": "array"
+          },
           "override": {
             "title": "Override",
             "type": "boolean"
@@ -9875,7 +9924,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.16.1"
+    "version": "0.16.2"
   },
   "openapi": "3.1.0",
   "paths": {

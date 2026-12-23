@@ -149,6 +149,7 @@ def get_outfits(session: SessionDep) -> OutfitsOut:
                 score=r.score,
                 passed=r.trace["passed"],
                 trace=r.trace["rules"],
+                explanation=svc.explanation(pool, r.item_ids, r.trace["rules"]),  # type: ignore[arg-type]
                 feedback=_feedback(latest, r.item_ids),
             )
             for r in run.recommendations
@@ -189,6 +190,7 @@ def preview(session: SessionDep, body: RulesIn) -> PreviewOut:
                     score=o["score"],
                     passed=o["passed"],
                     trace=o["trace"],
+                    explanation=svc.explanation(pool, o["item_ids"], o["trace"]),
                     feedback=_feedback(latest, o["item_ids"]),
                 )
                 for o in result["outfits"]
