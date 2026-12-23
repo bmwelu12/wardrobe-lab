@@ -15,7 +15,7 @@ from tests.test_masks_api import png, upload_scene
 from wardrobe_lab.config import Settings
 from wardrobe_lab.main import create_app
 from wardrobe_lab.services import similarity, views
-from wardrobe_lab.storage.models import Item
+from wardrobe_lab.storage.models import Item, Photo
 
 # --- aggregation rule, by hand ------------------------------------------------------------
 
@@ -312,3 +312,44 @@ def test_a_studio_scene_shows_the_photograph_chosen(tmp_path: Path) -> None:
         again = client.get(f"/api/studio/storyboards/{b['id']}").json()["scenes"][0]
         assert again["status"] == "broken"
         assert any("has been deleted" in i["message"] for i in again["issues"])
+
+
+def test_a_photo_deleted_during_background_isolation_is_skipped(tmp_path: Path) -> None:
+    """Replacing a photograph deletes the old one while the background run may still be on it:
+    that photograph is skipped and cleaned up, and the replacement is still isolated."""
+    from wardrobe_lab.services import isolation
+
+    with TestClient(create_app(Settings(data_dir=tmp_path / "data"))) as client:
+        state = client.app.state  # type: ignore[attr-defined]
+        item_id = upload_scene(client, S.scenes()[0], "front.png")["id"]
+        added = add_photo(client, item_id, scene_png(detail_scene()), "front", "new.png").json()
+        old, new = (p["id"] for p in sorted(added["photos"], key=lambda p: p["id"]))
+        session = state.session_factory()
+        for pid in (old, new):  # both waiting for isolation again
+            photo = session.get(Photo, pid)
+            assert photo is not None
+            for m in list(photo.masks):
+                session.delete(m)
+        session.commit()
+        old_dir = state.store.photo_dir(session.get(Photo, old))
+
+        def delete_then_isolate(photo: Photo) -> bool:
+            if photo.id == old:  # the owner removes it just as the run reaches it
+                assert client.delete(f"/api/photos/{old}").status_code == 200
+            isolation.run_auto(session, state.store, photo)
+            return True
+
+        done = isolation.for_each_photo(
+            state.session_factory, state.store, session, [old, new], delete_then_isolate
+        )
+        assert done == 1
+        item = client.get(f"/api/items/{item_id}").json()
+        assert [p["id"] for p in item["photos"]] == [new]
+        assert item["isolation"]["state"] == "ok"
+        assert not any(old_dir.glob("masks/*")) and not (old_dir / "working.png").exists()
+
+        def broken(photo: Photo) -> bool:
+            raise RuntimeError("a real failure")
+
+        with pytest.raises(RuntimeError):  # other failures are not hidden
+            isolation.for_each_photo(state.session_factory, state.store, session, [new], broken)
