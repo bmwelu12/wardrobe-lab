@@ -1470,6 +1470,93 @@
         "title": "DarkestPrint",
         "type": "object"
       },
+      "DiscoverOut": {
+        "properties": {
+          "basis_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis Note"
+          },
+          "experiment_version": {
+            "title": "Experiment Version",
+            "type": "string"
+          },
+          "highlights": {
+            "items": {
+              "$ref": "#/components/schemas/GuideHighlight"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "integer"
+          },
+          "min_n": {
+            "title": "Min N",
+            "type": "integer"
+          },
+          "needs_details": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Needs Details",
+            "type": "array"
+          },
+          "partner_pieces": {
+            "title": "Partner Pieces",
+            "type": "integer"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/GuidePiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "pieces_total": {
+            "title": "Pieces Total",
+            "type": "integer"
+          },
+          "print_pieces": {
+            "title": "Print Pieces",
+            "type": "integer"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "integer"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/GuideWaiting"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment_version",
+          "snapshot_id",
+          "pieces_total",
+          "print_pieces",
+          "partner_pieces",
+          "measured",
+          "min_n",
+          "needs_details",
+          "waiting",
+          "basis_note",
+          "highlights",
+          "pieces"
+        ],
+        "title": "DiscoverOut",
+        "type": "object"
+      },
       "DuplicateOut": {
         "properties": {
           "catalogue_number": {
@@ -2468,6 +2555,267 @@
           "hex"
         ],
         "title": "GroundRef",
+        "type": "object"
+      },
+      "GuideColour": {
+        "properties": {
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hex",
+          "name",
+          "share"
+        ],
+        "title": "GuideColour",
+        "type": "object"
+      },
+      "GuideFamily": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "family",
+          "count",
+          "share"
+        ],
+        "title": "GuideFamily",
+        "type": "object"
+      },
+      "GuideHighlight": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "colours": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/GuideColour"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "families": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/GuideFamily"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "finding": {
+            "title": "Finding",
+            "type": "string"
+          },
+          "flagged": {
+            "default": false,
+            "title": "Flagged",
+            "type": "boolean"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "common_print",
+              "palette",
+              "similar_pair",
+              "distinctive",
+              "recurring_colour"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "measured",
+              "recorded"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "default": 0,
+            "title": "N",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "finding",
+          "available"
+        ],
+        "title": "GuideHighlight",
+        "type": "object"
+      },
+      "GuidePiece": {
+        "properties": {
+          "catalogue_number": {
+            "title": "Catalogue Number",
+            "type": "integer"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Family"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "catalogue_number",
+          "name",
+          "type",
+          "category",
+          "print_family",
+          "cutout",
+          "measured"
+        ],
+        "title": "GuidePiece",
+        "type": "object"
+      },
+      "GuideWaiting": {
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "reason"
+        ],
+        "title": "GuideWaiting",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -9423,6 +9771,27 @@
         "summary": "Experiment Status",
         "tags": [
           "experiments"
+        ]
+      }
+    },
+    "/api/guide/discover": {
+      "get": {
+        "operationId": "discover_api_guide_discover_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoverOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Discover",
+        "tags": [
+          "guide"
         ]
       }
     },

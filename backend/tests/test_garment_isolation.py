@@ -371,3 +371,44 @@ def test_an_exclude_click_on_skin_spares_a_garment_of_a_similar_colour() -> None
     m = got.mask > 0
     assert not (m & (hand > 0)).any()  # the hand is out
     assert iou(m, want) > 0.97  # and the jacket around it stays
+
+
+def test_a_print_section_is_exactly_the_rectangle_chosen() -> None:
+    img, truth = outfit()
+    ops = [
+        {"op": "box", "x": 10, "y": 10, "width": 300, "height": 400},
+        {"op": "area", "x": 120.4, "y": 150, "width": 100, "height": 80},
+    ]
+    res = interactive.edit(img, truth, interactive.validate(ops, W, H))
+    assert res.status == "ok" and res.mask is not None
+    want = np.zeros((H, W), np.uint8)
+    want[150:230, 120:220] = 1
+    assert np.array_equal(res.mask, want)  # earlier operations no longer count
+    assert res.stats["assisted_runs"] == 0
+    erase = {"op": "brush", "mode": "erase", "width": 10, "points": [[170, 190]]}
+    after = interactive.edit(img, None, interactive.validate([*ops, erase], W, H))
+    assert after.mask is not None and after.mask[190, 170] == 0 and after.mask[155, 125] == 1
+    # Clipped to the photograph; a frame outside it is refused.
+    edge = interactive.validate(
+        [{"op": "area", "x": 300, "y": 400, "width": 200, "height": 200}], W, H
+    )
+    assert edge == [{"op": "area", "x": 300, "y": 400, "width": 60, "height": 80}]
+    with pytest.raises(interactive.EditRefused, match="area"):
+        interactive.validate([{"op": "area", "x": 400, "y": 10, "width": 50, "height": 50}], W, H)
+
+
+def test_a_confirmed_print_section_is_measured_alone(client: TestClient) -> None:
+    img, _ = outfit()
+    item_id = upload(client, img, "outfit.png")
+    x0, y0, x1, y1 = JACKET
+    ops = [{"op": "area", "x": x0 + 20, "y": y0 + 20, "width": x1 - x0 - 40, "height": 120}]
+    saved = client.post(f"/api/items/{item_id}/masks/edit", json={"ops": ops})
+    assert saved.status_code == 200, saved.text
+    v = saved.json()["version"]
+    assert saved.json()["method_version"] == "1.1.0"
+    assert client.put(f"/api/items/{item_id}/masks/{v}/confirmation").status_code == 200
+    item = client.get(f"/api/items/{item_id}").json()
+    assert item["isolation"]["review"] == "analysis_complete"
+    assert item["analysis"]["colour"]["state"] == "ok"
+    for rgb in palette_rgb(item):
+        assert min(np.abs(rgb - TAN).max(), np.abs(rgb - BROWN).max()) <= 12, rgb

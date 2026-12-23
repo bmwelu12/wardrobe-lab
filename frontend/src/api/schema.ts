@@ -103,6 +103,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/guide/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discover */
+        get: operations["discover_api_guide_discover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1664,6 +1681,33 @@ export interface components {
             /** Hex */
             hex: string;
         };
+        /** DiscoverOut */
+        DiscoverOut: {
+            /** Basis Note */
+            basis_note: string | null;
+            /** Experiment Version */
+            experiment_version: string;
+            /** Highlights */
+            highlights: components["schemas"]["GuideHighlight"][];
+            /** Measured */
+            measured: number;
+            /** Min N */
+            min_n: number;
+            /** Needs Details */
+            needs_details: number[];
+            /** Partner Pieces */
+            partner_pieces: number;
+            /** Pieces */
+            pieces: components["schemas"]["GuidePiece"][];
+            /** Pieces Total */
+            pieces_total: number;
+            /** Print Pieces */
+            print_pieces: number;
+            /** Snapshot Id */
+            snapshot_id: number;
+            /** Waiting */
+            waiting: components["schemas"]["GuideWaiting"][];
+        };
         /** DuplicateOut */
         DuplicateOut: {
             /** Catalogue Number */
@@ -2012,6 +2056,103 @@ export interface components {
             cluster: number;
             /** Hex */
             hex: string;
+        };
+        /** GuideColour */
+        GuideColour: {
+            /** Hex */
+            hex: string;
+            /**
+             * Items
+             * @default []
+             */
+            items: number[];
+            /** Name */
+            name: string;
+            /** Share */
+            share: number;
+        };
+        /** GuideFamily */
+        GuideFamily: {
+            /** Count */
+            count: number;
+            /** Family */
+            family: string;
+            /** Share */
+            share: number;
+        };
+        /** GuideHighlight */
+        GuideHighlight: {
+            /** Available */
+            available: boolean;
+            /**
+             * Colours
+             * @default []
+             */
+            colours: components["schemas"]["GuideColour"][];
+            /**
+             * Families
+             * @default []
+             */
+            families: components["schemas"]["GuideFamily"][];
+            /** Finding */
+            finding: string;
+            /**
+             * Flagged
+             * @default false
+             */
+            flagged: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: number[];
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "common_print" | "palette" | "similar_pair" | "distinctive" | "recurring_colour";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "measured" | "recorded";
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /** Reason */
+            reason?: string | null;
+            /** Reference */
+            reference?: number | null;
+            /** Value */
+            value?: number | null;
+        };
+        /** GuidePiece */
+        GuidePiece: {
+            /** Catalogue Number */
+            catalogue_number: number;
+            /** Category */
+            category: string | null;
+            /** Cutout */
+            cutout: string | null;
+            /** Id */
+            id: number;
+            /** Measured */
+            measured: boolean;
+            /** Name */
+            name: string | null;
+            /** Print Family */
+            print_family: string | null;
+            /** Type */
+            type: string | null;
+        };
+        /** GuideWaiting */
+        GuideWaiting: {
+            /** Item Id */
+            item_id: number;
+            /** Reason */
+            reason: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -4376,6 +4517,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_api_guide_discover_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverOut"];
                 };
             };
         };
