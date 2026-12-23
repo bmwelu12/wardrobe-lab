@@ -2,6 +2,13 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.15.1 — Replace or delete a piece
+
+No method version changed.
+
+- **Replace photograph** and **Delete piece** on every piece in the Upload and Analyse steps, each asking you to confirm first. Replacing keeps the name, type, print and catalogue number; the old photograph and what was measured on it are removed, and the new one is cut out automatically for you to check. The full Specimen page keeps its own delete. Images refresh at once after a replacement.
+- **Fixed.** Deleting a photograph or a piece while the background run was still isolating or measuring it stopped that run, so the pieces after it (a replacement photograph among them) were never cut out. The run now skips what was deleted, removes anything it wrote for it, and carries on.
+
 ## 0.15.0 — A guided workflow for Experiment 001
 
 Method versions: `segmentation.interactive` 1.0.0 → 1.1.0 (adds the `area` operation; masks from the other operations are unchanged). No analyzer, `features`, `similarity` or `e001` version changed.

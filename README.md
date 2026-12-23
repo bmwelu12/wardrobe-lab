@@ -72,6 +72,8 @@ If `python3` is older than 3.11, name a newer one: `make setup PYTHON=python3.13
 3. **Discover**: the findings in plain English, with visuals. Anything not yet supported (too few pieces, say) is hidden and explained under *Technical details*.
 4. **Style**: pick a finding, the piece to build around and an outfit, then *Save outfit and download images* for the 9:16 images, captions and sources. *Open in the Studio* lets you fine-tune them.
 
+To swap a photograph for a better one, or remove a piece, use *Replace photograph* or *Delete piece* under it in Upload or Analyse; both ask you to confirm.
+
 **Your data is backed up before every migration.** When the API starts on a database whose schema is behind the code, it first copies `data/lab.sqlite3` to `data/backups/lab-before-migration-<time>.sqlite3` (SQLite's online backup), then migrates. Photographs are never touched by a migration.
 
 **Isolating a garment.** Upload any photograph: a piece on a plain backdrop, or an outfit you are wearing. Automatic isolation runs, but nothing is measured until you confirm the mask. On the Specimen page (§ 2 Isolation) choose *Edit the selection*: frame the garment (F), click on it to include (I) and on skin, wall or other clothing to exclude (X), paint (B) or erase (E) exact pixels, zoom with the wheel and pan with the space bar, undo and redo with ⌘Z / ⇧⌘Z. Check the *Isolated* view, then *Confirm and save*. Measurement, comparison, findings and outfits then use that specimen; until then it is listed as "isolation not confirmed".
