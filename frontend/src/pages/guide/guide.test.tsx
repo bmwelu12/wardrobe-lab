@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Discover, Highlight, Item } from "../../api/client";
+import type { Discover, Item } from "../../api/client";
 import {
   isolated,
   makeBoard,
@@ -13,8 +13,8 @@ import {
   vocabulary,
 } from "../../test/mockApi";
 import { AnalyseStep } from "./AnalyseStep";
-import { highlightCopy, SCENE_TEXT } from "./copy";
-import { DiscoverStep } from "./DiscoverStep";
+import { headline, OUTFIT_TEXT } from "./copy";
+import { DiscoverStep, imageOf } from "./DiscoverStep";
 import { clampRect, defaultRect, fromCorners } from "./PrintSectionTool";
 import { analyseStage, stage } from "./stage";
 import { StyleStep } from "./StyleStep";
@@ -56,25 +56,7 @@ function measured(id: number): Item {
   } as Item;
 }
 
-function hl(key: Highlight["key"], over: Partial<Highlight> = {}): Highlight {
-  return {
-    key,
-    kind: "measured",
-    finding: "x",
-    available: true,
-    reason: null,
-    n: 4,
-    value: 0.5,
-    reference: null,
-    flagged: false,
-    items: [],
-    colours: [],
-    families: [],
-    ...over,
-  };
-}
-
-const piece = (id: number, name: string) => ({
+const piece = (id: number, name: string, over: Partial<Discover["pieces"][number]> = {}) => ({
   id,
   catalogue_number: id,
   name,
@@ -82,59 +64,96 @@ const piece = (id: number, name: string) => ({
   category: null,
   print_family: "leopard",
   cutout: `/c/${id}`,
+  swatch: `/s/${id}`,
   measured: true,
   section: false,
+  ...over,
 });
+
+const TAN = "#C49A6E";
+const BLACK = "#171210";
+const IVORY = "#F0ECE4";
 
 function discover(over: Partial<Discover> = {}): Discover {
   return {
-    experiment_version: "1.2.0",
-    snapshot_id: 7,
     pieces_total: 4,
-    print_pieces: 4,
-    partner_pieces: 0,
     measured: 4,
     min_n: 3,
     needs_details: [],
     waiting: [],
     basis_note: null,
+    technical: { k: 3, silhouette: { "2": 0.5, "3": 0.6 }, seed: 42, k_max: 8 },
     pieces: [
       piece(1, "Coat"),
-      piece(2, "Scarf"),
-      piece(3, "Tote"),
-      { ...piece(4, "Jacket"), section: true },
+      piece(2, "Scarf", { print_family: "zebra" }),
+      piece(3, "Tote", { swatch: null }),
+      piece(4, "Shorts", { category: "shorts", section: true }),
     ],
-    highlights: [
-      hl("common_print", {
-        kind: "recorded",
-        value: 0.75,
-        items: [1, 3, 4],
-        families: [
-          { family: "leopard", count: 3, share: 0.75 },
-          { family: "zebra", count: 1, share: 0.25 },
-        ],
-      }),
-      hl("palette", {
-        value: 0.97,
-        colours: [
-          { hex: "#C49A6E", name: "tan", share: 0.58, items: [] },
-          { hex: "#171210", name: "black", share: 0.26, items: [] },
-          { hex: "#F0ECE4", name: "linen", share: 0.13, items: [] },
-        ],
-      }),
-      hl("similar_pair", { value: 0.85, reference: 0.81, flagged: true, items: [3, 4] }),
-      hl("distinctive", {
-        available: false,
-        value: null,
-        reason: "needs at least 3 measured print pieces; 2 so far",
-      }),
-      hl("recurring_colour", {
-        value: 0.75,
-        reference: 5,
-        items: [1, 3, 4],
-        colours: [{ hex: "#C49A6E", name: "tan", share: 0.75, items: [1, 3, 4] }],
-      }),
-    ],
+    palette: {
+      kind: "measured",
+      available: true,
+      n: 4,
+      colours: [
+        { hex: TAN, share: 0.58, items: [1, 3, 4] },
+        { hex: BLACK, share: 0.29, items: [1, 2, 3] },
+        { hex: IVORY, share: 0.13, items: [2] },
+      ],
+    },
+    roles: {
+      kind: "measured",
+      available: true,
+      n: 4,
+      base_share: 0.75,
+      accent_share: 0.25,
+      base: [
+        { hex: TAN, share: 0.5, items: [1, 3, 4] },
+        { hex: IVORY, share: 0.25, items: [2] },
+      ],
+      accent: [{ hex: BLACK, share: 0.25, items: [1, 2, 3] }],
+      pieces: [
+        {
+          item_id: 1,
+          colours: [
+            { hex: TAN, share: 0.6, role: "base", corrected: false },
+            { hex: BLACK, share: 0.4, role: "accent", corrected: false },
+          ],
+        },
+        {
+          item_id: 2,
+          colours: [
+            { hex: IVORY, share: 0.7, role: "base", corrected: false },
+            { hex: BLACK, share: 0.3, role: "accent", corrected: true },
+          ],
+        },
+      ],
+      corrections: 1,
+      stale_corrections: 0,
+    },
+    prints: {
+      kind: "recorded",
+      available: true,
+      n: 4,
+      families: [
+        { family: "leopard", count: 3, share: 0.75, items: [1, 3, 4] },
+        { family: "zebra", count: 1, share: 0.25, items: [2] },
+      ],
+    },
+    shorts: {
+      available: true,
+      n: 1,
+      measured: 1,
+      colours: [],
+      colours_reason: "needs at least 3 measured pieces; 1 so far",
+      families: [{ family: "leopard", count: 1, share: 1, items: [4] }],
+      pieces: [
+        {
+          item_id: 4,
+          print_family: "leopard",
+          measured: true,
+          colours: [{ hex: TAN, share: 1, role: "base", corrected: false }],
+        },
+      ],
+    },
     ...over,
   } as Discover;
 }
@@ -169,28 +188,37 @@ describe("print section geometry", () => {
   });
 });
 
-describe("highlight copy", () => {
-  it("says what was measured, in plain words, and nothing for an unavailable highlight", () => {
+describe("finding copy", () => {
+  it("leads with percentages and never speaks of wearing", () => {
     const d = discover();
-    const by = (k: Highlight["key"]) =>
-      highlightCopy(
-        d.highlights.find((h) => h.key === k)!,
-        d.pieces,
-      );
-    expect(by("common_print")?.headline).toBe("Leopard leads: 3 of 4 print pieces.");
-    expect(by("palette")?.headline).toBe("Tan carries 58% of the colour.");
-    expect(by("palette")?.body).toMatch(/Tan, black and linen together make up 97%/);
-    expect(by("similar_pair")?.headline).toBe(
-      "No. 003 Tote and No. 004 Jacket are the closest match.",
+    expect(headline(d, "palette")).toBe(
+      "Your largest colour makes up 58% of the colour across your pieces.",
     );
-    expect(by("similar_pair")?.body).toMatch(/0\.85.*near-duplicate line/);
-    expect(by("recurring_colour")?.body).toMatch(/3 of 4 print pieces/);
-    expect(by("distinctive")).toBeNull();
+    expect(headline(d, "roles")).toBe("Base colours make up 75% of your colour; accents 25%.");
+    expect(headline(d, "prints")).toBe("75% of your printed pieces are leopard: 3 of 4.");
+    expect(headline(d, "shorts")).toBe("1 pair of shorts in your wardrobe.");
+    for (const k of ["palette", "roles", "prints", "shorts"] as const)
+      expect(headline(d, k)).not.toMatch(/wear|worn|tiktok/i);
   });
 
-  it("puts no typed numbers in the exported captions", () => {
-    for (const t of Object.values(SCENE_TEXT))
-      expect(`${t.headline} ${t.caption}`.replace(/\{[^}]+\}/g, "")).not.toMatch(/\d/);
+  it("exports each finding with its own swatches, crops and percentages", () => {
+    const d = discover();
+    const palette = imageOf(d, "palette");
+    expect(palette.groups[0]!.tiles.map((t) => [t.hex, t.big])).toEqual([
+      [TAN, "58%"],
+      [BLACK, "29%"],
+      [IVORY, "13%"],
+    ]);
+    const roles = imageOf(d, "roles");
+    expect(roles.groups.map((g) => g.heading)).toEqual([
+      "Base colours · 75%",
+      "Accent colours · 25%",
+    ]);
+    const prints = imageOf(d, "prints").groups[0]!.tiles;
+    expect(prints.map((t) => [t.image, t.big, t.small])).toEqual([
+      ["/s/1", "75%", "Leopard · 3 of 4"],
+      ["/s/2", "25%", "Zebra · 1 of 4"],
+    ]);
   });
 });
 
@@ -260,66 +288,128 @@ describe("Analyse step", () => {
 });
 
 describe("Discover step", () => {
-  it("shows supported findings and keeps the rest in the technical details", async () => {
+  it("shows the four findings as swatches and percentages, the method hidden", async () => {
     mockApi({ "GET /api/guide/discover": discover() });
     at("/discover", <DiscoverStep />);
-    expect(await screen.findByTestId("highlight-common_print")).toHaveTextContent("Leopard leads");
-    expect(screen.getByTestId("highlight-palette")).toBeInTheDocument();
-    expect(screen.queryByTestId("highlight-distinctive")).toBeNull();
+    const palette = await screen.findByTestId("finding-palette");
+    expect(
+      within(palette)
+        .getAllByTestId("colour-tile")
+        .map((t) => t.textContent),
+    ).toEqual([
+      expect.stringContaining(`58%${TAN}`),
+      expect.stringContaining(`29%${BLACK}`),
+      expect.stringContaining(`13%${IVORY}`),
+    ]);
+    expect(palette).toHaveTextContent("Across all your photographs · each piece counts equally");
+    expect(palette).toHaveTextContent("It is not how often you wear it.");
+    expect(within(screen.getByTestId("base-palette")).getAllByTestId("colour-tile")).toHaveLength(
+      2,
+    );
+    expect(screen.getByTestId("accent-palette")).toHaveTextContent("25%");
+    const prints = screen.getByTestId("finding-prints");
+    expect(prints).toHaveTextContent("Counted by piece · each piece once");
+    expect(
+      within(prints)
+        .getAllByRole("img", { name: /The print of/ })
+        .map((i) => i.getAttribute("src")),
+    ).toEqual(["/s/1", "/s/4", "/s/2"]); // No. 003 has no confirmed cut-out to crop
+    expect(screen.getByTestId("shorts-4")).toHaveTextContent("100%");
     const tech = screen.getByTestId("technical-details");
-    expect(tech).toHaveTextContent("The outlier: needs at least 3 measured print pieces; 2 so far");
-    expect(tech).toHaveTextContent("Measured from a rectangle of the print you chose");
+    expect(tech).not.toHaveAttribute("open");
+    expect(tech).toHaveTextContent("k = 3 here");
+    expect(tech).toHaveTextContent(
+      "Colours of your shorts together: needs at least 3 measured pieces",
+    );
     expect(screen.getByText(/1 measured from a section of the print/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/tiktok|wear frequency|most worn/i);
+  });
+
+  it("corrects a colour to base and undoes a correction", async () => {
+    const { calls } = mockApi({
+      "GET /api/guide/discover": discover(),
+      "PUT /api/guide/colour-roles/1": undefined,
+      "PUT /api/guide/colour-roles/2": undefined,
+    });
+    at("/discover", <DiscoverStep />);
+    const row = await screen.findByTestId("roles-1");
+    fireEvent.click(
+      within(row).getByRole("button", { name: /#171210, 40% of the piece, accent: make it base/ }),
+    );
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")).toMatchObject({
+      path: "/api/guide/colour-roles/1",
+      body: { hex: BLACK, role: "base" },
+    });
+    fireEvent.click(
+      within(await screen.findByTestId("roles-2")).getByRole("button", { name: "Undo" }),
+    );
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(2));
+    expect(calls.filter((c) => c.method === "PUT")[1]!.body).toEqual({ hex: BLACK, role: null });
   });
 
   it("says what is missing when nothing can be shown yet", async () => {
+    const off = { available: false, reason: "needs at least 3 measured pieces; 1 so far" };
     const d = discover({ measured: 1 });
-    d.highlights = d.highlights.map((h) => ({
-      ...h,
+    d.palette = { ...d.palette, ...off, colours: [] };
+    d.roles = { ...d.roles, ...off, base: [], accent: [] };
+    d.prints = {
+      ...d.prints,
       available: false,
-      value: null,
-      reason: "too few",
-    }));
+      reason: "needs at least 3 printed pieces; 1 so far",
+      families: [],
+    };
+    d.shorts = { ...d.shorts, available: false, reason: 'no piece has the category "shorts" yet' };
     mockApi({ "GET /api/guide/discover": d });
     at("/discover", <DiscoverStep />);
     expect(await screen.findByText("Not enough measured pieces yet.")).toBeInTheDocument();
-    expect(screen.getByText(/at least 3 measured print pieces; 1 so far/)).toBeInTheDocument();
+    expect(screen.getByTestId("technical-details")).toHaveTextContent(
+      "My animal prints: needs at least 3 printed pieces",
+    );
   });
 });
 
 describe("Style step", () => {
-  it("builds the chosen outfit around a finding and saves it with plain captions", async () => {
+  it("builds the chosen outfit around a finding and saves it without platform names", async () => {
     const d = discover({ pieces: [piece(1, "Coat"), piece(2, "Skirt"), piece(4, "Knit")] });
-    d.highlights[0] = { ...d.highlights[0]!, items: [1, 2] };
-    const board = makeBoard([makeScene(31, "insight"), makeScene(32, "outfit")], {
-      id: 9,
-      title: "T",
-    });
+    const board = makeBoard([makeScene(32, "outfit")], { id: 9, title: "T" });
     const { calls } = mockApi({
       "GET /api/guide/discover": d,
       "GET /api/outfits": makeOutfits(),
       "POST /api/studio/storyboards": makeBoard([], { id: 9 }),
       "POST /api/studio/storyboards/9/scenes": board,
-      "PATCH /api/studio/scenes/31": board.scenes[0],
-      "PATCH /api/studio/scenes/32": board.scenes[1],
+      "PATCH /api/studio/scenes/32": board.scenes[0],
       "GET /api/studio/storyboards/9": board,
     });
-    at("/style?finding=common_print", <StyleStep />, "/style");
-    const pieces = await screen.findByRole("radiogroup", { name: "Piece to build around" });
-    expect(within(pieces).getAllByRole("radio")).toHaveLength(2);
+    at("/style?finding=prints", <StyleStep />, "/style");
+    const findings = await screen.findByRole("radiogroup", { name: "Finding" });
+    expect(
+      within(findings)
+        .getAllByRole("radio")
+        .map((r) => r.getAttribute("aria-checked")),
+    ).toEqual(["false", "false", "true", "false"]);
+    const pieces = screen.getByRole("radiogroup", { name: "Piece to build around" });
+    // Pieces of the finding that are in the outfit pool, its largest row first: leopard, then zebra.
+    expect(
+      within(pieces)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["No. 001 piece 1", "No. 004 piece 4", "No. 002 piece 2"]);
     fireEvent.click(screen.getByTestId("suggestion-1").querySelector("button")!);
+    expect(screen.getByText("Save and export")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save outfit and download images" }));
     expect(await screen.findByText(/The download has started/)).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/api/studio/storyboards")!.body).toMatchObject({
+      title: "Experiment 001 · Styled around No. 001 piece 1",
+    });
     const scenes = calls
       .filter((c) => c.path === "/api/studio/storyboards/9/scenes")
       .map((c) => c.body);
-    expect(scenes).toEqual([
-      { template: "insight", finding: "family_mix" },
-      { template: "outfit", recommendation: 11 },
-    ]);
-    expect(calls.find((c) => c.path === "/api/studio/scenes/31")!.body).toEqual({
-      text: SCENE_TEXT.common_print,
+    expect(scenes).toEqual([{ template: "outfit", recommendation: 11 }]);
+    expect(calls.find((c) => c.path === "/api/studio/scenes/32")!.body).toEqual({
+      text: OUTFIT_TEXT,
     });
+    expect(document.body.textContent).not.toMatch(/tiktok/i);
   });
 });
 

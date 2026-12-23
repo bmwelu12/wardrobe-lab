@@ -19,6 +19,7 @@ def test_default_rules_validate() -> None:
         "one-statement-print",
         "one-of-each-accessory",
         "a-garment-to-build-on",
+        "one-jacket",
         "tonal-print-pairing",
         "echo-the-ground",
         "oxblood-accent",

@@ -181,3 +181,23 @@ def test_saving_an_earlier_text_reactivates_that_version(lab: tuple[TestClient, 
     assert back["version"] == 1 and back["is_default"]
     assert client.get("/api/styling/rules").json()["version"] == 1
     assert versions != {1}
+
+
+def test_untouched_default_rules_follow_the_shipped_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from wardrobe_lab.services import outfits
+    from wardrobe_lab.storage.models import StylingRuleSet
+
+    old = default_yaml().replace("show: 12", "show: 11")
+    old_sha = outfits._sha(old)
+    monkeypatch.setattr(outfits, "EARLIER_DEFAULTS", frozenset({old_sha}))
+    with TestClient(create_app(Settings(data_dir=tmp_path / "data"))) as client:
+        session = client.app.state.session_factory()  # type: ignore[attr-defined]
+        session.add(StylingRuleSet(version=1, yaml=old, sha256=old_sha, is_active=True))
+        session.commit()
+        got = client.get("/api/styling/rules").json()
+        assert got["yaml"] == default_yaml() and got["version"] == 2
+        # Edited rules (more than one version stored) are never replaced.
+        client.put("/api/styling/rules", json={"yaml": old})
+        assert client.get("/api/styling/rules").json()["yaml"] == old

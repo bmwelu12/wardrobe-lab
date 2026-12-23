@@ -36,7 +36,7 @@ export const sections: Array<NavItem & { milestone?: string; summary: string }> 
     to: "/studio",
     label: "Studio",
     milestone: "M5, M10",
-    summary: "Stills and Reels for TikTok and Instagram, built only from measured results.",
+    summary: "Stills and short videos built only from measured results.",
   },
   {
     to: "/sessions",

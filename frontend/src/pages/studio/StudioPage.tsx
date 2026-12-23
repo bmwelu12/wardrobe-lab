@@ -55,11 +55,11 @@ export function StudioPage() {
     <section className="flex flex-col gap-10 py-12">
       <SectionHeading number="S" title="Studio" />
       <p className="max-w-measure text-lead text-espresso">
-        Stills and short videos for TikTok and Instagram, built from the stored measurements and
-        your own footage. Scenes hold references to results, never copied numbers. A scene whose
-        source has changed is marked, and one whose source is gone, or a placeholder still waiting
-        for your footage, cannot be exported. Every export carries a sources file listing each
-        number shown and where it came from. Video is encoded on this machine.
+        Stills and short videos built from the stored measurements and your own footage. Scenes hold
+        references to results, never copied numbers. A scene whose source has changed is marked, and
+        one whose source is gone, or a placeholder still waiting for your footage, cannot be
+        exported. Every export carries a sources file listing each number shown and where it came
+        from. Video is encoded on this machine.
       </p>
       {(boards.state === "error" || error) && (
         <p role="alert" className="font-mono text-label text-oxblood">

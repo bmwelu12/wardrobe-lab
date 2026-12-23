@@ -1,43 +1,53 @@
-"""The guided workflow's Discover step: the headline findings of Experiment 001, ready to
-present to a fashion audience.
+"""The guided workflow's Discover step: four findings about the wardrobe, ready to present.
 
-Nothing here is a new measurement. Every number is read from the Experiment 001 snapshot of
-the collection as it is now (the same one the Findings page shows), or recomputed with the
-same functions on the same inputs:
+Nothing here is a new measurement or a new threshold. Every number comes from stored
+results and records:
 
-- Most common print: the recorded print-family counts (finding "family_mix").
-- Dominant palette: the collection palette (finding "collection_palette").
-- Most alike pair and most distinctive piece: the similarity matrix of the measured print
-  pieces with the default weights, which is exactly what findings "redundancy" and
-  "distinctiveness" are computed from.
-- Recurring colour: print pieces whose ground colours (each piece's largest colour, as in
-  finding "ground_spread") lie within 5 ΔE00 of each other, linked in groups. 5 ΔE00 is the
-  similarity method's existing shared-colour distance (SHARED_DELTA_E00); no new threshold.
+1. Colour palette (measured, across photographs). Every measured piece's colours, as the
+   colour method extracted them from inside its confirmed cut-out (so backgrounds, skin and
+   anything else left out of the cut-out are not counted), are grouped with Experiment 001's
+   collection-palette method: weighted k-means in CIELAB, k by silhouette score, seed 42.
+   Each piece weighs the same however large it is in its photograph (each colour's weight is
+   its share of the piece ÷ the number of pieces). A group's swatch is its heaviest member:
+   a colour as it was extracted, not an average.
+2. Base and accent colours (measured, then classified). A piece's base colour is its single
+   largest colour; every other colour of it is an accent. The owner can correct any colour
+   (`colour_roles`, recorded). The same groups as (1); their weight split by role, so base
+   and accent percentages add up to the whole palette.
+3. Animal prints (recorded, per piece). Each piece with a print family counts once.
+   Swatches are squares cropped from inside each piece's confirmed cut-out.
+4. Shorts (per piece). A piece is shorts when its recorded category holds the word
+   "shorts". Each one's own extracted colours; their palette grouped as in (1), over the
+   shorts alone; and their print families, counted once per piece.
 
-A highlight that cannot be supported yet says why and carries no numbers.
+A section that cannot be supported yet says why and carries no numbers.
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal
+import io
+from collections import defaultdict
+from typing import Annotated, Any, Literal
 
+import cv2
 import numpy as np
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Response, status
+from PIL import Image
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from wardrobe_lab.analysis.colour import nearest_name
-from wardrobe_lab.analysis.colour_space import delta_e00
-from wardrobe_lab.api.deps import SessionDep
+from wardrobe_lab.api.deps import SessionDep, StoreDep
 from wardrobe_lab.experiments.e001_obsession import compute as e001c
-from wardrobe_lab.services import experiments, sessions, views
+from wardrobe_lab.experiments.e001_obsession import metrics
+from wardrobe_lab.services import isolation, sessions, views
 from wardrobe_lab.services import similarity as sim
-from wardrobe_lab.storage.models import Item
+from wardrobe_lab.storage.models import ColourRole, Item, Photo
 from wardrobe_lab.vocab import PrintFamily
 
 router = APIRouter(tags=["guide"])
 
-HighlightKey = Literal["common_print", "palette", "similar_pair", "distinctive", "recurring_colour"]
+Role = Literal["base", "accent"]
+SWATCH_PX = 320  # served size of a print crop
 
 
 class GuidePiece(BaseModel):
@@ -48,37 +58,83 @@ class GuidePiece(BaseModel):
     category: str | None
     print_family: str | None
     cutout: str | None
+    swatch: str | None  # a square of the print from inside the confirmed cut-out
     measured: bool
     # Measured on a rectangle of its print chosen by the owner, not the whole piece.
     section: bool = False
 
 
-class GuideColour(BaseModel):
-    hex: str
-    name: str
-    share: float
-    items: list[int] = []
+class ColourSwatch(BaseModel):
+    hex: str  # a colour as extracted from one of the pieces
+    share: float  # of all the colour measured across the pieces
+    items: list[int]
 
 
-class GuideFamily(BaseModel):
-    family: str
-    count: int
-    share: float
-
-
-class GuideHighlight(BaseModel):
-    key: HighlightKey
-    kind: Literal["measured", "recorded"]
-    finding: str
+class PaletteSection(BaseModel):
+    kind: Literal["measured"] = "measured"
     available: bool
     reason: str | None = None
     n: int = 0
-    value: float | None = None
-    reference: float | None = None
-    flagged: bool = False
-    items: list[int] = []
-    colours: list[GuideColour] = []
-    families: list[GuideFamily] = []
+    colours: list[ColourSwatch] = []
+
+
+class PieceColour(BaseModel):
+    hex: str
+    share: float  # of this piece
+    role: Role
+    corrected: bool  # the owner set this role
+
+
+class PieceColours(BaseModel):
+    item_id: int
+    colours: list[PieceColour]
+
+
+class RolesSection(BaseModel):
+    kind: Literal["measured"] = "measured"
+    available: bool
+    reason: str | None = None
+    n: int = 0
+    base_share: float = 0
+    accent_share: float = 0
+    base: list[ColourSwatch] = []
+    accent: list[ColourSwatch] = []
+    pieces: list[PieceColours] = []
+    corrections: int = 0
+    stale_corrections: int = 0  # corrections whose colour is no longer measured
+
+
+class FamilyRow(BaseModel):
+    family: str
+    count: int
+    share: float
+    items: list[int]
+
+
+class PrintsSection(BaseModel):
+    kind: Literal["recorded"] = "recorded"
+    available: bool
+    reason: str | None = None
+    n: int = 0
+    families: list[FamilyRow] = []
+
+
+class ShortsPiece(BaseModel):
+    item_id: int
+    print_family: str | None
+    measured: bool
+    colours: list[PieceColour] = []
+
+
+class ShortsSection(BaseModel):
+    available: bool
+    reason: str | None = None
+    n: int = 0
+    measured: int = 0
+    colours: list[ColourSwatch] = []  # their palette, when enough of them are measured
+    colours_reason: str | None = None
+    families: list[FamilyRow] = []  # "none" counts pieces without a print
+    pieces: list[ShortsPiece] = []
 
 
 class GuideWaiting(BaseModel):
@@ -86,23 +142,31 @@ class GuideWaiting(BaseModel):
     reason: str
 
 
+class Technical(BaseModel):
+    k: int = 0
+    silhouette: dict[str, float] = {}
+    seed: int = e001c.SEED
+    k_max: int = e001c.K_MAX
+
+
 class DiscoverOut(BaseModel):
-    experiment_version: str
-    snapshot_id: int
     pieces_total: int
-    print_pieces: int
-    partner_pieces: int
     measured: int
     min_n: int
     needs_details: list[int]
     waiting: list[GuideWaiting]
     basis_note: str | None
-    highlights: list[GuideHighlight]
+    palette: PaletteSection
+    roles: RolesSection
+    prints: PrintsSection
+    shorts: ShortsSection
+    technical: Technical
     pieces: list[GuidePiece]
 
 
-def _hex(lab: Any) -> str:
-    return str(e001c._hex(lab))
+class RoleIn(BaseModel):
+    hex: Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
+    role: Role | None  # null: back to the rule (largest colour is the base)
 
 
 def _is_section(item: Item) -> bool:
@@ -111,45 +175,177 @@ def _is_section(item: Item) -> bool:
     return isinstance(ops, list) and any(isinstance(o, dict) and o.get("op") == "area" for o in ops)
 
 
-def recurring_groups(
-    grounds: list[tuple[int, tuple[float, float, float]]], within: float
-) -> list[list[int]]:
-    """Single-link groups of pieces whose ground colours lie within `within` ΔE00 of another
-    in the group; largest first, then by lowest item id. Singletons are left out."""
-    n = len(grounds)
-    parent = list(range(n))
+def _confirmed(photo: Photo) -> Any:
+    mask = photo.current_mask
+    return mask if mask is not None and mask.status == "ok" and mask.confirmed_at else None
 
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
 
-    labs = np.asarray([g[1] for g in grounds], dtype=np.float64)
-    for i in range(n):
-        for j in range(i + 1, n):
-            if float(delta_e00(labs[i][None, :], labs[j][None, :])[0]) < within:
-                parent[find(i)] = find(j)
-    groups: dict[int, list[int]] = {}
-    for i in range(n):
-        groups.setdefault(find(i), []).append(i)
-    out = [sorted(grounds[i][0] for i in g) for g in groups.values() if len(g) >= 2]
-    return sorted(out, key=lambda g: (-len(g), g[0]))
+def _swatch_url(item: Item) -> str | None:
+    photo = views.structure_photo(item)
+    mask = _confirmed(photo)
+    return None if mask is None else f"/api/guide/swatch/{item.id}?v={photo.id}-{mask.version}"
+
+
+def _key(lab: Any) -> tuple[float, ...]:
+    # The same rounding collection_palette uses to merge identical colours.
+    return tuple(round(float(v), 6) for v in lab)
+
+
+def colour_sections(
+    specs: list[sim.Specimen], overrides: dict[int, dict[str, str]], min_n: int
+) -> tuple[PaletteSection, RolesSection, Technical]:
+    n = len(specs)
+    if n < min_n:
+        why = f"needs at least {min_n} measured pieces; {n} so far"
+        return (
+            PaletteSection(available=False, reason=why),
+            RolesSection(available=False, reason=why),
+            Technical(),
+        )
+    pal = metrics.collection_palette([s.palette for s in specs], k_max=e001c.K_MAX, seed=e001c.SEED)
+    group_of = {tuple(p): g for p, g in zip(pal["points"], pal["labels"], strict=True)}
+    k = len(pal["clusters"])
+    # Per group: weight, items and heaviest member, overall and per role.
+    mass = np.zeros(k)
+    role_mass: dict[str, np.ndarray] = {"base": np.zeros(k), "accent": np.zeros(k)}
+    roles3 = ("all", "base", "accent")
+    items: dict[str, list[set[int]]] = {r: [set() for _ in range(k)] for r in roles3}
+    best: dict[str, list[tuple[float, str]]] = {
+        r: [(-1.0, "")] * k for r in ("all", "base", "accent")
+    }
+    pieces: list[PieceColours] = []
+    used = 0
+    for s in specs:
+        total = sum(float(sh) for _, sh in s.palette)
+        own = overrides.get(s.item_id, {})
+        colours: list[PieceColour] = []
+        for (lab, share), hx in zip(s.palette, s.hexes, strict=True):
+            hx = hx.upper()
+            w = float(share) / total / n
+            g = group_of[_key(lab)]
+            role: Role = own.get(hx) or ("base" if not colours else "accent")  # type: ignore[assignment]
+            used += hx in own
+            colours.append(
+                PieceColour(hex=hx, share=float(share) / total, role=role, corrected=hx in own)
+            )
+            mass[g] += w
+            role_mass[role][g] += w
+            for r in ("all", role):
+                items[r][g].add(s.item_id)
+                if w > best[r][g][0]:
+                    best[r][g] = (w, hx)
+        pieces.append(PieceColours(item_id=s.item_id, colours=colours))
+
+    def swatches(weights: np.ndarray, r: str) -> list[ColourSwatch]:
+        order = sorted((g for g in range(k) if weights[g] > 0), key=lambda g: -weights[g])
+        return [
+            ColourSwatch(hex=best[r][g][1], share=float(weights[g]), items=sorted(items[r][g]))
+            for g in order
+        ]
+
+    all_corrections = sum(len(v) for v in overrides.values())
+    return (
+        PaletteSection(available=True, n=n, colours=swatches(mass, "all")),
+        RolesSection(
+            available=True,
+            n=n,
+            base_share=float(role_mass["base"].sum()),
+            accent_share=float(role_mass["accent"].sum()),
+            base=swatches(role_mass["base"], "base"),
+            accent=swatches(role_mass["accent"], "accent"),
+            pieces=pieces,
+            corrections=used,
+            stale_corrections=all_corrections - used,
+        ),
+        Technical(k=pal["k"], silhouette=pal["silhouette"]),
+    )
+
+
+def print_section(pieces: list[GuidePiece], min_n: int) -> PrintsSection:
+    printed = [p for p in pieces if p.print_family and p.print_family != PrintFamily.NONE.value]
+    n = len(printed)
+    if n < min_n:
+        return PrintsSection(
+            available=False, reason=f"needs at least {min_n} printed pieces; {n} so far"
+        )
+    by: dict[str, list[int]] = defaultdict(list)
+    for p in printed:
+        by[str(p.print_family)].append(p.id)
+    rows = sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    return PrintsSection(
+        available=True,
+        n=n,
+        families=[
+            FamilyRow(family=f, count=len(ids), share=len(ids) / n, items=sorted(ids))
+            for f, ids in rows
+        ],
+    )
+
+
+def is_shorts(category: str | None) -> bool:
+    words = (category or "").lower().replace("-", " ").split()
+    return "shorts" in words
+
+
+def shorts_section(
+    pieces: list[GuidePiece], specs: list[sim.Specimen], min_n: int
+) -> ShortsSection:
+    shorts = [p for p in pieces if is_shorts(p.category)]
+    if not shorts:
+        return ShortsSection(available=False, reason='no piece has the category "shorts" yet')
+    ids = {p.id for p in shorts}
+    measured = [s for s in specs if s.item_id in ids]
+    own = {}
+    for s in measured:
+        total = sum(float(sh) for _, sh in s.palette)
+        own[s.item_id] = [
+            PieceColour(
+                hex=hx.upper(),
+                share=float(sh) / total,
+                role="base" if i == 0 else "accent",
+                corrected=False,
+            )
+            for i, ((_, sh), hx) in enumerate(zip(s.palette, s.hexes, strict=True))
+        ]
+    palette, _, _ = colour_sections(measured, {}, min_n)
+    by: dict[str, list[int]] = defaultdict(list)
+    for p in shorts:
+        by[p.print_family or "not recorded"].append(p.id)
+    rows = sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    return ShortsSection(
+        available=True,
+        n=len(shorts),
+        measured=len(measured),
+        colours=palette.colours,
+        colours_reason=palette.reason,
+        families=[
+            FamilyRow(family=f, count=len(v), share=len(v) / len(shorts), items=sorted(v))
+            for f, v in rows
+        ],
+        pieces=[
+            ShortsPiece(
+                item_id=p.id,
+                print_family=p.print_family,
+                measured=p.measured,
+                colours=own.get(p.id, []),
+            )
+            for p in shorts
+        ],
+    )
+
+
+def _overrides(session: SessionDep) -> dict[int, dict[str, str]]:
+    out: dict[int, dict[str, str]] = defaultdict(dict)
+    for r in session.scalars(select(ColourRole)):
+        out[r.item_id][r.hex.upper()] = r.role
+    return out
 
 
 @router.get("/guide/discover", response_model=DiscoverOut)
 def discover(session: SessionDep) -> DiscoverOut:
-    exp = experiments.get("e001")
-    snap = experiments.run(session, exp, {})
-    v: dict[str, Any] = dict(snap.values)
-    by_key = {f["key"]: f for f in v["findings"]}
-    collected = e001c.collect(session, {"as_of": v["as_of"]})
-    specs = collected.specimens
-    n = len(specs)
-    too_few = f"needs at least {e001c.MIN_N} measured print pieces; {n} so far"
-
     items = sorted(session.scalars(select(Item)).unique().all(), key=lambda i: i.id)
-    all_measured = {s.item_id for s in sim.gather(session)[0]}
+    specs, excluded = sim.gather(session)
+    measured = {s.item_id for s in specs}
     pieces = []
     needs_details = []
     for item in items:
@@ -167,131 +363,90 @@ def discover(session: SessionDep) -> DiscoverOut:
                 category=rec.category if rec else None,
                 print_family=fam,
                 cutout=views.cutout_url(item.primary_photo),
-                measured=item.id in all_measured,
+                swatch=_swatch_url(item),
+                measured=item.id in measured,
                 section=_is_section(item),
             )
         )
-    fams = [p.print_family for p in pieces]
-    waiting = [
-        GuideWaiting(item_id=x["item_id"], reason=x["reason"])
-        for x in collected.excluded
-        if not str(x["reason"]).startswith("partner piece")
-    ]
-
-    highlights: list[GuideHighlight] = []
-
-    # Most common print (recorded).
-    fm = by_key["family_mix"]
-    h = GuideHighlight(key="common_print", kind="recorded", finding="family_mix", available=False)
-    if fm["status"] == "ok":
-        rows = fm["chart"]["rows"]
-        total = sum(int(r["value"]) for r in rows)
-        top = rows[0]["label"]
-        h.available = True
-        h.n = total
-        h.families = [
-            GuideFamily(family=r["label"], count=int(r["value"]), share=r["value"] / total)
-            for r in rows
-        ]
-        h.value = rows[0]["value"] / total
-        h.items = [p.id for p in pieces if p.print_family == top]
-    else:
-        h.reason = fm["reason"]
-    highlights.append(h)
-
-    # Dominant palette (measured).
-    cp = by_key["collection_palette"]
-    h = GuideHighlight(
-        key="palette", kind="measured", finding="collection_palette", available=False
-    )
-    if cp["status"] == "ok":
-        rows = cp["chart"]["rows"]
-        h.available = True
-        h.n = cp["n"]
-        h.items = list(cp["items"])
-        h.colours = [GuideColour(hex=r["hex"], name=r["label"], share=r["value"]) for r in rows]
-        h.value = sum(r["value"] for r in rows[:3])
-    else:
-        h.reason = cp["reason"]
-    highlights.append(h)
-
-    # Most alike pair and most distinctive piece (measured): the matrix the findings use.
-    pair = GuideHighlight(
-        key="similar_pair", kind="measured", finding="redundancy", available=False
-    )
-    dist = GuideHighlight(
-        key="distinctive", kind="measured", finding="distinctiveness", available=False
-    )
-    if n >= e001c.MIN_N and by_key["distinctiveness"]["status"] == "ok":
-        sv = sim.compute(specs, sim.DEFAULT_WEIGHTS)
-        s_mat = np.asarray(sv["similarity"], dtype=np.float64)
-        threshold = float(sv["threshold"]["value"])
-        ids = [s.item_id for s in specs]
-        best = max(
-            ((i, j) for i in range(n) for j in range(i + 1, n)),
-            key=lambda ij: (s_mat[ij], -ids[ij[0]], -ids[ij[1]]),
-        )
-        pair.available = True
-        pair.n = n
-        pair.items = [ids[best[0]], ids[best[1]]]
-        pair.value = float(s_mat[best])
-        pair.reference = threshold
-        pair.flagged = bool(s_mat[best] >= threshold)
-        masked = s_mat.copy()
-        np.fill_diagonal(masked, -np.inf)
-        nn = masked.max(axis=1)
-        nn_idx = masked.argmax(axis=1)
-        d = 1 - nn
-        # The piece the finding names first (same matrix, same order).
-        top = ids.index(int(by_key["distinctiveness"]["items"][0]))
-        dist.available = True
-        dist.n = n
-        dist.items = [ids[top], ids[int(nn_idx[top])]]
-        dist.value = float(d[top])
-        dist.reference = float(np.median(d))
-    else:
-        pair.reason = dist.reason = by_key["distinctiveness"]["reason"] or too_few
-    highlights.append(pair)
-    highlights.append(dist)
-
-    # Recurring colour (measured).
-    h = GuideHighlight(
-        key="recurring_colour", kind="measured", finding="ground_spread", available=False
-    )
-    if n >= e001c.MIN_N:
-        grounds = [(s.item_id, tuple(s.palette[0][0])) for s in specs]
-        groups = recurring_groups(grounds, sim.SHARED_DELTA_E00)  # type: ignore[arg-type]
-        lab_of = dict(grounds)
-        if groups:
-            h.available = True
-            h.n = n
-            for g in groups:
-                mean = np.mean([lab_of[i] for i in g], axis=0)
-                name, _, _ = nearest_name(np.asarray(mean, dtype=np.float64))
-                h.colours.append(GuideColour(hex=_hex(mean), name=name, share=len(g) / n, items=g))
-            h.items = groups[0]
-            h.value = len(groups[0]) / n
-            h.reference = sim.SHARED_DELTA_E00
-        else:
-            h.reason = (
-                f"no two print pieces share a ground colour (within {sim.SHARED_DELTA_E00:g} ΔE00)"
-            )
-    else:
-        h.reason = too_few
-    highlights.append(h)
-
+    palette, roles, technical = colour_sections(specs, _overrides(session), e001c.MIN_N)
     basis = sessions.basis_mix(session, [s.inputs for s in specs]) if specs else None
     return DiscoverOut(
-        experiment_version=e001c.VERSION,
-        snapshot_id=snap.id,
         pieces_total=len(items),
-        print_pieces=sum(1 for f in fams if f and f != PrintFamily.NONE.value),
-        partner_pieces=sum(1 for f in fams if f == PrintFamily.NONE.value),
-        measured=n,
+        measured=len(specs),
         min_n=e001c.MIN_N,
         needs_details=needs_details,
-        waiting=waiting,
+        waiting=[GuideWaiting(item_id=x["item_id"], reason=x["reason"]) for x in excluded],
         basis_note=basis["note"] if basis else None,
-        highlights=highlights,
+        palette=palette,
+        roles=roles,
+        prints=print_section(pieces, e001c.MIN_N),
+        shorts=shorts_section(pieces, specs, e001c.MIN_N),
+        technical=technical,
         pieces=pieces,
+    )
+
+
+@router.put("/guide/colour-roles/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def set_colour_role(item_id: int, body: RoleIn, session: SessionDep) -> Response:
+    """Correct one measured colour of a piece to base or accent, or (role null) return it to
+    the rule. The colour must be one the piece's current palette holds."""
+    item = session.get(Item, item_id)
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such specimen")
+    spec = sim.specimen_of(item)
+    hx = body.hex.upper()
+    if isinstance(spec, str) or hx not in {h.upper() for h in spec.hexes}:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, f"{hx} is not a measured colour of this piece"
+        )
+    row = next((r for r in item.colour_roles if r.hex.upper() == hx), None)
+    if body.role is None:
+        if row is not None:
+            item.colour_roles.remove(row)
+    elif row is None:
+        item.colour_roles.append(ColourRole(hex=hx, role=body.role))
+    else:
+        row.role = body.role
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def inscribed_square(mask: np.ndarray) -> tuple[int, int, int] | None:
+    """The square (x, y, side) centred where the mask is widest, inside the largest disc that
+    fits in it, so every pixel of the square belongs to the piece."""
+    dist = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
+    y, x = np.unravel_index(int(np.argmax(dist)), dist.shape)
+    side = int(float(dist[y, x]) * np.sqrt(2)) - 2
+    if side < 8:
+        return None
+    return int(x) - side // 2, int(y) - side // 2, side
+
+
+@router.get(
+    "/guide/swatch/{item_id}",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}},
+)
+def swatch(item_id: int, session: SessionDep, store: StoreDep) -> Response:
+    """A square of the piece's print, cropped from inside its confirmed cut-out on the
+    photograph its print is measured from."""
+    item = session.get(Item, item_id)
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such specimen")
+    photo = views.structure_photo(item)
+    mask = _confirmed(photo)
+    if mask is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "the cut-out is not confirmed yet")
+    pixels, _ = isolation.load_working(store, photo)
+    sq = inscribed_square(isolation.load_mask(store, photo, mask.version))
+    if sq is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "the cut-out is too small to crop")
+    x, y, side = sq
+    crop = Image.fromarray(pixels[y : y + side, x : x + side]).resize(
+        (SWATCH_PX, SWATCH_PX), Image.Resampling.LANCZOS
+    )
+    buf = io.BytesIO()
+    crop.save(buf, "JPEG", quality=90)
+    return Response(
+        buf.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "private, no-cache"}
     )

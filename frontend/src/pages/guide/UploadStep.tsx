@@ -29,6 +29,7 @@ const FAMILIES: Array<{ value: PrintFamily; label: string }> = [
   { value: "snake", label: "Snake" },
   { value: "giraffe", label: "Giraffe" },
   { value: "cow", label: "Cow" },
+  { value: "fawn", label: "Fawn" },
   { value: "other", label: "Other animal" },
   { value: "none", label: "No print" },
 ];

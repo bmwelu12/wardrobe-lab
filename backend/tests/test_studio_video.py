@@ -70,9 +70,7 @@ def test_timeline_frames_transitions_and_length_note(client: TestClient) -> None
     # Wipe into the third: min(12, 18 // 2, 300 // 2) = 9.
     assert rows == [(0, 120, 0), (111, 18, 9), (120, 300, 9)]
     assert tl["total_frames"] == 420 and tl["total_ms"] == 14000
-    assert tl["length_note"] == (
-        "the board runs 14.0 s; Reels and TikToks in this series run 30–60 s"
-    )
+    assert tl["length_note"] == ("the board runs 14.0 s; short videos in this series run 30–60 s")
 
 
 def test_duration_steps_and_transition_values(client: TestClient) -> None:

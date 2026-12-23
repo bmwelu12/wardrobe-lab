@@ -24,6 +24,7 @@ class PrintFamily(StrEnum):
     SNAKE = "snake"
     GIRAFFE = "giraffe"
     COW = "cow"
+    FAWN = "fawn"
     OTHER = "other"
     NONE = "none"  # solid "partner" pieces for outfits; excluded from print metrics
 
@@ -37,6 +38,7 @@ CATEGORY_SUGGESTIONS: dict[ItemType, list[str]] = {
         "dress",
         "skirt",
         "trousers",
+        "shorts",
         "shirt",
         "blouse",
         "top",

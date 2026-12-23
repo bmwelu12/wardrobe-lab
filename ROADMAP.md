@@ -123,8 +123,13 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 - One path, Upload → Analyse → Discover → Style, for producing the first video without the terminal or the technical pages; everything else stays under *The lab (advanced)*.
 - Analyse offers a rectangular print section when automatic isolation fails (`segmentation.interactive` 1.1 `area`), and one button confirms and measures.
 - Discover: five headline findings in plain English from `GET /guide/discover`, read from the Experiment 001 snapshot; unsupported ones hidden with their reasons in *Technical details*.
-- Style: an outfit around a finding, saved as a storyboard and exported for TikTok in one click.
+- Style: an outfit around a finding, saved as a storyboard and exported in one click.
 - Not a new milestone: no new measurement, and M15–M16 are unchanged.
+
+### Discover refinement (0.16.0) ✔
+- Four findings in swatches and percentages, each exportable: colour palette (each piece counts equally), base & accent colours with owner corrections, animal prints counted by piece with print crops, and shorts.
+- Wear frequency and TikTok references removed from the interface; method details hidden by default.
+- Styling: never two jackets; shorts and skirts go with anything.
 
 ### M15 — Optional learned segmenter
 - Since 0.13.1 the editor already speaks the prompt language of promptable segmenters: a frame and include/exclude points. M15 adds a local model as an optional *assistant* behind the same operations, so the editor, the stored operations and the manual workflow do not change.

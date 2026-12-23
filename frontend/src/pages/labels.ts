@@ -16,6 +16,7 @@ export const printLabel: Record<PrintFamily, string> = {
   snake: "Snake",
   giraffe: "Giraffe",
   cow: "Cow",
+  fawn: "Fawn",
   other: "Other print",
   none: "No print (partner piece)",
 };

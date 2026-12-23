@@ -229,31 +229,32 @@ def test_default_rule_set_golden() -> None:
     assert out["stats"] == {
         "pieces": 8,
         "candidates": 154,
-        "pruned": 54,
-        "evaluated": 100,
-        "rejected": 51,
-        "valid": 49,
+        "pruned": 22,
+        "evaluated": 132,
+        "rejected": 72,
+        "valid": 60,
         "rejected_by": {
             "features-a-print": 11,
-            "one-statement-print": 40,
+            "one-statement-print": 61,
             "one-of-each-accessory": 0,
-            "a-garment-to-build-on": 54,
+            "a-garment-to-build-on": 22,
+            "one-jacket": 0,
         },
     }
     got = [(o["item_ids"], o["score"]) for o in out["outfits"]]
     assert got == [
         ([1, 2, 4, 6], 1.0),
         ([1, 2, 4], round(1.8 / 2.2, 6)),
+        ([1, 2, 4, 5], round(1.8 / 2.2, 6)),  # a skirt goes with anything, trousers too
         ([1, 2, 4, 7], round(1.8 / 2.2, 6)),
         ([1, 4, 6], round(1.4 / 2.2, 6)),
         ([2, 4, 6], round(1.4 / 2.2, 6)),
         ([4, 6, 8], round(1.4 / 2.2, 6)),
         ([1, 4, 5, 6], round(1.4 / 2.2, 6)),
         ([1, 4, 6, 7], round(1.4 / 2.2, 6)),
+        ([2, 4, 5, 6], round(1.4 / 2.2, 6)),
         ([2, 4, 6, 7], round(1.4 / 2.2, 6)),
         ([4, 6, 7, 8], round(1.4 / 2.2, 6)),
-        ([1, 2, 6], round(1.2 / 2.2, 6)),
-        ([1, 2, 6, 7], round(1.2 / 2.2, 6)),
     ]
     top = {x["rule"]: x for x in out["outfits"][0]["trace"]}
     assert top["one-statement-print"]["outcome"] == "excused"
@@ -269,3 +270,28 @@ def test_changing_a_rule_changes_the_recommendations() -> None:
     out = eng.recommend(rules(heavier), wardrobe())
     assert [o["item_ids"] for o in out["outfits"]] != [o["item_ids"] for o in base["outfits"]]
     assert all(6 in o["item_ids"] for o in out["outfits"][:5])  # the oxblood bag now leads
+
+
+def test_never_two_jackets_and_shorts_and_skirts_go_with_anything() -> None:
+    rs = rules(default_yaml())
+    base = wardrobe()
+    knit, trousers = base[3], base[4]  # items 4 and 5, plain
+
+    def piece(i: int, category: str, family: str = "none") -> eng.Piece:
+        return eng.Piece(i, None, "garment", category, family, knit.palette)
+
+    pieces = [knit, trousers, piece(20, "jacket", "leopard"), piece(21, "jacket")]
+    pieces += [piece(22, "shorts"), piece(23, "skirt"), piece(24, "dress"), piece(25, "jumpsuit")]
+    ids = {p.item_id: i for i, p in enumerate(pieces)}
+    ctx = eng.Context(pieces)
+
+    def ev(*item_ids: int) -> eng.Evaluation:
+        return eng.evaluate(rs, ctx, [ids[i] for i in item_ids])
+
+    assert ev(20, 21).rejected_by == ["one-jacket"]
+    assert ev(20, 21, 4).rejected_by == ["one-jacket"]
+    for other in (4, 5, 23, 24, 25):  # a jacket and shorts, with knitwear, trousers, a skirt…
+        assert ev(20, 22, other).valid, other
+    for other in (5, 24, 25):  # a skirt with trousers, a dress, a jumpsuit
+        assert ev(20, 23, other).valid, other
+    assert ev(20, 24, 5).rejected_by == ["a-garment-to-build-on"]  # dress and trousers still not

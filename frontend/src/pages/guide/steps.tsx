@@ -4,7 +4,7 @@ export const STEPS = [
   { to: "/upload", n: 1, label: "Upload", summary: "Photograph each piece and say what it is." },
   { to: "/analyse", n: 2, label: "Analyse", summary: "Check each cut-out, then measure." },
   { to: "/discover", n: 3, label: "Discover", summary: "What the measurements say." },
-  { to: "/style", n: 4, label: "Style", summary: "Build an outfit and export it for TikTok." },
+  { to: "/style", n: 4, label: "Style", summary: "Build an outfit and export its images." },
 ] as const;
 
 /** The four steps of Experiment 001, always in view. */

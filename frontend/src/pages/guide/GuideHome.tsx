@@ -10,7 +10,7 @@ export function GuideHome() {
   const list = items.state === "ready" ? items.data : null;
   const described = list?.filter((i) => !needsDetails(i)) ?? [];
   const measured = described.filter((i) => analyseStage(i) === "done");
-  const prints = measured.filter((i) => i.record.print_family !== "none");
+  const enough = measured.length >= 3;
   const waiting = described.length - measured.length;
 
   const status = list
@@ -25,17 +25,17 @@ export function GuideHome() {
         described.length === 0
           ? "Nothing to analyse yet"
           : `${measured.length} measured${waiting ? ` · ${waiting} to go` : ""}`,
-        prints.length >= 3
+        enough
           ? "Findings ready"
-          : `Needs ${3 - prints.length} more measured print piece${3 - prints.length === 1 ? "" : "s"}`,
-        prints.length >= 3 ? "Ready to style" : "After Discover",
+          : `Needs ${3 - measured.length} more measured piece${3 - measured.length === 1 ? "" : "s"}`,
+        enough ? "Ready to style" : "After Discover",
       ]
     : ["", "", "", ""];
   const next = !list
     ? null
     : list.length === 0 || described.length < list.length
       ? STEPS[0]
-      : waiting > 0 || prints.length < 3
+      : waiting > 0 || !enough
         ? STEPS[1]
         : STEPS[2];
 

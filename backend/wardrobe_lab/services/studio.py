@@ -49,7 +49,7 @@ MOTIFS_IN_SCENE = 400  # largest motifs passed to templates (the full list stays
 FPS = 30
 TRANSITION_FRAMES = 12  # 0.4 s, capped at half of the shorter neighbouring scene
 TRANSITIONS = ("cut", "dissolve", "wipe")
-LENGTH_RANGE_S = (30, 60)  # what a Reel or TikTok of this series should run
+LENGTH_RANGE_S = (30, 60)  # what a short video of this series should run
 
 
 @dataclass(frozen=True)
@@ -1268,8 +1268,7 @@ def timeline(board: Storyboard) -> dict[str, Any]:
     note = None
     if rows and not lo * 1000 <= total_ms <= hi * 1000:
         note = (
-            f"the board runs {total_ms / 1000:.1f} s; Reels and TikToks in this series run "
-            f"{lo}–{hi} s"
+            f"the board runs {total_ms / 1000:.1f} s; short videos in this series run {lo}–{hi} s"
         )
     return {
         "fps": FPS,

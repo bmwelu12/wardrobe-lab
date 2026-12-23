@@ -24,7 +24,12 @@ export function FindingsPage() {
   );
 }
 
-function FindingsView({ data }: { data: Findings }) {
+// Wear frequency is still recorded and computed, but not shown: colour and print findings
+// describe what is photographed, never how often something is worn.
+const HIDDEN = new Set(["wear_rate"]);
+
+function FindingsView({ data: all }: { data: Findings }) {
+  const data = { ...all, findings: all.findings.filter((f) => !HIDDEN.has(f.key)) };
   const items = new Map(data.items.map((i) => [i.id, i]));
   const method = `Experiment ${data.experiment.number} v${data.experiment.version} · snapshot ${data.snapshot_id} · as of ${data.as_of} · ${data.duration_ms} ms`;
   const ready = data.findings.filter((f) => f.status === "ok").length;
@@ -37,7 +42,7 @@ function FindingsView({ data }: { data: Findings }) {
         </h1>
         <p className="max-w-measure text-lead text-espresso">{data.experiment.question}</p>
         <p className="max-w-measure text-body text-espresso">
-          &ldquo;Obsession&rdquo; cannot be measured directly. Here it becomes ten findings, each
+          &ldquo;Obsession&rdquo; cannot be measured directly. Here it becomes nine findings, each
           with its formula, its <em>n</em> and the pieces behind it, and a profile of five axes
           compared with chance. There is deliberately no single obsession score: adding unlike
           quantities together would hide the method.
