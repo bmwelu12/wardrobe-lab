@@ -2167,6 +2167,11 @@ export interface components {
         /** Health */
         Health: {
             /**
+             * Read Only
+             * @default false
+             */
+            read_only: boolean;
+            /**
              * Status
              * @constant
              */

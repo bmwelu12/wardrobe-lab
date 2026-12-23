@@ -9,7 +9,7 @@ from wardrobe_lab.statements import StatementKind
 def test_health(client: TestClient) -> None:
     res = client.get("/api/health")
     assert res.status_code == 200
-    assert res.json() == {"status": "ok", "version": __version__}
+    assert res.json() == {"status": "ok", "version": __version__, "read_only": False}
 
 
 def test_statement_kinds_lists_all_three(client: TestClient) -> None:

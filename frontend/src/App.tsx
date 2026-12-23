@@ -42,7 +42,9 @@ function ApiStatusLine() {
     status.state === "checking"
       ? "API · checking"
       : status.state === "connected"
-        ? `API 127.0.0.1 · connected · ${status.health.version}`
+        ? status.health.read_only
+          ? `Preview · sample data · read-only · ${status.health.version}`
+          : `API 127.0.0.1 · connected · ${status.health.version}`
         : "API · not running (make dev)";
   return (
     <p className="label text-taupe" role="status">
