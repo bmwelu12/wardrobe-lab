@@ -20,6 +20,10 @@ rebuilt exactly from the working image and the list (`reproduce`).
 - `brush` {mode: add | erase, width, points}: painted pixels, exact. `add` makes them
   garment, `erase` background. A brush is never second-guessed by the assistant.
 - `reset`: start again from an empty mask; earlier operations no longer count.
+- `area` {x, y, width, height} (v1.1): the selection becomes exactly this rectangle, a
+  representative section of the print chosen by the owner when the garment cannot be
+  isolated whole. Earlier operations no longer count; nothing is assisted, and every
+  measurement then describes that section, not the whole piece.
 
 Assisted step. Each run of consecutive `box` and `click` operations re-runs GrabCut
 (OpenCV, seeded, as in `segmentation.grabcut`) on the whole photograph, with: the current
@@ -64,7 +68,7 @@ from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.analysis.colour_space import delta_e76, srgb_to_lab
 
 NAME = "segmentation.interactive"
-VERSION = "1.0.0"
+VERSION = "1.1.0"  # 1.1: the `area` operation; other operations unchanged
 
 Mask = seg.Mask
 
@@ -105,16 +109,16 @@ def validate(ops: Sequence[Mapping[str, Any]], width: int, height: int) -> list[
         kind = op.get("op")
         if kind == "reset":
             out.append({"op": "reset"})
-        elif kind == "box":
+        elif kind in ("box", "area"):
             x, y = _num(op, "x"), _num(op, "y")
             w, h = _num(op, "width"), _num(op, "height")
             if w < 2 or h < 2:
-                raise EditRefused("box: draw a frame at least 2 px wide and high")
+                raise EditRefused(f"{kind}: draw a frame at least 2 px wide and high")
             x0, y0 = max(0, round(x)), max(0, round(y))
             x1, y1 = min(width, round(x + w)), min(height, round(y + h))
             if x1 - x0 < 2 or y1 - y0 < 2:
-                raise EditRefused("box: the frame lies outside the photograph")
-            out.append({"op": "box", "x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0})
+                raise EditRefused(f"{kind}: the frame lies outside the photograph")
+            out.append({"op": kind, "x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0})
         elif kind == "click":
             mode = op.get("mode")
             if mode not in ("include", "exclude"):
@@ -378,6 +382,14 @@ def edit(
         elif kind == "box":
             box = dict(op)
             pending = True
+        elif kind == "area":
+            x0, y0 = int(op["x"]), int(op["y"])
+            x1, y1 = x0 + int(op["width"]), y0 + int(op["height"])
+            mask = np.zeros((H, W), np.uint8)
+            mask[y0:y1, x0:x1] = 1
+            fixed_fg = mask.copy()
+            fixed_bg = 1 - mask
+            box, pending, keep = None, False, []
         elif kind == "click":
             layer = fixed_fg if op["mode"] == "include" else fixed_bg
             other = fixed_bg if op["mode"] == "include" else fixed_fg

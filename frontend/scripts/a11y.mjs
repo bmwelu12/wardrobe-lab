@@ -29,7 +29,12 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const MAX_TABS = 120;
 
 const PAGES = [
-  ["Archive", "/"],
+  ["Overview", "/"],
+  ["Upload", "/upload"],
+  ["Analyse", "/analyse"],
+  ["Discover", "/discover"],
+  ["Style", "/style"],
+  ["Archive", "/archive"],
   ["Specimens index", "/specimens"],
   ["Specimen", "/specimens/1"],
   ["Findings", "/findings"],
@@ -40,7 +45,7 @@ const PAGES = [
   ["Studio", "/studio"],
   ["Sessions", "/sessions"],
   ["Methods", "/methods"],
-  ["Style sheet", "/style"],
+  ["Style sheet", "/style-sheet"],
 ];
 
 const children = [];

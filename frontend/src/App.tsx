@@ -1,9 +1,15 @@
-import { Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { api, LAB_CHANGED } from "./api/client";
 import { useAsync } from "./api/useAsync";
 import { useApiStatus } from "./api/useApiStatus";
-import { Masthead, Nav, Rule } from "./design";
+import { Masthead, Rule } from "./design";
+import { AnalyseStep } from "./pages/guide/AnalyseStep";
+import { DiscoverStep } from "./pages/guide/DiscoverStep";
+import { GuideHome } from "./pages/guide/GuideHome";
+import { StepNav } from "./pages/guide/steps";
+import { StyleStep } from "./pages/guide/StyleStep";
+import { UploadStep } from "./pages/guide/UploadStep";
 import { sections } from "./pages/navigation";
 import { ArchivePage } from "./pages/archive/ArchivePage";
 import { MethodsPage } from "./pages/methods/MethodsPage";
@@ -15,7 +21,7 @@ import { experimentRoutes } from "./experiments";
 
 /** Sections with a real page; the rest show their milestone. */
 const BUILT = new Set([
-  "/",
+  "/archive",
   "/specimens",
   "/methods",
   "/studio",
@@ -57,6 +63,36 @@ function useLabChanges(): number {
   return tick;
 }
 
+/** The full laboratory, for when the guided steps are not enough. */
+function LabNav() {
+  return (
+    <nav aria-label="Sections" className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+      <NavLink to="/" end className="label text-taupe hover:text-oxblood">
+        Overview
+      </NavLink>
+      <span className="label text-taupe" aria-hidden="true">
+        ·
+      </span>
+      <span className="label text-taupe">The lab (advanced):</span>
+      {sections.map((s) => (
+        <NavLink
+          key={s.to}
+          to={s.to}
+          className={({ isActive }) =>
+            `font-mono text-label transition-colors hover:text-oxblood ${
+              isActive
+                ? "text-black underline decoration-oxblood underline-offset-4"
+                : "text-espresso"
+            }`
+          }
+        >
+          {s.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 function Layout() {
   // Refreshed on every navigation and after every change, so the counts and the findings
   // status follow uploads, edits, deletions and recomputation. The status comes from the
@@ -76,7 +112,8 @@ function Layout() {
         measured={list?.filter((i) => i.analysis.colour.state === "ok").length}
         findings={st && { state: st.state, version: st.snapshot_version }}
       />
-      <Nav items={sections} />
+      <StepNav />
+      <LabNav />
       <Rule className="mt-4" />
       <main>
         <Outlet />
@@ -93,10 +130,15 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<ArchivePage />} />
+        <Route path="/" element={<GuideHome />} />
+        <Route path="/upload" element={<UploadStep />} />
+        <Route path="/analyse" element={<AnalyseStep />} />
+        <Route path="/discover" element={<DiscoverStep />} />
+        <Route path="/style" element={<StyleStep />} />
+        <Route path="/archive" element={<ArchivePage />} />
         <Route path="/specimens" element={<ArchivePage key="index" initialView="index" />} />
         <Route path="/specimens/:id" element={<SpecimenPage />} />
-        <Route path="/style" element={<StyleSheet />} />
+        <Route path="/style-sheet" element={<StyleSheet />} />
         <Route path="/methods" element={<MethodsPage />} />
         <Route path="/studio" element={<StudioPage />} />
         <Route path="/similarity" element={<SimilarityPage />} />
