@@ -2,6 +2,17 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.15.0 — A guided workflow for Experiment 001
+
+Method versions: `segmentation.interactive` 1.0.0 → 1.1.0 (adds the `area` operation; masks from the other operations are unchanged). No analyzer, `features`, `similarity` or `e001` version changed.
+
+- **Four steps.** The app opens on Experiment 001: Upload → Analyse → Discover → Style, each a single page, with where each step stands on the front page. Every earlier page (archive, specimens, findings, similarity, outfits, Studio, sessions, methods) is still there under *The lab (advanced)*. The archive moved to `/archive`, the style sheet to `/style-sheet`.
+- **Upload.** Drop photographs, then say what each piece is (clothing, shoes, bag, accessory, optional name and category) and its animal print, with one click each.
+- **Analyse.** Each piece shows its photograph beside the automatic cut-out: confirm it to measure colour, print and texture in one go, or draw a rectangle over a typical patch of the print instead (`segmentation.interactive` 1.1 `area`). Progress updates while it measures.
+- **Discover.** The most common print, the palette, the closest pair, the outlier and the recurring base colour, in plain sentences with visuals, from `GET /guide/discover`. Findings that cannot be supported yet are hidden and listed with their reason under *Technical details*, with the formulas and links to the full findings. Pieces measured from a print section are named.
+- **Style.** Choose a finding, the piece to build around, and one of the suggested outfits or your own combination (checked against your styling rules). *Save outfit and download images* saves a storyboard (the finding and the outfit, captions in plain words with every number filled in from the stored result) and downloads the 9:16 PNGs, transparent overlays, SVGs, captions and sources. *Open in the Studio* fine-tunes it.
+- **Fixed.** Leaving a text field to click a button no longer loses the click (saves are queued, not blocking). The Studio opens a storyboard given in its address (`/studio?board=<id>`).
+
 ## 0.14.0 — M14: several photographs per specimen
 
 Method versions: `features` 1.2.0 → 2.0.0 for a collection in which any specimen has more than one photograph; a collection of single-photograph specimens keeps 1.2.0, because its features are identical, so its fingerprints, snapshots and findings stay as they are. No analyzer version changed. `similarity` (1.2.0) and `e001` (1.2.0) are unchanged; they record the features version they read, and recompute when it changes. The `remeasure` report lists both features versions.

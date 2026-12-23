@@ -149,7 +149,7 @@ Why GrabCut and not a neural model: it needs no model download, runs offline, is
 
 `segmentation.grabcut` assumes **one item on a plain backdrop**. On a photograph of the owner wearing several garments in a room it keeps the body, other clothing, furniture and walls (on the owner's five mirror photographs it warned "busy backdrop" and "no clear item found", and four of the five palettes were a single near-black colour). That is why an automatic mask is never measured until the owner has reviewed it (below).
 
-### Garment isolation (`segmentation.interactive`, v1.0.0) and review
+### Garment isolation (`segmentation.interactive`, v1.1.0) and review
 
 The owner selects the one garment to measure in the Specimen page editor (`analysis/interactive.py`, `GarmentEditor.tsx`). An edit is an ordered list of operations in working-image pixels, applied to a base version (or an empty mask) and stored with the new version (`corrections.ops`), so the mask can be rebuilt exactly:
 
@@ -158,6 +158,7 @@ The owner selects the one garment to measure in the Specimen page editor (`analy
 - Previews: the editor sends the whole operation list after every change. The state after each prefix is kept in a small in-memory cache keyed by a digest of the image, base mask, parameters and operations, so a preview computes only the new operations (a brush stroke in milliseconds, a click in about a second on a 1024 px photo). The result equals a full recomputation (tested).
 - `brush` add / erase, with a width: exact pixels, never second-guessed.
 - `reset`: start again from an empty mask.
+- `area` (v1.1): the selection becomes exactly a rectangle the owner draws over a representative section of the print, for a piece that cannot be isolated whole (the guided Analyse step offers it). Earlier operations no longer count and nothing is assisted. Every measurement then describes that section, and the Discover step names the pieces measured this way.
 
 Each run of box and click operations re-runs GrabCut (seeded, 5 iterations at 800 px, edges refined in a ±3 px band) with the current mask as probable labels, everything outside the latest box as background and every click and brush stroke so far as fixed labels; only the regions holding an include click or brushed pixels are kept, and small holes are filled only if the owner removed nothing there, so a print's dark rosettes stay in. Brushes apply after it, exactly. With only brush operations no assistant runs: the fully manual workflow needs nothing automatic. The editor previews every change (`POST /items/{id}/masks/edit/preview`, nothing stored), with undo and redo (the whole list is resent, so undo is exact), zoom and pan, and four views: selection (tinted), original, mask, isolated.
 
@@ -258,6 +259,19 @@ Computed for the collection, not per item (`services/similarity.py`), from each 
 - **Known limitations:**
   - Edge density, motif density and print scale are counted in pixels at the photograph's scale. The same garment photographed from twice the distance has about four times the motif density and twice the edge density, and half the print scale. Nothing corrects for this without a physical reference in the photograph; compare pieces photographed at a similar distance (product shots with product shots), and read differences between a close-up and an outfit photograph with care. The labels say "at photo scale".
   - Sizes and frequencies are in working pixels. A crop that is resampled back to full size reads as a softer texture: in the test fixtures it lost to a different leopard item made with the same recipe. A plain crop into the garment is correctly the nearest neighbour. In the M7 end-to-end run, a crop of the coat photograph re-saved as JPEG (quality 92) was nearest on palette alone (0.995). At default weights it came second, 0.971 against 0.974, to a bag made with the same synthetic leopard recipe. Re-compression shifted the noise-sensitive texture features: L* entropy rose 0.2 bits (z +0.37) and GLCM homogeneity at distance 1 changed by z −0.18. texture.glcm_fft v1.1 denoises before those two measures (see Texture).
+
+## The guided workflow (0.15)
+
+The front page leads through Experiment 001 in four steps; every other page stays under *The lab (advanced)*.
+
+| Step | Route | What it uses |
+|---|---|---|
+| Upload | `/upload` | `POST /items`, then type and print family per piece (`PATCH /items/{id}`, saved in order) |
+| Analyse | `/analyse` | The automatic cut-out to confirm (`PUT …/masks/{v}/confirmation`, which measures), or a print section (`POST …/masks/edit` with one `area` operation, then confirm) |
+| Discover | `/discover` | `GET /guide/discover` |
+| Style | `/style` | `GET /outfits`, `POST /outfits/evaluate`; saving makes a storyboard (finding scene + outfit scene, captions written with value tokens) and downloads its export bundle |
+
+`GET /guide/discover` (`api/guide.py`) computes nothing new. It reads the Experiment 001 snapshot and recomputes, with the same functions on the same inputs, the five highlights: most common print (`family_mix`, recorded), palette (`collection_palette`), most alike pair and most distinctive piece (the similarity matrix the redundancy and distinctiveness findings use), and recurring colour (print pieces whose ground colours, each piece's largest colour as in `ground_spread`, lie within 5 ΔE₀₀, the existing `SHARED_DELTA_E00`, single-link grouped). A highlight that cannot be supported says why and carries no numbers; the page hides it and lists the reason under *Technical details*.
 
 ## Experiments as plug-ins
 
@@ -367,6 +381,7 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | Method & path | Purpose |
 |---|---|
 | `POST /items` (multipart) | Upload one or more photos |
+| `GET /guide/discover` | The guided Discover step: Experiment 001's five headline findings, each with its pieces, or why it is not available yet |
 | `POST /items/{id}/photos` (multipart: file, kind) | Add another photograph of the specimen (back or detail) |
 | `PATCH /photos/{id}` (kind, is_primary), `DELETE /photos/{id}` | Record a photograph's kind, make it primary, or remove it and what was measured on it (a specimen keeps at least one) |
 | `GET /items`, `GET /items/{id}`, `PATCH /items/{id}`, `DELETE /items/{id}` | Collection CRUD and recorded fields |

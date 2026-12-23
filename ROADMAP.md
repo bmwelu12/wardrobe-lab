@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21. M12 and M13 approved on 2026-12-21; 0.13.1 fixes merged on 2026-12-22; M14 built, awaiting your review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21. M12 and M13 approved on 2026-12-21; 0.13.1 fixes merged on 2026-12-22; M14 approved and merged on 2026-12-22. 0.15.0 (guided workflow) built, awaiting your review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -110,7 +110,7 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 - Audit: missing texture values no longer read as zero (features/similarity 1.2, e001 1.2); camera-distance limit documented and labelled.
 - M14 resumes after this; its migration becomes 0010.
 
-### M14 — Several photos per item ✔ (awaiting review)
+### M14 — Several photos per item ✔
 - Data model: a `photos` table (front, back, detail; one primary). The migration makes each item's existing photograph its primary photo with the same files and results, so `make reproduce` gives identical answers on Phase 1 data.
 - Add photos to a specimen; isolation, correction and analysis run per photo.
 - `features v2`, per-item aggregation with a stated rule: colour shares from the full views (front and back), weighted by mask area; print structure and texture from the detail photo when there is one, otherwise the front. Similarity and Experiment 001 use the aggregates (version bumps, shown in the `remeasure` report).
@@ -118,6 +118,13 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 - Tests: migration identity; aggregation against hand-computed values; a detail photo changes texture but not palette shares.
 - **Checkpoint:** back and detail photos for three pieces.
 - Built (0.14.0): migration 0010; per-photo isolation, confirmation, correction and analysis behind `?photo=`; `features` 2.0.0 (1.2.0, unchanged, for single-photograph collections); photo strip, per-photo sections and the aggregate on the Specimen page; specimen-level review in the archive; sessions hold photographs; Studio single-specimen scenes choose their photograph. The pooling distance reuses the shared-colour distance (5 ΔE₀₀) rather than adding a threshold.
+
+### Guided workflow for Experiment 001 (0.15.0) ✔ (awaiting review)
+- One path, Upload → Analyse → Discover → Style, for producing the first video without the terminal or the technical pages; everything else stays under *The lab (advanced)*.
+- Analyse offers a rectangular print section when automatic isolation fails (`segmentation.interactive` 1.1 `area`), and one button confirms and measures.
+- Discover: five headline findings in plain English from `GET /guide/discover`, read from the Experiment 001 snapshot; unsupported ones hidden with their reasons in *Technical details*.
+- Style: an outfit around a finding, saved as a storyboard and exported for TikTok in one click.
+- Not a new milestone: no new measurement, and M15–M16 are unchanged.
 
 ### M15 — Optional learned segmenter
 - Since 0.13.1 the editor already speaks the prompt language of promptable segmenters: a frame and include/exclude points. M15 adds a local model as an optional *assistant* behind the same operations, so the editor, the stored operations and the manual workflow do not change.
