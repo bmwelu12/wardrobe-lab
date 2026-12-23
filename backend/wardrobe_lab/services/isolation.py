@@ -5,7 +5,8 @@ from __future__ import annotations
 import hashlib
 import io
 import threading
-from dataclasses import asdict
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
 from typing import Any
 
 import cv2
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from wardrobe_lab.analysis import interactive
 from wardrobe_lab.analysis import segmentation as seg
 from wardrobe_lab.storage.files import FileStore, MaskFileKind, PhotoKey
-from wardrobe_lab.storage.models import ItemMask, Photo, utcnow
+from wardrobe_lab.storage.models import Item, ItemMask, Photo, utcnow
 
 # One isolation at a time per process: versions are numbered sequentially and
 # GrabCut is CPU-bound anyway.
@@ -178,20 +179,59 @@ def set_current(session: Session, photo: Photo, version: int) -> ItemMask:
     return target
 
 
+@dataclass(frozen=True)
+class _Key:
+    item_id: int
+    folder: str
+
+
+def for_each_photo(
+    factory: sessionmaker[Session],
+    store: FileStore,
+    session: Session,
+    photo_ids: list[int],
+    work: Callable[[Photo], bool],
+) -> int:
+    """Run background work photograph by photograph. The owner may delete a photograph, or its
+    specimen, while this runs (replacing a photograph, deleting a piece just uploaded): that
+    photograph is skipped, anything written for it meanwhile is removed, and the others still
+    run. Any other failure is raised. Returns how many photographs `work` reported as done."""
+    done = 0
+    for pid in photo_ids:
+        photo = session.get(Photo, pid)
+        if photo is None:
+            continue
+        key = _Key(photo.item_id, photo.folder)
+        try:
+            if work(photo):
+                done += 1
+        except Exception:
+            session.rollback()
+            with factory() as check:
+                if check.get(Photo, pid) is not None:
+                    raise
+                if check.get(Item, key.item_id) is None:
+                    store.delete_item(key.item_id)
+                else:
+                    store.delete_photo(key, [])
+    return done
+
+
 def isolate_missing(
     factory: sessionmaker[Session], store: FileStore, item_ids: list[int] | None = None
 ) -> int:
     """Run automatic isolation for photographs (of these items) that have no mask yet.
     Returns how many ran."""
-    done = 0
     with factory() as session:
-        stmt = select(Photo).where(~Photo.masks.any()).order_by(Photo.id)
+        stmt = select(Photo.id).where(~Photo.masks.any()).order_by(Photo.id)
         if item_ids is not None:
             stmt = stmt.where(Photo.item_id.in_(item_ids))
-        for photo in session.scalars(stmt).unique().all():
+
+        def run(photo: Photo) -> bool:
             run_auto(session, store, photo)
-            done += 1
-    return done
+            return True
+
+        return for_each_photo(factory, store, session, list(session.scalars(stmt)), run)
 
 
 # --- owner isolation (segmentation.interactive) ------------------------------------------

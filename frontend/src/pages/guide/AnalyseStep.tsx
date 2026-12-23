@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { fresh, PieceActions } from "./PieceActions";
 import { api, type Item } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
 import { PrintSectionTool, type Rect } from "./PrintSectionTool";
@@ -84,7 +85,7 @@ export function AnalyseCard({ item, onChanged }: { item: Item; onChanged: () => 
 
       {showTool ? (
         <PrintSectionTool
-          src={item.files.working}
+          src={fresh(item.files.working, item)}
           width={item.provenance.working_width}
           height={item.provenance.working_height}
           busy={working}
@@ -95,7 +96,7 @@ export function AnalyseCard({ item, onChanged }: { item: Item; onChanged: () => 
         <div className="grid max-w-3xl grid-cols-2 gap-4">
           <figure className="flex flex-col gap-2">
             <img
-              src={item.files.thumb}
+              src={fresh(item.files.thumb, item)}
               alt={`Photograph of ${name}`}
               className="aspect-square w-full bg-ivory-deep object-contain"
             />
@@ -175,6 +176,7 @@ export function AnalyseCard({ item, onChanged }: { item: Item; onChanged: () => 
           {error}
         </p>
       )}
+      <PieceActions item={item} onChanged={onChanged} />
     </article>
   );
 }

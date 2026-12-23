@@ -225,13 +225,15 @@ def process_pending(
     isolation.isolate_missing(factory, store, item_ids)
     if confirm_auto:
         isolation.confirm_automatic(factory, item_ids)
-    done = 0
     with factory() as session:
-        stmt = select(Photo).order_by(Photo.id)
+        stmt = select(Photo.id).order_by(Photo.id)
         if item_ids is not None:
             stmt = stmt.where(Photo.item_id.in_(item_ids))
-        for photo in session.scalars(stmt).unique().all():
-            if needs_analysis(photo):
-                analyse_photo(session, store, photo)
-                done += 1
-    return done
+
+        def run(photo: Photo) -> bool:
+            if not needs_analysis(photo):
+                return False
+            analyse_photo(session, store, photo)
+            return True
+
+        return isolation.for_each_photo(factory, store, session, list(session.scalars(stmt)), run)

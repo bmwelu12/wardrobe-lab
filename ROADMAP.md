@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21. M12 and M13 approved on 2026-12-21; 0.13.1 fixes merged on 2026-12-22; M14 approved and merged on 2026-12-22. 0.15.0 (guided workflow) built, awaiting your review.
+> **Status:** Phase 1 approved on 2026-12-20. M1–M11 and the Content Studio plan approved: Phase 1 complete. Phase 2 plan (M12–M16) approved on 2026-12-21. M12 and M13 approved on 2026-12-21; 0.13.1 fixes merged on 2026-12-22; M14 approved and merged on 2026-12-22. 0.15.0 (guided workflow) merged on 2026-12-23; 0.15.1 (replace or delete a piece) built, awaiting your review.
 
 ## Phase 0 — Foundations (this document set)
 
@@ -119,7 +119,7 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 - **Checkpoint:** back and detail photos for three pieces.
 - Built (0.14.0): migration 0010; per-photo isolation, confirmation, correction and analysis behind `?photo=`; `features` 2.0.0 (1.2.0, unchanged, for single-photograph collections); photo strip, per-photo sections and the aggregate on the Specimen page; specimen-level review in the archive; sessions hold photographs; Studio single-specimen scenes choose their photograph. The pooling distance reuses the shared-colour distance (5 ΔE₀₀) rather than adding a threshold.
 
-### Guided workflow for Experiment 001 (0.15.0) ✔ (awaiting review)
+### Guided workflow for Experiment 001 (0.15.0) ✔
 - One path, Upload → Analyse → Discover → Style, for producing the first video without the terminal or the technical pages; everything else stays under *The lab (advanced)*.
 - Analyse offers a rectangular print section when automatic isolation fails (`segmentation.interactive` 1.1 `area`), and one button confirms and measures.
 - Discover: five headline findings in plain English from `GET /guide/discover`, read from the Experiment 001 snapshot; unsupported ones hidden with their reasons in *Technical details*.

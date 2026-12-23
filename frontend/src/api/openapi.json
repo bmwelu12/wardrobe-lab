@@ -9568,7 +9568,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.15.0"
+    "version": "0.15.1"
   },
   "openapi": "3.1.0",
   "paths": {
