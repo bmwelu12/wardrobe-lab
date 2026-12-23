@@ -2775,6 +2775,11 @@
             ],
             "title": "Print Family"
           },
+          "section": {
+            "default": false,
+            "title": "Section",
+            "type": "boolean"
+          },
           "type": {
             "anyOf": [
               {
@@ -9563,7 +9568,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.14.0"
+    "version": "0.15.0"
   },
   "openapi": "3.1.0",
   "paths": {

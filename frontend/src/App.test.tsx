@@ -69,7 +69,7 @@ describe("App", () => {
     );
     renderAt("/");
     expect(await screen.findByText(/API · not running/)).toBeInTheDocument();
-    expect(await screen.findByText(/Could not load the archive/)).toBeInTheDocument();
+    expect(await screen.findByText(/Could not reach the lab/)).toBeInTheDocument();
   });
 
   it("opens the Outfits section, which is built in M9", async () => {
@@ -81,7 +81,7 @@ describe("App", () => {
 
   it("labels every figure and finding on the style sheet as example data", () => {
     mockApi(baseRoutes);
-    renderAt("/style");
+    renderAt("/style-sheet");
     expect(screen.getByRole("note")).toHaveTextContent(/example data for layout only/);
     for (const fig of screen.getAllByRole("figure")) {
       expect(fig.querySelector('[data-statement-kind="example"]')).not.toBeNull();

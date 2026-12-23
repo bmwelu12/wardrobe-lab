@@ -3,7 +3,7 @@ import type { NavItem } from "../design";
 /** Sections and the ROADMAP milestone that builds each one. */
 export const sections: Array<NavItem & { milestone?: string; summary: string }> = [
   {
-    to: "/",
+    to: "/archive",
     label: "Archive",
     milestone: "M2",
     summary: "The catalogue of specimens: upload, categorise, browse.",
@@ -50,5 +50,5 @@ export const sections: Array<NavItem & { milestone?: string; summary: string }> 
     milestone: "M4",
     summary: "Every analyzer, its version, parameters and last run.",
   },
-  { to: "/style", label: "Style sheet", summary: "The design system, for review." },
+  { to: "/style-sheet", label: "Style sheet", summary: "The design system, for review." },
 ];

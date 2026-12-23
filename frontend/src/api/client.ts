@@ -20,7 +20,8 @@ export type MaskEditOp =
   | { op: "box"; x: number; y: number; width: number; height: number }
   | { op: "click"; mode: "include" | "exclude"; x: number; y: number }
   | { op: "brush"; mode: "add" | "erase"; width: number; points: Array<[number, number]> }
-  | { op: "reset" };
+  | { op: "reset" }
+  | { op: "area"; x: number; y: number; width: number; height: number };
 export type ReviewState = Schemas["Isolation"]["review"];
 export interface MaskPreview {
   blob: Blob;
@@ -73,6 +74,10 @@ export type CardRect = Schemas["CardRect"];
 export type SessionSuggestions = Schemas["SessionSuggestions"];
 export type Basis = Schemas["Basis"];
 export type BasisMix = Schemas["BasisMix"];
+export type Discover = Schemas["DiscoverOut"];
+export type Highlight = Schemas["GuideHighlight"];
+export type HighlightKey = Highlight["key"];
+export type GuidePiece = Schemas["GuidePiece"];
 
 /** Similarity weights and the owner's near-duplicate threshold; unset values use defaults. */
 export interface SimilarityParams {
@@ -253,6 +258,8 @@ export const api = {
   saveRules: (yaml: string) => request<RuleSet>("/styling/rules", json("PUT", { yaml })),
   previewRules: (yaml: string, signal?: AbortSignal) =>
     request<RulesPreview>("/styling/rules/preview", { ...json("POST", { yaml }), signal }),
+  discover: (signal?: AbortSignal) => request<Discover>("/guide/discover", { signal }),
+  analysePending: () => request<{ queued: number }>("/analysis/pending", { method: "POST" }),
   outfits: (signal?: AbortSignal) => request<Outfits>("/outfits", { signal }),
   evaluateOutfit: (itemIds: number[]) =>
     request<Evaluation>("/outfits/evaluate", json("POST", { item_ids: itemIds })),

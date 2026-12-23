@@ -19,7 +19,10 @@ export function StudioPage() {
   const [mediaTick, setMediaTick] = useState(0);
   const [media] = useAsync((s) => api.listMedia(s), `studio-media-${mediaTick}`);
   const [fontsReady, setFontsReady] = useState(false);
-  const [boardId, setBoardId] = useState<number | null>(null);
+  // ?board=<id> opens that storyboard (the guided Style step links here after saving).
+  const [boardId, setBoardId] = useState<number | null>(
+    () => Number(new URLSearchParams(window.location.search).get("board")) || null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

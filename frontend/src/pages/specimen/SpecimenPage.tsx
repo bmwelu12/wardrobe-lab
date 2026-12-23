@@ -51,7 +51,7 @@ export function SpecimenPage() {
   return (
     <article className="flex flex-col gap-12 py-12">
       <header className="flex flex-col gap-2">
-        <Link to="/" className="label text-taupe hover:text-oxblood">
+        <Link to="/archive" className="label text-taupe hover:text-oxblood">
           ← The archive
         </Link>
         <p className="label text-black">{catalogueLabel(data.catalogue_number)}</p>
@@ -117,7 +117,7 @@ export function SpecimenPage() {
         <DeleteSpecimen
           onDelete={async () => {
             await api.deleteItem(data.id);
-            navigate("/", { replace: true });
+            navigate("/archive", { replace: true });
           }}
         />
       </div>
@@ -129,7 +129,7 @@ function NotFound() {
   return (
     <section className="flex flex-col gap-4 py-16">
       <p className="font-display text-h3 italic text-black">No such specimen.</p>
-      <Link to="/" className="label text-oxblood underline">
+      <Link to="/archive" className="label text-oxblood underline">
         Return to the archive
       </Link>
     </section>

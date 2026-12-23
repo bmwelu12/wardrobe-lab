@@ -10,7 +10,7 @@ function renderSpecimen(id = 7) {
     <MemoryRouter initialEntries={[`/specimens/${id}`]}>
       <Routes>
         <Route path="/specimens/:id" element={<SpecimenPage />} />
-        <Route path="/" element={<p>archive page</p>} />
+        <Route path="/archive" element={<p>archive page</p>} />
       </Routes>
     </MemoryRouter>,
   );

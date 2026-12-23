@@ -2144,6 +2144,11 @@ export interface components {
             name: string | null;
             /** Print Family */
             print_family: string | null;
+            /**
+             * Section
+             * @default false
+             */
+            section: boolean;
             /** Type */
             type: string | null;
         };
