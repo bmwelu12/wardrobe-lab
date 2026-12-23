@@ -103,6 +103,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/guide/colour-roles/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Colour Role
+         * @description Correct one measured colour of a piece to base or accent, or (role null) return it to
+         *     the rule. The colour must be one the piece's current palette holds.
+         */
+        put: operations["set_colour_role_api_guide_colour_roles__item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/guide/discover": {
         parameters: {
             query?: never;
@@ -112,6 +133,27 @@ export interface paths {
         };
         /** Discover */
         get: operations["discover_api_guide_discover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guide/swatch/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Swatch
+         * @description A square of the piece's print, cropped from inside its confirmed cut-out on the
+         *     photograph its print is measured from.
+         */
+        get: operations["swatch_api_guide_swatch__item_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1494,6 +1536,15 @@ export interface components {
              */
             state: "waiting" | "pending" | "ok" | "failed";
         };
+        /** ColourSwatch */
+        ColourSwatch: {
+            /** Hex */
+            hex: string;
+            /** Items */
+            items: number[];
+            /** Share */
+            share: number;
+        };
         /** ColourValues */
         ColourValues: {
             /** Clusters */
@@ -1685,26 +1736,21 @@ export interface components {
         DiscoverOut: {
             /** Basis Note */
             basis_note: string | null;
-            /** Experiment Version */
-            experiment_version: string;
-            /** Highlights */
-            highlights: components["schemas"]["GuideHighlight"][];
             /** Measured */
             measured: number;
             /** Min N */
             min_n: number;
             /** Needs Details */
             needs_details: number[];
-            /** Partner Pieces */
-            partner_pieces: number;
+            palette: components["schemas"]["PaletteSection"];
             /** Pieces */
             pieces: components["schemas"]["GuidePiece"][];
             /** Pieces Total */
             pieces_total: number;
-            /** Print Pieces */
-            print_pieces: number;
-            /** Snapshot Id */
-            snapshot_id: number;
+            prints: components["schemas"]["PrintsSection"];
+            roles: components["schemas"]["RolesSection"];
+            shorts: components["schemas"]["ShortsSection"];
+            technical: components["schemas"]["Technical"];
             /** Waiting */
             waiting: components["schemas"]["GuideWaiting"][];
         };
@@ -1826,6 +1872,17 @@ export interface components {
             title: string;
             /** Version */
             version: string;
+        };
+        /** FamilyRow */
+        FamilyRow: {
+            /** Count */
+            count: number;
+            /** Family */
+            family: string;
+            /** Items */
+            items: number[];
+            /** Share */
+            share: number;
         };
         /** Feedback */
         Feedback: {
@@ -2057,77 +2114,6 @@ export interface components {
             /** Hex */
             hex: string;
         };
-        /** GuideColour */
-        GuideColour: {
-            /** Hex */
-            hex: string;
-            /**
-             * Items
-             * @default []
-             */
-            items: number[];
-            /** Name */
-            name: string;
-            /** Share */
-            share: number;
-        };
-        /** GuideFamily */
-        GuideFamily: {
-            /** Count */
-            count: number;
-            /** Family */
-            family: string;
-            /** Share */
-            share: number;
-        };
-        /** GuideHighlight */
-        GuideHighlight: {
-            /** Available */
-            available: boolean;
-            /**
-             * Colours
-             * @default []
-             */
-            colours: components["schemas"]["GuideColour"][];
-            /**
-             * Families
-             * @default []
-             */
-            families: components["schemas"]["GuideFamily"][];
-            /** Finding */
-            finding: string;
-            /**
-             * Flagged
-             * @default false
-             */
-            flagged: boolean;
-            /**
-             * Items
-             * @default []
-             */
-            items: number[];
-            /**
-             * Key
-             * @enum {string}
-             */
-            key: "common_print" | "palette" | "similar_pair" | "distinctive" | "recurring_colour";
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "measured" | "recorded";
-            /**
-             * N
-             * @default 0
-             */
-            n: number;
-            /** Reason */
-            reason?: string | null;
-            /** Reference */
-            reference?: number | null;
-            /** Value */
-            value?: number | null;
-        };
         /** GuidePiece */
         GuidePiece: {
             /** Catalogue Number */
@@ -2149,6 +2135,8 @@ export interface components {
              * @default false
              */
             section: boolean;
+            /** Swatch */
+            swatch: string | null;
             /** Type */
             type: string | null;
         };
@@ -2802,6 +2790,29 @@ export interface components {
             /** Share */
             share: number;
         };
+        /** PaletteSection */
+        PaletteSection: {
+            /** Available */
+            available: boolean;
+            /**
+             * Colours
+             * @default []
+             */
+            colours: components["schemas"]["ColourSwatch"][];
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /** Reason */
+            reason?: string | null;
+        };
         /** Patch */
         Patch: {
             /** Side */
@@ -2865,6 +2876,27 @@ export interface components {
             /** Kind */
             kind?: ("front" | "back" | "detail") | null;
         };
+        /** PieceColour */
+        PieceColour: {
+            /** Corrected */
+            corrected: boolean;
+            /** Hex */
+            hex: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "base" | "accent";
+            /** Share */
+            share: number;
+        };
+        /** PieceColours */
+        PieceColours: {
+            /** Colours */
+            colours: components["schemas"]["PieceColour"][];
+            /** Item Id */
+            item_id: number;
+        };
         /**
          * PoolSummary
          * @description What the outfit pool holds (recorded types and print families), so an empty result
@@ -2894,7 +2926,7 @@ export interface components {
          * PrintFamily
          * @enum {string}
          */
-        PrintFamily: "leopard" | "cheetah" | "jaguar" | "zebra" | "tiger" | "snake" | "giraffe" | "cow" | "other" | "none";
+        PrintFamily: "leopard" | "cheetah" | "jaguar" | "zebra" | "tiger" | "snake" | "giraffe" | "cow" | "fawn" | "other" | "none";
         /** PrintFiles */
         PrintFiles: {
             /** Edges */
@@ -3023,6 +3055,29 @@ export interface components {
             n_pixels: number;
             /** Print Share */
             print_share: number;
+        };
+        /** PrintsSection */
+        PrintsSection: {
+            /** Available */
+            available: boolean;
+            /**
+             * Families
+             * @default []
+             */
+            families: components["schemas"]["FamilyRow"][];
+            /**
+             * Kind
+             * @default recorded
+             * @constant
+             */
+            kind: "recorded";
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /** Reason */
+            reason?: string | null;
         };
         /** Profile */
         Profile: {
@@ -3273,6 +3328,66 @@ export interface components {
             params_hash: string;
             /** Version */
             version: string;
+        };
+        /** RoleIn */
+        RoleIn: {
+            /** Hex */
+            hex: string;
+            /** Role */
+            role: ("base" | "accent") | null;
+        };
+        /** RolesSection */
+        RolesSection: {
+            /**
+             * Accent
+             * @default []
+             */
+            accent: components["schemas"]["ColourSwatch"][];
+            /**
+             * Accent Share
+             * @default 0
+             */
+            accent_share: number;
+            /** Available */
+            available: boolean;
+            /**
+             * Base
+             * @default []
+             */
+            base: components["schemas"]["ColourSwatch"][];
+            /**
+             * Base Share
+             * @default 0
+             */
+            base_share: number;
+            /**
+             * Corrections
+             * @default 0
+             */
+            corrections: number;
+            /**
+             * Kind
+             * @default measured
+             * @constant
+             */
+            kind: "measured";
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: components["schemas"]["PieceColours"][];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Stale Corrections
+             * @default 0
+             */
+            stale_corrections: number;
         };
         /** RuleErrorOut */
         RuleErrorOut: {
@@ -3860,6 +3975,54 @@ export interface components {
             /** Remove */
             remove?: number[];
         };
+        /** ShortsPiece */
+        ShortsPiece: {
+            /**
+             * Colours
+             * @default []
+             */
+            colours: components["schemas"]["PieceColour"][];
+            /** Item Id */
+            item_id: number;
+            /** Measured */
+            measured: boolean;
+            /** Print Family */
+            print_family: string | null;
+        };
+        /** ShortsSection */
+        ShortsSection: {
+            /** Available */
+            available: boolean;
+            /**
+             * Colours
+             * @default []
+             */
+            colours: components["schemas"]["ColourSwatch"][];
+            /** Colours Reason */
+            colours_reason?: string | null;
+            /**
+             * Families
+             * @default []
+             */
+            families: components["schemas"]["FamilyRow"][];
+            /**
+             * Measured
+             * @default 0
+             */
+            measured: number;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: components["schemas"]["ShortsPiece"][];
+            /** Reason */
+            reason?: string | null;
+        };
         /** SimilarityExcluded */
         SimilarityExcluded: {
             /** Catalogue Number */
@@ -4156,6 +4319,31 @@ export interface components {
             name?: string | null;
             /** Share */
             share: number;
+        };
+        /** Technical */
+        Technical: {
+            /**
+             * K
+             * @default 0
+             */
+            k: number;
+            /**
+             * K Max
+             * @default 8
+             */
+            k_max: number;
+            /**
+             * Seed
+             * @default 42
+             */
+            seed: number;
+            /**
+             * Silhouette
+             * @default {}
+             */
+            silhouette: {
+                [key: string]: number;
+            };
         };
         /** TemplateOut */
         TemplateOut: {
@@ -4526,6 +4714,39 @@ export interface operations {
             };
         };
     };
+    set_colour_role_api_guide_colour_roles__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     discover_api_guide_discover_get: {
         parameters: {
             query?: never;
@@ -4542,6 +4763,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscoverOut"];
+                };
+            };
+        };
+    };
+    swatch_api_guide_swatch__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

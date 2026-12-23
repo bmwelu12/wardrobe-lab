@@ -200,7 +200,6 @@ export function AnalyseStep() {
     .filter((i) => analyseStage(i) !== "done")
     .sort((a, b) => order.indexOf(analyseStage(a)) - order.indexOf(analyseStage(b)) || a.id - b.id);
   const done = ready.filter((i) => analyseStage(i) === "done");
-  const donePrints = done.filter((i) => i.record.print_family !== "none").length;
   const needYou = todo.filter((i) => !busy(i)).length;
 
   return (
@@ -253,10 +252,10 @@ export function AnalyseStep() {
 
       <NextStep
         n={2}
-        ready={donePrints >= 3 && needYou === 0}
+        ready={done.length >= 3 && needYou === 0}
         note={
-          donePrints < 3
-            ? `Discover needs at least three measured print pieces; ${donePrints} so far.`
+          done.length < 3
+            ? `Discover needs at least three measured pieces; ${done.length} so far.`
             : needYou
               ? "You can discover now and come back to the rest."
               : "Everything is measured."

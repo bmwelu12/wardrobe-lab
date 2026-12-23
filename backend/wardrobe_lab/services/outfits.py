@@ -46,6 +46,22 @@ def _sha(text: str) -> str:
 # --- rule sets ------------------------------------------------------------------------
 
 
+# The shipped default rules of earlier releases (SHA-256 of the YAML text). An active rule
+# set still equal to one of them was never edited, so it follows the shipped default.
+EARLIER_DEFAULTS = frozenset(
+    {
+        # 0.9.0–0.15.1; 0.16.0 adds "one-jacket" and lets shorts and skirts go with anything.
+        "8405129c02e6cf0d78aa4c1089287512febd601fb0ef511a1594458dcdfbba46",
+    }
+)
+
+
+def _untouched_default(session: Session, active: StylingRuleSet) -> bool:
+    """The only rule set ever stored is an earlier shipped default, unedited."""
+    count = session.scalar(select(func.count()).select_from(StylingRuleSet))
+    return count == 1 and active.sha256 in EARLIER_DEFAULTS
+
+
 def active_rule_set(session: Session) -> StylingRuleSet:
     """The active rule set; the shipped default becomes version 1 on first use."""
 
@@ -54,6 +70,17 @@ def active_rule_set(session: Session) -> StylingRuleSet:
 
     with stored_once.COMPUTE:
         found = find()
+        if found is not None and _untouched_default(session, found):
+            # The rules were never edited: they follow the current shipped default, saved as a
+            # new version (the earlier one stays in the history and can be made active again).
+            text = default_yaml()
+            found.is_active = False
+            rs = StylingRuleSet(
+                version=found.version + 1, yaml=text, sha256=_sha(text), is_active=True
+            )
+            session.add(rs)
+            session.commit()
+            return rs
         if found is not None:
             return found
         text = default_yaml()

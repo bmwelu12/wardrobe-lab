@@ -19,7 +19,7 @@ export const SAFE_PRESETS: Record<
   Record<string, Omit<SafeZone, "preset"> & { label: string }>
 > = {
   "9:16": {
-    tiktok: { label: "TikTok", top: 150, right: 130, bottom: 384, left: 60 },
+    tiktok: { label: "Vertical video", top: 150, right: 130, bottom: 384, left: 60 },
     reels: { label: "Instagram Reels", top: 220, right: 120, bottom: 420, left: 60 },
   },
   "4:5": { feed: { label: "Instagram feed", top: 60, right: 60, bottom: 60, left: 60 } },

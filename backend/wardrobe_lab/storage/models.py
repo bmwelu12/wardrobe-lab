@@ -58,6 +58,9 @@ class Item(Base):
         order_by="Photo.id",
         lazy="selectin",
     )
+    colour_roles: Mapped[list[ColourRole]] = relationship(
+        cascade="all, delete-orphan", order_by="ColourRole.id"
+    )
 
     @property
     def primary_photo(self) -> Photo:
@@ -558,6 +561,24 @@ class OutfitRecommendation(Base):
     trace: Mapped[dict[str, object]] = mapped_column(JSON)
 
     run: Mapped[OutfitRun] = relationship(back_populates="recommendations")
+
+
+class ColourRole(Base):
+    """The owner's correction of one measured colour of a piece: base or accent (statement
+    kind: recorded). Matched to the piece's palette by HEX; a correction whose colour is no
+    longer measured (after re-measuring) is kept but no longer applies."""
+
+    __tablename__ = "colour_roles"
+    __table_args__ = (
+        UniqueConstraint("item_id", "hex", name="uq_colour_role_item_hex"),
+        CheckConstraint("role IN ('base', 'accent')", name="colour_role_role"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    hex: Mapped[str] = mapped_column(String(7))
+    role: Mapped[str] = mapped_column(String(6))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class OutfitFeedback(Base):

@@ -38,15 +38,20 @@ rules:
 
   - id: a-garment-to-build-on
     kind: constraint
-    description: "At least one garment, and no garments that compete for the same place."
+    description: "At least one garment, and no garments that compete for the same place. Shorts and skirts go with anything."
     checks:
       - combination:
           require:
             - { type: garment }
           forbid:
-            - [{ category: dress }, { category: [skirt, trousers, jumpsuit] }]
-            - [{ category: skirt }, { category: [trousers, jumpsuit] }]
+            - [{ category: dress }, { category: [trousers, jumpsuit] }]
             - [{ category: trousers }, { category: jumpsuit }]
+
+  - id: one-jacket
+    kind: constraint
+    description: "Never two jackets in one outfit."
+    checks:
+      - count: { where: { category: jacket }, max: 1 }
 
   - id: tonal-print-pairing
     kind: preference

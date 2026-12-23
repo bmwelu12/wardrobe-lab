@@ -949,6 +949,32 @@
         "title": "ColourSummary",
         "type": "object"
       },
+      "ColourSwatch": {
+        "properties": {
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hex",
+          "share",
+          "items"
+        ],
+        "title": "ColourSwatch",
+        "type": "object"
+      },
       "ColourValues": {
         "properties": {
           "clusters": {
@@ -1483,17 +1509,6 @@
             ],
             "title": "Basis Note"
           },
-          "experiment_version": {
-            "title": "Experiment Version",
-            "type": "string"
-          },
-          "highlights": {
-            "items": {
-              "$ref": "#/components/schemas/GuideHighlight"
-            },
-            "title": "Highlights",
-            "type": "array"
-          },
           "measured": {
             "title": "Measured",
             "type": "integer"
@@ -1509,9 +1524,8 @@
             "title": "Needs Details",
             "type": "array"
           },
-          "partner_pieces": {
-            "title": "Partner Pieces",
-            "type": "integer"
+          "palette": {
+            "$ref": "#/components/schemas/PaletteSection"
           },
           "pieces": {
             "items": {
@@ -1524,13 +1538,17 @@
             "title": "Pieces Total",
             "type": "integer"
           },
-          "print_pieces": {
-            "title": "Print Pieces",
-            "type": "integer"
+          "prints": {
+            "$ref": "#/components/schemas/PrintsSection"
           },
-          "snapshot_id": {
-            "title": "Snapshot Id",
-            "type": "integer"
+          "roles": {
+            "$ref": "#/components/schemas/RolesSection"
+          },
+          "shorts": {
+            "$ref": "#/components/schemas/ShortsSection"
+          },
+          "technical": {
+            "$ref": "#/components/schemas/Technical"
           },
           "waiting": {
             "items": {
@@ -1541,17 +1559,17 @@
           }
         },
         "required": [
-          "experiment_version",
-          "snapshot_id",
           "pieces_total",
-          "print_pieces",
-          "partner_pieces",
           "measured",
           "min_n",
           "needs_details",
           "waiting",
           "basis_note",
-          "highlights",
+          "palette",
+          "roles",
+          "prints",
+          "shorts",
+          "technical",
           "pieces"
         ],
         "title": "DiscoverOut",
@@ -1917,6 +1935,37 @@
           "required_analyzers"
         ],
         "title": "ExperimentSummary",
+        "type": "object"
+      },
+      "FamilyRow": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "family",
+          "count",
+          "share",
+          "items"
+        ],
+        "title": "FamilyRow",
         "type": "object"
       },
       "Feedback": {
@@ -2557,166 +2606,6 @@
         "title": "GroundRef",
         "type": "object"
       },
-      "GuideColour": {
-        "properties": {
-          "hex": {
-            "title": "Hex",
-            "type": "string"
-          },
-          "items": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "share": {
-            "title": "Share",
-            "type": "number"
-          }
-        },
-        "required": [
-          "hex",
-          "name",
-          "share"
-        ],
-        "title": "GuideColour",
-        "type": "object"
-      },
-      "GuideFamily": {
-        "properties": {
-          "count": {
-            "title": "Count",
-            "type": "integer"
-          },
-          "family": {
-            "title": "Family",
-            "type": "string"
-          },
-          "share": {
-            "title": "Share",
-            "type": "number"
-          }
-        },
-        "required": [
-          "family",
-          "count",
-          "share"
-        ],
-        "title": "GuideFamily",
-        "type": "object"
-      },
-      "GuideHighlight": {
-        "properties": {
-          "available": {
-            "title": "Available",
-            "type": "boolean"
-          },
-          "colours": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/GuideColour"
-            },
-            "title": "Colours",
-            "type": "array"
-          },
-          "families": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/GuideFamily"
-            },
-            "title": "Families",
-            "type": "array"
-          },
-          "finding": {
-            "title": "Finding",
-            "type": "string"
-          },
-          "flagged": {
-            "default": false,
-            "title": "Flagged",
-            "type": "boolean"
-          },
-          "items": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "key": {
-            "enum": [
-              "common_print",
-              "palette",
-              "similar_pair",
-              "distinctive",
-              "recurring_colour"
-            ],
-            "title": "Key",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "measured",
-              "recorded"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "n": {
-            "default": 0,
-            "title": "N",
-            "type": "integer"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "reference": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reference"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value"
-          }
-        },
-        "required": [
-          "key",
-          "kind",
-          "finding",
-          "available"
-        ],
-        "title": "GuideHighlight",
-        "type": "object"
-      },
       "GuidePiece": {
         "properties": {
           "catalogue_number": {
@@ -2780,6 +2669,17 @@
             "title": "Section",
             "type": "boolean"
           },
+          "swatch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Swatch"
+          },
           "type": {
             "anyOf": [
               {
@@ -2800,6 +2700,7 @@
           "category",
           "print_family",
           "cutout",
+          "swatch",
           "measured"
         ],
         "title": "GuidePiece",
@@ -4687,6 +4588,49 @@
         "title": "PaletteEntry",
         "type": "object"
       },
+      "PaletteSection": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "colours": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ColourSwatch"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "default": 0,
+            "title": "N",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "PaletteSection",
+        "type": "object"
+      },
       "Patch": {
         "properties": {
           "side": {
@@ -4859,6 +4803,59 @@
         "title": "PhotoUpdate",
         "type": "object"
       },
+      "PieceColour": {
+        "properties": {
+          "corrected": {
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "hex": {
+            "title": "Hex",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "base",
+              "accent"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hex",
+          "share",
+          "role",
+          "corrected"
+        ],
+        "title": "PieceColour",
+        "type": "object"
+      },
+      "PieceColours": {
+        "properties": {
+          "colours": {
+            "items": {
+              "$ref": "#/components/schemas/PieceColour"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "colours"
+        ],
+        "title": "PieceColours",
+        "type": "object"
+      },
       "PoolSummary": {
         "description": "What the outfit pool holds (recorded types and print families), so an empty result\ncan say what is missing.",
         "properties": {
@@ -4933,6 +4930,7 @@
           "snake",
           "giraffe",
           "cow",
+          "fawn",
           "other",
           "none"
         ],
@@ -5357,6 +5355,49 @@
           "contrast"
         ],
         "title": "PrintValues",
+        "type": "object"
+      },
+      "PrintsSection": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "families": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FamilyRow"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "kind": {
+            "const": "recorded",
+            "default": "recorded",
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "default": 0,
+            "title": "N",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "PrintsSection",
         "type": "object"
       },
       "Profile": {
@@ -6100,6 +6141,115 @@
           "created_at"
         ],
         "title": "ResultProvenance",
+        "type": "object"
+      },
+      "RoleIn": {
+        "properties": {
+          "hex": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Hex",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "base",
+                  "accent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "hex",
+          "role"
+        ],
+        "title": "RoleIn",
+        "type": "object"
+      },
+      "RolesSection": {
+        "properties": {
+          "accent": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ColourSwatch"
+            },
+            "title": "Accent",
+            "type": "array"
+          },
+          "accent_share": {
+            "default": 0,
+            "title": "Accent Share",
+            "type": "number"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "base": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ColourSwatch"
+            },
+            "title": "Base",
+            "type": "array"
+          },
+          "base_share": {
+            "default": 0,
+            "title": "Base Share",
+            "type": "number"
+          },
+          "corrections": {
+            "default": 0,
+            "title": "Corrections",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "measured",
+            "default": "measured",
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "default": 0,
+            "title": "N",
+            "type": "integer"
+          },
+          "pieces": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PieceColours"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stale_corrections": {
+            "default": 0,
+            "title": "Stale Corrections",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "RolesSection",
         "type": "object"
       },
       "RuleErrorOut": {
@@ -8037,6 +8187,113 @@
         "title": "SessionUpdate",
         "type": "object"
       },
+      "ShortsPiece": {
+        "properties": {
+          "colours": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PieceColour"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "boolean"
+          },
+          "print_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Family"
+          }
+        },
+        "required": [
+          "item_id",
+          "print_family",
+          "measured"
+        ],
+        "title": "ShortsPiece",
+        "type": "object"
+      },
+      "ShortsSection": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "colours": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ColourSwatch"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "colours_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colours Reason"
+          },
+          "families": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FamilyRow"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "measured": {
+            "default": 0,
+            "title": "Measured",
+            "type": "integer"
+          },
+          "n": {
+            "default": 0,
+            "title": "N",
+            "type": "integer"
+          },
+          "pieces": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ShortsPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ShortsSection",
+        "type": "object"
+      },
       "SimilarityExcluded": {
         "properties": {
           "catalogue_number": {
@@ -8886,6 +9143,35 @@
           "share"
         ],
         "title": "Swatch",
+        "type": "object"
+      },
+      "Technical": {
+        "properties": {
+          "k": {
+            "default": 0,
+            "title": "K",
+            "type": "integer"
+          },
+          "k_max": {
+            "default": 8,
+            "title": "K Max",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 42,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "silhouette": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Silhouette",
+            "type": "object"
+          }
+        },
+        "title": "Technical",
         "type": "object"
       },
       "TemplateOut": {
@@ -9779,6 +10065,52 @@
         ]
       }
     },
+    "/api/guide/colour-roles/{item_id}": {
+      "put": {
+        "description": "Correct one measured colour of a piece to base or accent, or (role null) return it to\nthe rule. The colour must be one the piece's current palette holds.",
+        "operationId": "set_colour_role_api_guide_colour_roles__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Colour Role",
+        "tags": [
+          "guide"
+        ]
+      }
+    },
     "/api/guide/discover": {
       "get": {
         "operationId": "discover_api_guide_discover_get",
@@ -9795,6 +10127,45 @@
           }
         },
         "summary": "Discover",
+        "tags": [
+          "guide"
+        ]
+      }
+    },
+    "/api/guide/swatch/{item_id}": {
+      "get": {
+        "description": "A square of the piece's print, cropped from inside its confirmed cut-out on the\nphotograph its print is measured from.",
+        "operationId": "swatch_api_guide_swatch__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Swatch",
         "tags": [
           "guide"
         ]

@@ -271,7 +271,7 @@ The front page leads through Experiment 001 in four steps; every other page stay
 | Discover | `/discover` | `GET /guide/discover` |
 | Style | `/style` | `GET /outfits`, `POST /outfits/evaluate`; saving makes a storyboard (finding scene + outfit scene, captions written with value tokens) and downloads its export bundle |
 
-`GET /guide/discover` (`api/guide.py`) computes nothing new. It reads the Experiment 001 snapshot and recomputes, with the same functions on the same inputs, the five highlights: most common print (`family_mix`, recorded), palette (`collection_palette`), most alike pair and most distinctive piece (the similarity matrix the redundancy and distinctiveness findings use), and recurring colour (print pieces whose ground colours, each piece's largest colour as in `ground_spread`, lie within 5 ΔE₀₀, the existing `SHARED_DELTA_E00`, single-link grouped). A highlight that cannot be supported says why and carries no numbers; the page hides it and lists the reason under *Technical details*.
+`GET /guide/discover` (`api/guide.py`) returns four findings, each available or carrying its reason. **Palette** (measured): `collection_palette` (the Experiment 001 function: weighted k-means in CIELAB, seed 42, k 2–8 by silhouette) over every measured piece, each piece weighing 1/n, so large photographs do not dominate; a swatch is the heaviest extracted colour of its group, never an average. **Base & accent** (measured): a piece's largest colour is its base, every other colour an accent, unless the owner set otherwise in `colour_roles` (item, hex, role; `PUT /guide/colour-roles/{item}`, null removes it); the palette's groups split by role, so the two shares add to 1. **Prints** (recorded): share of printed pieces per family, each piece once; `GET /guide/swatch/{item}` crops the largest axis-aligned square inside the confirmed cut-out, centred on the distance-transform maximum, to a 320 px JPEG. **Shorts**: pieces whose category has the word "shorts", with per-piece colours and roles, their palette (from three measured) and print families. All need at least three pieces (`e001.MIN_N`); nothing is read from a snapshot.
 
 ## Experiments as plug-ins
 
@@ -381,7 +381,9 @@ Measurement, record and opinion live in separate tables, so they cannot be mixed
 | Method & path | Purpose |
 |---|---|
 | `POST /items` (multipart) | Upload one or more photos |
-| `GET /guide/discover` | The guided Discover step: Experiment 001's five headline findings, each with its pieces, or why it is not available yet |
+| `GET /guide/discover` | The guided Discover step: palette, base & accent, animal prints and shorts, each with its pieces, or why it is not available yet |
+| `PUT /guide/colour-roles/{item}` | Set or clear the owner's base/accent choice for one measured colour of a piece |
+| `GET /guide/swatch/{item}` | A square crop of the piece's print from inside its confirmed cut-out |
 | `POST /items/{id}/photos` (multipart: file, kind) | Add another photograph of the specimen (back or detail) |
 | `PATCH /photos/{id}` (kind, is_primary), `DELETE /photos/{id}` | Record a photograph's kind, make it primary, or remove it and what was measured on it (a specimen keeps at least one) |
 | `GET /items`, `GET /items/{id}`, `PATCH /items/{id}`, `DELETE /items/{id}` | Collection CRUD and recorded fields |

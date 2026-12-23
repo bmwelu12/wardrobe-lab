@@ -75,9 +75,11 @@ export type SessionSuggestions = Schemas["SessionSuggestions"];
 export type Basis = Schemas["Basis"];
 export type BasisMix = Schemas["BasisMix"];
 export type Discover = Schemas["DiscoverOut"];
-export type Highlight = Schemas["GuideHighlight"];
-export type HighlightKey = Highlight["key"];
 export type GuidePiece = Schemas["GuidePiece"];
+export type Swatch = Schemas["ColourSwatch"];
+export type PieceColours = Schemas["PieceColours"];
+export type ColourRole = Schemas["PieceColour"]["role"];
+export type FamilyRow = Schemas["FamilyRow"];
 
 /** Similarity weights and the owner's near-duplicate threshold; unset values use defaults. */
 export interface SimilarityParams {
@@ -259,6 +261,9 @@ export const api = {
   previewRules: (yaml: string, signal?: AbortSignal) =>
     request<RulesPreview>("/styling/rules/preview", { ...json("POST", { yaml }), signal }),
   discover: (signal?: AbortSignal) => request<Discover>("/guide/discover", { signal }),
+  /** Correct one measured colour of a piece to base or accent; null returns it to the rule. */
+  setColourRole: (itemId: number, hex: string, role: ColourRole | null) =>
+    request<void>(`/guide/colour-roles/${itemId}`, json("PUT", { hex, role })),
   analysePending: () => request<{ queued: number }>("/analysis/pending", { method: "POST" }),
   outfits: (signal?: AbortSignal) => request<Outfits>("/outfits", { signal }),
   evaluateOutfit: (itemIds: number[]) =>

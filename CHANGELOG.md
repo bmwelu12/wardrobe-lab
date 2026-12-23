@@ -2,6 +2,20 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.16.0 — Discover in swatches and percentages
+
+Method versions: no analyzer, `features`, `similarity` or `e001` version changed. Migration `0011` adds the `colour_roles` table (the database is backed up automatically first). The default styling rules change (see below).
+
+- **Discover shows four findings,** each as actual extracted swatches with percentages, each downloadable as its own 4:5 image (*Download image*):
+  - **My colour palette.** The colours of every measured piece, grouped across the collection. Each piece counts equally, however large it is in its photograph; colours come only from inside the confirmed cut-out, so backgrounds, skin and hair are left out. A swatch is the colour as it was extracted, labelled with its HEX code, not a colour name. The page says plainly that colour share is not how often anything is worn.
+  - **Base & accent colours.** A piece's base colour is its single largest colour; every other colour in it is an accent. The same colour groups as the palette, split into a Base and an Accent palette with their shares and the pieces behind each swatch. *Correct a classification* switches any colour of any piece between base and accent (`PUT /guide/colour-roles/{item}`); corrections are kept per piece and colour, and those that no longer match a measured colour are reported and ignored.
+  - **My animal prints.** The share of printed pieces in each recorded family, each piece counted once, with a square crop of each piece's print as the swatch (`GET /guide/swatch/{item}`: the largest square inside the confirmed cut-out). *Fawn* joins the print families.
+  - **My shorts.** Every piece whose category contains "shorts", with its crop, colours and print, their colours together (from three measured pairs) and their prints. *Shorts* joins the category suggestions.
+- The method (clustering, seed, chosen *k*, weighting, the base/accent rule) is under *Technical details*, closed by default.
+- **Removed:** the closest-pair, outlier and recurring-base highlights; wear frequency on the Findings page (still recorded and computed, no longer shown); every TikTok reference in the interface (the 9:16 safe-zone preset is now *Vertical video*).
+- **Style** chooses among the four findings; *Save outfit and download images* saves the outfit scene only.
+- **Styling rules.** New rule `one-jacket`: never two jackets in one outfit. Shorts and skirts now go with anything (a skirt is no longer kept apart from trousers or a dress). Rules you never edited follow the new default automatically (as a new rule-set version); rules you edited are left as they are.
+
 ## 0.15.1 — Replace or delete a piece
 
 No method version changed.

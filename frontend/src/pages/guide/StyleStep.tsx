@@ -4,7 +4,6 @@ import {
   api,
   type Discover,
   type Evaluation,
-  type HighlightKey,
   type Outfit,
   type OutfitPiece,
   type Storyboard,
@@ -15,11 +14,25 @@ import { buildBundle, bundleName, download } from "../../studio/export";
 import { FORMATS, zoneFor, type Format, type Ground, type SafeZone } from "../../studio/formats";
 import { checkScene } from "../../studio/manifest";
 import { renderScene } from "../../studio/SceneSvg";
-import { HIGHLIGHT_TITLE, highlightCopy, OUTFIT_TEXT, SCENE_TEXT, STUDIO_FINDING } from "./copy";
+import { FINDING_TITLE, headline, OUTFIT_TEXT, type FindingKey } from "./copy";
 import { StepHeader } from "./steps";
 import { pieceName } from "./stage";
 
 const today = () => new Date().toISOString().slice(0, 10);
+const KEYS: FindingKey[] = ["palette", "roles", "prints", "shorts"];
+
+/** The pieces a finding points to, its largest row first. */
+export function findingItems(d: Discover, key: FindingKey): number[] {
+  const rows =
+    key === "palette"
+      ? d.palette.colours.map((c) => c.items)
+      : key === "roles"
+        ? d.roles.base.map((c) => c.items)
+        : key === "prints"
+          ? d.prints.families.map((f) => f.items)
+          : [d.shorts.pieces.map((p) => p.item_id)];
+  return [...new Set(rows.flat())];
+}
 
 /** The rules an outfit earns its score from, in their own words (styling opinion). */
 export function reasons(trace: Outfit["trace"]): string[] {
@@ -68,20 +81,18 @@ export function StyleStep() {
   const [outs] = useAsync((s) => api.outfits(s), "guide-style-outfits");
   const d: Discover | null = disc.state === "ready" ? disc.data : null;
   const o = outs.state === "ready" ? outs.data : null;
-  const shown = useMemo(
-    () => (d ? d.highlights.filter((h) => highlightCopy(h, d.pieces)) : []),
-    [d],
-  );
+  const shown = useMemo(() => (d ? KEYS.filter((k) => d[k].available) : []), [d]);
 
-  const findingKey = (params.get("finding") as HighlightKey | null) ?? shown[0]?.key ?? null;
-  const highlight = shown.find((h) => h.key === findingKey) ?? null;
+  const asked = params.get("finding") as FindingKey | null;
+  const findingKey = asked && shown.includes(asked) ? asked : (shown[0] ?? null);
   const pool = useMemo(() => o?.pieces ?? [], [o]);
   const byId = (id: number) => pool.find((p) => p.id === id);
 
   const candidates = useMemo(() => {
-    const inPool = (highlight?.items ?? []).filter((id) => pool.some((p) => p.id === id));
+    const items = d && findingKey ? findingItems(d, findingKey) : [];
+    const inPool = items.filter((id) => pool.some((p) => p.id === id));
     return inPool.length ? inPool : pool.filter((p) => p.print_family !== "none").map((p) => p.id);
-  }, [highlight, pool]);
+  }, [d, findingKey, pool]);
   const [hero, setHero] = useState<number | null>(null);
   useEffect(() => {
     if (hero === null || !candidates.includes(hero)) setHero(candidates[0] ?? null);
@@ -125,25 +136,18 @@ export function StyleStep() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const save = async () => {
-    if (!chosen || !highlight) return;
+    if (!chosen || hero === null) return;
     setSaving("Saving the outfit…");
     setSaveError(null);
     setSaved(null);
     try {
-      let board = await api.createStoryboard(
-        title.trim() || `Experiment 001 · ${HIGHLIGHT_TITLE[highlight.key]}`,
-      );
-      const studioFinding = STUDIO_FINDING[highlight.key];
-      board = studioFinding
-        ? await api.addScene(board.id, "insight", null, null, studioFinding)
-        : await api.addScene(board.id, "compare", null, highlight.items.slice(0, 2));
+      let board = await api.createStoryboard(title.trim() || defaultTitle);
       board =
         chosen.recommendation !== null
           ? await api.addScene(board.id, "outfit", null, null, null, chosen.recommendation)
           : await api.addScene(board.id, "outfit", null, chosen.ids);
-      const [first, second] = board.scenes;
-      if (first) await api.updateScene(first.id, { text: SCENE_TEXT[highlight.key] });
-      if (second) await api.updateScene(second.id, { text: OUTFIT_TEXT });
+      const [scene] = board.scenes;
+      if (scene) await api.updateScene(scene.id, { text: OUTFIT_TEXT });
       board = await api.getStoryboard(board.id);
       setSaved(board);
       const blocked = board.scenes.filter((s) => !checkScene(s).ok);
@@ -171,13 +175,15 @@ export function StyleStep() {
     }
   };
 
+  const heroPiece = hero !== null ? byId(hero) : undefined;
+  const defaultTitle = `Experiment 001 · Styled around ${heroPiece ? pieceName(heroPiece) : "a piece"}`;
   const loading = disc.state === "loading" || outs.state === "loading";
   return (
     <div className="pb-16">
       <StepHeader
         n={4}
         title="Style"
-        lead="Pick a finding, choose the piece to build around, and the lab suggests outfits from your own wardrobe. Save one and download the images for your video."
+        lead="Pick a finding, choose the piece to build around, and the lab suggests outfits from your own wardrobe. Save one and download its images."
       />
       {loading && <p className="label mt-10 text-taupe">Loading your wardrobe…</p>}
       {(disc.state === "error" || outs.state === "error") && (
@@ -204,23 +210,21 @@ export function StyleStep() {
               role="radiogroup"
               aria-label="Finding"
             >
-              {shown.map((h) => {
-                const on = h.key === findingKey;
+              {shown.map((k) => {
+                const on = k === findingKey;
                 return (
                   <button
-                    key={h.key}
+                    key={k}
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    onClick={() => setParams({ finding: h.key }, { replace: true })}
+                    onClick={() => setParams({ finding: k }, { replace: true })}
                     className={`flex flex-col gap-2 border p-4 text-left transition-colors ${
                       on ? "border-black bg-ivory-deep" : "border-bone hover:border-oxblood"
                     }`}
                   >
-                    <span className="label text-oxblood">{HIGHLIGHT_TITLE[h.key]}</span>
-                    <span className="font-serif text-body text-black">
-                      {highlightCopy(h, d.pieces)?.headline}
-                    </span>
+                    <span className="label text-oxblood">{FINDING_TITLE[k]}</span>
+                    <span className="font-serif text-body text-black">{headline(d, k)}</span>
                   </button>
                 );
               })}
@@ -374,18 +378,19 @@ export function StyleStep() {
             </Section>
           )}
 
-          {chosen && highlight && (
-            <Section n={4} title="Save and export for TikTok">
+          {chosen && (
+            <Section n={4} title="Save and export">
               <p className="max-w-measure font-serif text-body text-espresso">
-                Saves the finding and the outfit as a storyboard, then downloads a folder of 9:16
-                images (with and without background), captions and a list of every number’s source.
+                Saves the outfit as a storyboard, then downloads a folder of portrait images (with
+                and without background), captions and a list of every value’s source. Each Discover
+                finding has its own download on the Discover page.
               </p>
               <label className="flex max-w-md flex-col gap-1">
                 <span className="label text-taupe">Title</span>
                 <input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={`Experiment 001 · ${HIGHLIGHT_TITLE[highlight.key]}`}
+                  placeholder={defaultTitle}
                   className="border-b border-espresso bg-transparent py-1.5 font-serif text-body text-black outline-none focus:border-oxblood"
                 />
               </label>
