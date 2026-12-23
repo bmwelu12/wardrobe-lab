@@ -322,3 +322,70 @@ describe("Style step", () => {
     });
   });
 });
+
+describe("Replacing and deleting a piece", () => {
+  it("replaces the photograph after confirming, keeping the record", async () => {
+    const before = described(1, { name: "Coat" });
+    const withNew = {
+      ...before,
+      photos: [...before.photos, { ...before.photos[0]!, id: 50, is_primary: false }],
+    };
+    const after = { ...before, primary_photo_id: 50, photos: [{ ...before.photos[0]!, id: 50 }] };
+    let listed: Item[] = [before];
+    const { calls } = mockApi({
+      "GET /api/items": () => listed,
+      "GET /api/vocabulary": vocabulary,
+      "POST /api/items/1/photos": withNew,
+      "PATCH /api/photos/50": withNew,
+      "DELETE /api/photos/1": () => {
+        listed = [after];
+        return after;
+      },
+    });
+    at("/upload", <UploadStep />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change, replace or delete" }));
+    const actions = await screen.findByTestId("actions-1");
+    const file = new File(["x"], "better.jpg", { type: "image/jpeg" });
+    fireEvent.change(within(actions).getByLabelText("New photograph"), {
+      target: { files: [file] },
+    });
+    expect(within(actions).getByRole("alertdialog")).toHaveTextContent(
+      "Replace the photograph with better.jpg?",
+    );
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.click(within(actions).getByRole("button", { name: "Replace photograph" }));
+    await waitFor(() =>
+      expect(screen.getByRole("img", { name: /No\. 001 Coat/ })).toHaveAttribute(
+        "src",
+        expect.stringContaining("v=50"),
+      ),
+    );
+    const writes = calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`);
+    expect(writes).toEqual([
+      "POST /api/items/1/photos",
+      "PATCH /api/photos/50",
+      "DELETE /api/photos/1",
+    ]);
+    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ is_primary: true });
+  });
+
+  it("deletes a piece only after confirming", async () => {
+    let listed: Item[] = [
+      isolated(described(1), makeMask(1, 1, { confirmed_at: null })),
+      measured(2),
+    ];
+    const { calls } = mockApi({
+      "GET /api/items": () => listed,
+      "DELETE /api/items/1": () => {
+        listed = [measured(2)];
+      },
+    });
+    at("/analyse", <AnalyseStep />);
+    const actions = await screen.findByTestId("actions-1");
+    fireEvent.click(within(actions).getByRole("button", { name: "Delete piece" }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(actions).getByRole("button", { name: "Delete permanently" }));
+    await waitFor(() => expect(screen.queryByTestId("analyse-1")).toBeNull());
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual(["/api/items/1"]);
+  });
+});

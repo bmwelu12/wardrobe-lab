@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { Button } from "../../design";
 
-export function DeleteSpecimen({ onDelete }: { onDelete: () => Promise<void> }) {
+export function DeleteSpecimen({
+  onDelete,
+  label = "Delete specimen",
+}: {
+  onDelete: () => Promise<void>;
+  label?: string;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!confirming)
     return (
       <Button variant="text" onClick={() => setConfirming(true)}>
-        Delete specimen
+        {label}
       </Button>
     );
   return (

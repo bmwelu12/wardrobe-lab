@@ -11,6 +11,7 @@ import { UploadReport } from "../archive/UploadReport";
 import { UploadZone } from "../archive/UploadZone";
 import { NextStep, StepHeader } from "./steps";
 import { needsDetails, pieceName } from "./stage";
+import { fresh, PieceActions } from "./PieceActions";
 
 const TYPES: Array<{ value: ItemType; label: string }> = [
   { value: "garment", label: "Clothing" },
@@ -76,10 +77,12 @@ export function PieceDetails({
   item,
   suggestions,
   onSaved,
+  onChanged,
 }: {
   item: Item;
   suggestions: Record<string, string[]>;
   onSaved: (item: Item) => void;
+  onChanged: () => void;
 }) {
   const [saving, setSaving] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +113,7 @@ export function PieceDetails({
       className="grid gap-6 border-t border-bone py-6 md:grid-cols-[160px_1fr]"
     >
       <img
-        src={item.files.thumb}
+        src={fresh(item.files.thumb, item)}
         alt={`Photograph of ${pieceName({ catalogue_number: item.catalogue_number, name: rec.name })}`}
         className="aspect-square w-full bg-ivory-deep object-contain md:w-40"
       />
@@ -173,6 +176,7 @@ export function PieceDetails({
             Not saved: {error}
           </p>
         )}
+        <PieceActions item={item} onChanged={onChanged} />
       </div>
     </article>
   );
@@ -244,7 +248,13 @@ export function UploadStep() {
               : `Tell us about ${missing.length === 1 ? "this piece" : `these ${missing.length} pieces`}`}
           </h2>
           {todo.map((it) => (
-            <PieceDetails key={it.id} item={it} suggestions={suggestions} onSaved={onSaved} />
+            <PieceDetails
+              key={it.id}
+              item={it}
+              suggestions={suggestions}
+              onSaved={onSaved}
+              onChanged={reload}
+            />
           ))}
         </section>
       )}
@@ -260,19 +270,25 @@ export function UploadStep() {
               className="label text-oxblood underline"
               onClick={() => setShowAll((v) => !v)}
             >
-              {showAll ? "Hide details" : "Review or change details"}
+              {showAll ? "Hide details" : "Change, replace or delete"}
             </button>
           </div>
           {showAll ? (
             done.map((it) => (
-              <PieceDetails key={it.id} item={it} suggestions={suggestions} onSaved={onSaved} />
+              <PieceDetails
+                key={it.id}
+                item={it}
+                suggestions={suggestions}
+                onSaved={onSaved}
+                onChanged={reload}
+              />
             ))
           ) : (
             <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-8">
               {done.map((it) => (
                 <li key={it.id} className="flex flex-col gap-1">
                   <img
-                    src={it.files.thumb}
+                    src={fresh(it.files.thumb, it)}
                     alt=""
                     className="aspect-square w-full bg-ivory-deep object-contain"
                   />
