@@ -24,7 +24,7 @@ const CHECKS: [string, string][] = [
   ["count", "How many pieces match a filter: min, max or both."],
   [
     "colour_distance",
-    "CIEDE2000 between two pieces' colours (between: [filter, filter]) or to a fixed colour (to: '#6B1E24'). colour: ground (largest cluster) or any (closest colour covering at least min_share).",
+    "CIEDE2000 between two pieces' colours (between: [filter, filter]) or to a fixed colour (to: '#000000'). colour: ground (largest cluster) or any (closest colour covering at least min_share).",
   ],
   [
     "metric_difference",

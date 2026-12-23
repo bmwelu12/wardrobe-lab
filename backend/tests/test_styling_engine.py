@@ -210,8 +210,10 @@ def test_fast_ranking_path_matches_the_full_trace() -> None:
 
 def test_evaluate_set_for_a_manual_choice() -> None:
     rs = rules(default_yaml())
-    out = eng.evaluate_set(rs, wardrobe(), [5, 1])
-    assert out["item_ids"] == [1, 5] and out["valid"] and out["score"] == 0.0
+    out = eng.evaluate_set(rs, wardrobe(), [5, 1, 4])  # trousers, the coat, the knit
+    assert out["item_ids"] == [1, 4, 5] and out["valid"] and out["passed"] == ["echo-the-ground"]
+    out = eng.evaluate_set(rs, wardrobe(), [5, 1])  # a coat is not a top
+    assert out["rejected_by"] == ["a-complete-outfit"]
     out = eng.evaluate_set(rs, wardrobe(), [4, 5])
     assert not out["valid"] and out["rejected_by"] == ["features-a-print"]
     with pytest.raises(ValueError, match=r"No\. 042"):
@@ -222,43 +224,49 @@ def test_evaluate_set_for_a_manual_choice() -> None:
 
 
 def test_default_rule_set_golden() -> None:
-    """The default rules on the fixture wardrobe. Scores are weight shares out of
-    0.8 + 1.0 + 0.4 = 2.2: all three 1.0; tonal + echo 1.8/2.2; echo + accent 1.4/2.2;
-    tonal + accent 1.2/2.2."""
+    """The default rules on the fixture wardrobe. Single-print outfits score out of
+    0.8 + 1.0 = 1.8; two-print outfits also count a-plain-break (0.6), out of 2.4.
+    Only complete outfits remain: a top (the knit) with a bottom, or the dress; the coat
+    is never the top, and the skirt never goes with the trousers."""
     out = eng.recommend(rules(default_yaml()), wardrobe())
     assert out["stats"] == {
         "pieces": 8,
         "candidates": 154,
-        "pruned": 22,
-        "evaluated": 132,
-        "rejected": 72,
-        "valid": 60,
+        "pruned": 69,
+        "evaluated": 85,
+        "rejected": 61,
+        "valid": 24,
         "rejected_by": {
-            "features-a-print": 11,
-            "one-statement-print": 61,
+            "a-complete-outfit": 39,
+            "layers-that-work": 42,
+            "one-bottom": 21,
+            "one-outer-layer": 0,
             "one-of-each-accessory": 0,
-            "a-garment-to-build-on": 22,
-            "one-jacket": 0,
-            "one-pair-of-trousers": 0,
-            "one-pair-of-shorts": 0,
             "no-shorts-with-sneakers": 0,
+            "features-a-print": 4,
+            "one-statement-print": 18,
+            "at-most-two-prints": 6,
+            "print-accents-share-a-colour": 0,
         },
     }
     got = [(o["item_ids"], o["score"]) for o in out["outfits"]]
     assert got == [
+        ([1, 2, 4], 1.0),
         ([1, 2, 4, 6], 1.0),
-        ([1, 2, 4], round(1.8 / 2.2, 6)),
-        ([1, 2, 4, 5], round(1.8 / 2.2, 6)),  # a skirt goes with anything, trousers too
-        ([1, 2, 4, 7], round(1.8 / 2.2, 6)),
-        ([1, 4, 6], round(1.4 / 2.2, 6)),
-        ([2, 4, 6], round(1.4 / 2.2, 6)),
-        ([4, 6, 8], round(1.4 / 2.2, 6)),
-        ([1, 4, 5, 6], round(1.4 / 2.2, 6)),
-        ([1, 4, 6, 7], round(1.4 / 2.2, 6)),
-        ([2, 4, 5, 6], round(1.4 / 2.2, 6)),
-        ([2, 4, 6, 7], round(1.4 / 2.2, 6)),
-        ([4, 6, 7, 8], round(1.4 / 2.2, 6)),
+        ([1, 2, 4, 7], 1.0),
+        ([2, 4], round(1.0 / 1.8, 6)),
+        ([4, 8], round(1.0 / 1.8, 6)),  # the knit over the dress
+        ([1, 4, 5], round(1.0 / 1.8, 6)),  # the coat over the knit, with trousers
+        ([2, 4, 6], round(1.0 / 1.8, 6)),
+        ([2, 4, 7], round(1.0 / 1.8, 6)),
+        ([4, 6, 8], round(1.0 / 1.8, 6)),
+        ([4, 7, 8], round(1.0 / 1.8, 6)),
+        ([1, 4, 5, 6], round(1.0 / 1.8, 6)),
+        ([1, 4, 5, 7], round(1.0 / 1.8, 6)),
     ]
+    ids = [o["item_ids"] for o in out["outfits"]]
+    assert [1, 4, 6] not in ids  # coat, knit and bag: no bottom
+    assert not any({2, 5} <= set(i) for i in ids)  # never a skirt with trousers
     top = {x["rule"]: x for x in out["outfits"][0]["trace"]}
     assert top["one-statement-print"]["outcome"] == "excused"
     tonal = top["tonal-print-pairing"]["checks"]
@@ -267,47 +275,65 @@ def test_default_rule_set_golden() -> None:
     assert all(v["kind"] == "measured" for c in tonal for v in c["values"])
 
 
-def test_changing_a_rule_changes_the_recommendations() -> None:
+def test_a_preference_the_owner_writes_changes_the_recommendations() -> None:
+    """An explicitly written personal preference (here: deep red accents, which the tote
+    happens to be) is a legitimate colour match and re-ranks the outfits."""
     base = eng.recommend(rules(default_yaml()), wardrobe())
-    heavier = default_yaml().replace("weight: 0.4", "weight: 3.0")
-    out = eng.recommend(rules(heavier), wardrobe())
+    mine = default_yaml() + (
+        "\n  - id: deep-red-accent\n    kind: preference\n"
+        '    description: "I like a deep red accent."\n    weight: 3.0\n    checks:\n'
+        '      - colour_distance: { to: "#6A1F25", colour: any, min_share: 0.1, max: 12 }\n'
+    )
+    out = eng.recommend(rules(mine), wardrobe())
     assert [o["item_ids"] for o in out["outfits"]] != [o["item_ids"] for o in base["outfits"]]
-    assert all(6 in o["item_ids"] for o in out["outfits"][:5])  # the oxblood bag now leads
+    assert all(6 in o["item_ids"] for o in out["outfits"][:4])  # the deep red tote now leads
 
 
-def test_never_two_jackets_and_shorts_and_skirts_go_with_anything() -> None:
+def test_complete_outfits_and_layers_from_recorded_categories() -> None:
     rs = rules(default_yaml())
     base = wardrobe()
     knit, trousers = base[3], base[4]  # items 4 and 5, plain
 
-    def piece(i: int, category: str, family: str = "none") -> eng.Piece:
+    def piece(i: int, category: str | None, family: str = "none") -> eng.Piece:
         return eng.Piece(i, None, "garment", category, family, knit.palette)
 
     pieces = [knit, trousers, piece(20, "jacket", "leopard"), piece(21, "jacket")]
-    pieces += [piece(22, "shorts"), piece(23, "skirt"), piece(24, "dress"), piece(25, "jumpsuit")]
+    pieces += [piece(22, "shorts"), piece(23, "skirt"), piece(24, "dress", "leopard")]
+    pieces += [piece(25, "jumpsuit"), piece(26, "shirt"), piece(27, "blouse")]
+    pieces += [piece(28, "cape"), piece(29, None)]
+    pieces += [eng.Piece(40, None, "shoe", "heels", "zebra", knit.palette)]
     ids = {p.item_id: i for i, p in enumerate(pieces)}
     ctx = eng.Context(pieces)
 
     def ev(*item_ids: int) -> eng.Evaluation:
         return eng.evaluate(rs, ctx, [ids[i] for i in item_ids])
 
-    assert ev(20, 21).rejected_by == ["one-jacket"]
-    assert ev(20, 21, 4).rejected_by == ["one-jacket"]
-    for other in (4, 5, 23, 24, 25):  # a jacket and shorts, with knitwear, trousers, a skirt…
-        assert ev(20, 22, other).valid, other
-    for other in (5, 24, 25):  # a skirt with trousers, a dress, a jumpsuit
-        assert ev(20, 23, other).valid, other
-    assert ev(20, 24, 5).rejected_by == ["a-garment-to-build-on"]  # dress and trousers still not
+    # A jacket is never the top: jacket, trousers and heels is not a whole outfit.
+    assert ev(20, 5, 40).rejected_by == ["a-complete-outfit"]
+    assert ev(20, 26, 5).valid  # with a shirt under the jacket it is
+    assert ev(20, 4, 22).valid  # knitwear is a top too, here with shorts
+    assert ev(24, 4).valid  # knitwear over a dress
+    assert ev(24, 4, 21).valid  # …and a jacket over both
+    assert ev(24, 26).rejected_by == ["layers-that-work"]  # a shirt and a dress
+    assert ev(24, 23).rejected_by == ["layers-that-work"]  # a dress and a skirt
+    assert ev(24, 25).rejected_by == ["layers-that-work"]  # a dress and a jumpsuit
+    assert ev(20, 26, 27, 5).rejected_by == ["layers-that-work"]  # two shirts
+    assert ev(20, 21, 26, 5).rejected_by == ["one-outer-layer"]
+    assert ev(20, 26, 23, 5).rejected_by == ["one-bottom"]  # a skirt with trousers
+    assert ev(20, 26, 22, 23).rejected_by == ["one-bottom"]
+    # A category that names no role might be the missing piece: the check does not apply.
+    assert ev(20, 28, 5).valid and ev(20, 29, 5).valid
 
 
-def test_trousers_shorts_and_sneakers_rules_match_whole_words_of_the_category() -> None:
+def test_bottoms_and_sneakers_rules_match_whole_words_of_the_category() -> None:
     rs = rules(default_yaml())
-    knit = wardrobe()[3]  # item 4, plain
+    knit = wardrobe()[3]  # item 4, plain knitwear: the top
 
     def piece(i: int, category: str, kind: str = "garment") -> eng.Piece:
         return eng.Piece(i, None, kind, category, "leopard" if i == 30 else "none", knit.palette)
 
     pieces = [
+        knit,
         piece(30, "jacket"),
         piece(31, "trousers"),
         piece(32, "Wide-leg jeans"),
@@ -323,10 +349,11 @@ def test_trousers_shorts_and_sneakers_rules_match_whole_words_of_the_category() 
     def ev(*item_ids: int) -> eng.Evaluation:
         return eng.evaluate(rs, ctx, [ids[i] for i in item_ids])
 
-    assert ev(30, 31, 32).rejected_by == ["one-pair-of-trousers"]
-    assert ev(30, 33, 34).rejected_by == ["one-pair-of-shorts"]
-    assert ev(30, 34, 35).rejected_by == ["no-shorts-with-sneakers"]
-    assert ev(30, 37, 31).rejected_by == ["one-jacket"]  # "denim jacket" is a jacket
-    assert ev(30, 34, 36).valid  # shorts with boots
-    assert ev(30, 31, 35).valid  # trousers with sneakers
-    assert ev(30, 33, 31).valid  # shorts still go with trousers
+    assert ev(30, 4, 31, 32).rejected_by == ["one-bottom"]
+    assert ev(30, 4, 33, 34).rejected_by == ["one-bottom"]
+    assert ev(30, 4, 33, 31).rejected_by == ["one-bottom"]  # shorts with trousers neither
+    assert ev(30, 34, 35).rejected_by == ["a-complete-outfit", "no-shorts-with-sneakers"]
+    assert ev(30, 4, 34, 35).rejected_by == ["no-shorts-with-sneakers"]
+    assert ev(30, 37, 4, 31).rejected_by == ["one-outer-layer"]  # "denim jacket" is a jacket
+    assert ev(30, 4, 34, 36).valid  # shorts with boots
+    assert ev(30, 4, 31, 35).valid  # trousers with sneakers

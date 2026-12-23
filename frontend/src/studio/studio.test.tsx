@@ -441,14 +441,15 @@ describe("outfit application", () => {
     date,
   });
 
-  it("draws the pieces, the rules that fired and their scores, marked styling opinion", () => {
+  it("draws the pieces and why this outfit works, marked styling opinion", () => {
     const r = render(renderScene(opts()).node);
     const text = r.container.textContent!;
     expect(text).toContain("◆ STYLING OPINION");
     expect(text).toContain("Outfit 01");
-    expect(text).toContain("+0.36");
-    expect(text).toContain("+0.45");
-    expect(text).toContain("one-statement-print, excused by tonal-print-pairing");
+    // The outfit's own explanation, not the rules' generic descriptions or their weights.
+    expect(text).toContain("Leopard on leopard works here: the leopard coat");
+    expect(text).not.toContain("+0.36");
+    expect(text).not.toContain("excused by");
     expect(text).toContain("Styling opinion");
     expect(text).not.toContain("Measured");
     expect(r.container.querySelectorAll('[data-template="outfit"] image')).toHaveLength(3);
@@ -476,6 +477,9 @@ describe("outfit application", () => {
     expect(shown.kind).toBe("styling opinion");
     expect(shown.score).toBe("0.82");
     expect(shown.pieces).toBe("No. 001, No. 002, No. 004");
+    expect(shown["why 2"]).toBe(
+      "The knitwear in tan repeats the tan background of the leopard coat.",
+    );
     expect(sourcesText(m)).toContain("Outfits are styling opinions, never measurements.");
   });
 });

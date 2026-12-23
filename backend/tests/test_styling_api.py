@@ -12,12 +12,14 @@ from wardrobe_lab.config import Settings
 from wardrobe_lab.main import create_app
 from wardrobe_lab.styling import default_yaml
 
-RECORDS = [  # scenes: leopard coat, zebra scarf, leopard bag, leopard coat, black scarf
-    {"type": "garment", "category": "coat", "print_family": "leopard"},
+# The scenes are synthetic photographs (leopard, zebra, leopard, leopard, plain black);
+# the records say what each piece is.
+RECORDS = [
+    {"type": "garment", "category": "dress", "print_family": "leopard"},
     {"type": "accessory", "category": "scarf", "print_family": "zebra"},
     {"type": "bag", "category": "tote", "print_family": "leopard"},
     {"type": "garment", "category": "coat", "print_family": "leopard"},
-    {"type": "accessory", "category": "scarf", "print_family": "none"},
+    {"type": "garment", "category": "knitwear", "print_family": "none"},
 ]
 
 
@@ -49,17 +51,22 @@ def test_outfits_from_records_and_measurements(lab: tuple[TestClient, list[int]]
         assert client.patch(f"/api/items/{item_id}", json=rec).status_code == 200
     res = outfits(client)
     assert res["stats"]["pieces"] == 5 and res["excluded"] == []
-    assert res["rule_set"]["version"] == 1 and res["engine_version"] == "1.0.0"
+    assert res["rule_set"]["version"] == 1 and res["engine_version"] == "1.1.0"
     assert res["outfits"], res["stats"]
     first = res["outfits"][0]
     assert first["kind"] == "opinion" and first["rank"] == 1 and 0 <= first["score"] <= 1
     assert {t["rule"] for t in first["trace"]} >= {"features-a-print", "echo-the-ground"}
-    # Every outfit has a garment and a print (the default constraints).
+    # Every outfit is complete (here: the dress) and has a print (the default constraints).
     by_id = {p["id"]: p for p in res["pieces"]}
     for o in res["outfits"]:
-        kinds = [by_id[i]["type"] for i in o["item_ids"]]
-        assert "garment" in kinds
+        assert ids[0] in o["item_ids"]
         assert any(by_id[i]["print_family"] != "none" for i in o["item_ids"])
+        # The explanation is written from this outfit's own pieces and passed rules.
+        for line in o["explanation"]:
+            assert line["text"] and set(line["items"]) <= set(o["item_ids"])
+            assert line["rule"] in o["passed"] or line["rule"] in {
+                t["rule"] for t in o["trace"] if t["outcome"] in ("passed", "excused")
+            }
     assert all(p["cutout"].endswith("/files/cutout") and p["hexes"] for p in res["pieces"])
     # Measured values in the trace are marked measured; recorded counts, recorded.
     values = [v for t in first["trace"] for c in t["checks"] for v in c["values"]]
@@ -72,7 +79,7 @@ def test_rules_edit_validate_and_version(lab: tuple[TestClient, list[int]]) -> N
     client, _ = lab
     rules = client.get("/api/styling/rules").json()
     assert rules["kind"] == "opinion" and rules["version"] == 1 and rules["is_default"]
-    assert rules["rules"][0]["id"] == "features-a-print"
+    assert rules["rules"][0]["id"] == "a-complete-outfit"
     assert client.get("/api/styling/rules/default").json()["yaml"] == default_yaml()
     before = outfits(client)
 
@@ -109,7 +116,7 @@ def test_evaluate_a_chosen_set(lab: tuple[TestClient, list[int]]) -> None:
     assert body["kind"] == "opinion" and body["item_ids"] == sorted([ids[0], ids[4]])
     assert body["valid"] and body["rule_set"]["version"] == 2
     res = client.post("/api/outfits/evaluate", json={"item_ids": [ids[4], ids[1]]})
-    assert res.json()["rejected_by"] == ["a-garment-to-build-on"]
+    assert res.json()["rejected_by"] == ["a-complete-outfit"]  # a knit and a scarf
     assert client.post("/api/outfits/evaluate", json={"item_ids": [ids[0], 999]}).status_code == 422
     assert client.post("/api/outfits/evaluate", json={"item_ids": [ids[0]]}).status_code == 422
 
@@ -159,13 +166,14 @@ def test_outfit_scenes_in_the_studio(lab: tuple[TestClient, list[int]]) -> None:
     mine = res.json()["scenes"][-1]
     assert mine["data"]["outfit"]["override"] and not mine["data"]["outfit"]["valid"]
     assert mine["status"] == "ok" and mine["issues"][0]["level"] == "warn"
-    assert "a-garment-to-build-on" in mine["issues"][0]["message"]
+    assert "a-complete-outfit" in mine["issues"][0]["message"]
+    assert s["tokens"]["reasons"]["value"] == " ".join(x["text"] for x in top["explanation"])
     bad = client.post(url, json={"template": "outfit", "item_ids": [ids[0], 999]})
     assert bad.status_code == 422
 
     # New rules: both scenes go stale until updated.
     rules = client.get("/api/styling/rules").json()["yaml"]
-    client.put("/api/styling/rules", json={"yaml": rules.replace("weight: 0.4", "weight: 0.5")})
+    client.put("/api/styling/rules", json={"yaml": rules.replace("weight: 0.6", "weight: 0.7")})
     after = client.get(f"/api/studio/storyboards/{board['id']}").json()["scenes"]
     assert [x["status"] for x in after] == ["stale", "stale"]
     fresh = client.post(f"/api/studio/scenes/{s['id']}/update-bindings").json()

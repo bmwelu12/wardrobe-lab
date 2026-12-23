@@ -1053,6 +1053,18 @@ export function makeOutfits(over: Partial<Outfits> = {}): Outfits {
         score: 0.818182,
         passed: ["tonal-print-pairing", "echo-the-ground"],
         trace: trace(["tonal-print-pairing", "echo-the-ground"]),
+        explanation: [
+          {
+            rule: "tonal-print-pairing",
+            text: "Leopard on leopard works here: the leopard coat and the leopard skirt share a close tan background.",
+            items: [1, 2],
+          },
+          {
+            rule: "echo-the-ground",
+            text: "The knitwear in tan repeats the tan background of the leopard coat.",
+            items: [4, 1],
+          },
+        ],
         feedback: null,
       },
       {
@@ -1063,6 +1075,13 @@ export function makeOutfits(over: Partial<Outfits> = {}): Outfits {
         score: 0.454545,
         passed: ["echo-the-ground"],
         trace: trace(["echo-the-ground"]),
+        explanation: [
+          {
+            rule: "echo-the-ground",
+            text: "The knitwear in tan repeats the tan background of the leopard coat.",
+            items: [4, 1],
+          },
+        ],
         feedback: { kind: "recorded", verdict: "worn", created_at: "2026-12-19T09:00:00Z" },
       },
     ],
@@ -1116,6 +1135,7 @@ export function makeOutfitScene(id: number, override = false): Scene {
         rejected_by: [],
         passed: o.passed,
         trace: o.trace,
+        explanation: o.explanation,
         rule_set: { id: 1, version: 1 },
         engine_version: "1.0.0",
         pieces,

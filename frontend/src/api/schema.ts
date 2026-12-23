@@ -1784,6 +1784,8 @@ export interface components {
         };
         /** EvaluationOut */
         EvaluationOut: {
+            /** Explanation */
+            explanation?: components["schemas"]["ExplanationLine"][];
             /** Fingerprint */
             fingerprint: string;
             /** Item Ids */
@@ -1877,6 +1879,19 @@ export interface components {
             title: string;
             /** Version */
             version: string;
+        };
+        /**
+         * ExplanationLine
+         * @description One sentence of a stylist's explanation, written from a rule this outfit passed and
+         *     naming its own pieces (items) and measured colours. Opinion, not measurement.
+         */
+        ExplanationLine: {
+            /** Items */
+            items: number[];
+            /** Rule */
+            rule: string;
+            /** Text */
+            text: string;
         };
         /** FamilyRow */
         FamilyRow: {
@@ -2709,6 +2724,11 @@ export interface components {
         };
         /** OutfitOut */
         OutfitOut: {
+            /**
+             * Explanation
+             * @description why this outfit works, from its own pieces
+             */
+            explanation?: components["schemas"]["ExplanationLine"][];
             feedback?: components["schemas"]["Feedback"] | null;
             /**
              * Id
@@ -3738,6 +3758,8 @@ export interface components {
         SceneOutfit: {
             /** Engine Version */
             engine_version: string;
+            /** Explanation */
+            explanation?: components["schemas"]["ExplanationLine"][];
             /** Override */
             override: boolean;
             /** Passed */

@@ -321,11 +321,16 @@ version: 1
 size: { min: 2, max: 4 }   # pieces per outfit
 show: 12                   # outfits listed
 rules:
-  - id: one-statement-print
+  - id: a-complete-outfit
     kind: constraint            # constraint = hard filter, preference = scored
-    description: "At most one animal print per outfit."
+    description: "A complete outfit: a dress or jumpsuit, or a top with a bottom. A jacket or coat is never the top."
     checks:
-      - count: { where: { print: true }, max: 1 }
+      - complete_outfit: {}
+  - id: one-statement-print
+    kind: constraint
+    description: "One printed garment leads the outfit; a second printed garment only when the two prints suit each other."
+    checks:
+      - count: { where: { print: true, type: garment }, max: 1 }
     unless: tonal-print-pairing # excused when this preference passes
   - id: tonal-print-pairing
     kind: preference
@@ -334,18 +339,23 @@ rules:
     checks:
       - colour_distance: { between: [{ print: true }, { print: true }], colour: ground, max: 12, require: all }
       - metric_difference: { metric: print_intensity, between: [{ print: true }, { print: true }], min: 1.0, require: all }
-  - id: oxblood-accent
+  - id: a-plain-break
     kind: preference
-    description: "One accent in the oxblood family: a colour within ΔE 20 of #6B1E24 covering at least a tenth of a piece."
-    weight: 0.4
+    description: "When two prints meet, a plain garment sits between them."
+    weight: 0.6
+    when: { where: { print: true }, min: 2 }   # applies only to two-print outfits
     checks:
-      - colour_distance: { to: "#6B1E24", colour: any, min_share: 0.1, max: 20 }
+      - count: { where: { print: false, type: garment }, min: 1 }
 ```
 
-- **Check types** are a fixed, tested set: `count` (pieces matching a filter), `colour_distance` (CIEDE2000 between two pieces' ground colours or closest colours, or to a fixed colour), `metric_difference` (|difference| of the Print Intensity Index or a texture scalar) and `combination` (filters that must be present, pairs that must not meet). Filters use recorded fields only (`print`, `type`, `category`, `print_family`); a piece with no recorded family counts as print, as in Experiment 001. The YAML picks and parameterises checks; it cannot run code. Validation reports the YAML line of each mistake.
+- **Separate from the design.** No rule, analyzer or experiment uses a colour of the site's palette (`frontend/src/design/tokens.ts`); a test reads the tokens and checks the analysis, styling and experiment code for each of them. A fixed colour in a rule (`colour_distance: { to: … }`) is for a preference the owner writes; the default rules have none. (Until 0.16.2 a default `oxblood-accent` preference scored outfits against the site's oxblood.) Charts choose their own display colours for rows that are counts; the analysis sends colours only when they were measured.
+- **Garment roles** (`styling/garments.py`) are read from the words of the recorded category: one-piece (dress, jumpsuit), outer (jacket, coat, blazer), bottom (trousers, pants, jeans, skirt, shorts), knit (knitwear, sweater, cardigan) and top (shirt, blouse, top, bodysuit). `complete_outfit` passes with a one-piece or a top (knit included) and a bottom; it does not apply when a garment's category names no role, since nothing about that garment is guessed. The default rules allow one bottom, one jacket or coat, one knit and one other top, knitwear over a dress, and no dress with a shirt or a bottom.
+- **Explanations** (`styling/explain.py`) are written for each outfit from its own trace: one sentence per rule it passed, naming its pieces (the owner's names, else print and category) and their measured colours as plain colour words (the nearest CSS name, grouped: `styling/words.py`). A rule that failed or did not apply writes nothing; a rule the owner wrote speaks in its own description. They are written when read, so saved outfits and Studio outfit cards use today's names, and the numbers stay in the trace (*Technical details*).
+
+- **Check types** are a fixed, tested set: `count` (pieces matching a filter), `colour_distance` (CIEDE2000 between two pieces' ground colours or closest colours, or to a fixed colour), `metric_difference` (|difference| of the Print Intensity Index or a texture scalar) and `combination` (filters that must be present, pairs that must not meet) and `complete_outfit`. Filters use recorded fields only (`print`, `type`, `category`, `category_word`, `garment`, `print_family`); a piece with no recorded family counts as print, as in Experiment 001. The YAML picks and parameterises checks; it cannot run code. Validation reports the YAML line of each mistake.
 - **Pair checks** pass when any pair meets the bound (`require: any`, default) or all pairs do; with no pair to compare they do not apply. A missing measurement makes a pair *unknown*, never a pass; a constraint that is unknown rejects.
 - **Candidates** are every combination of `size.min`…`size.max` pieces from the pool (a recorded type and measured colours and print). Constraint checks that can only get worse as pieces are added (`count` with only `max`, `combination` `forbid`) prune every larger candidate, unless the constraint has an `unless`; pruned candidates are counted per rule. On 40 synthetic pieces: about 102,000 candidates in about 3 s, stored and reused.
-- **Score** = Σ weight of passed preferences ÷ Σ weight of all preferences (0–1). Ties: fewer pieces, then catalogue numbers.
+- **Score** = Σ weight of passed preferences ÷ Σ weight of the preferences that apply (0–1); a preference applies unless its `when` count fails. Ties: fewer pieces, then catalogue numbers.
 - **Trace:** every rule's status (pass / fail / does not apply / unknown) and outcome (passed, failed, excused, rejected), its contribution, and each value used, marked measured or recorded.
 - **Print intensity** is the M6 index with equal weights, z-scored within the print pieces (partners have none).
 - **Runs** are stored with a fingerprint of the rule text, engine version, and per measured specimen its records and result ids; a new rule version or a changed record or measurement makes a new run. Studio outfit scenes go stale when it changes.

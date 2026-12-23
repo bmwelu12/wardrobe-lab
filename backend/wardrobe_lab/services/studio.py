@@ -1099,6 +1099,7 @@ def _resolve_outfit(session: Session, b: dict[str, Any], out: Resolved) -> None:
         rule_set = {"id": run.rule_set_id, "version": run.rule_set.version}
         engine_version = run.engine_version
         now = outfit_svc.fingerprint(outfit_svc.active_rule_set(session), pool)
+    explained = outfit_svc.explanation(pool, ids, trace)
     pieces = []
     for item in items:
         photo = item.primary_photo
@@ -1131,6 +1132,7 @@ def _resolve_outfit(session: Session, b: dict[str, Any], out: Resolved) -> None:
         "rejected_by": rejected,
         "passed": passed,
         "trace": trace,
+        "explanation": explained,
         "rule_set": rule_set,
         "engine_version": engine_version,
         "pieces": pieces,
@@ -1138,8 +1140,7 @@ def _resolve_outfit(session: Session, b: dict[str, Any], out: Resolved) -> None:
     src = f"outfit engine v{engine_version} · rules v{rule_set['version']}" + (
         f" · run {run.id} · recommendation {rec.id}" if run and rec else " · your choice"
     )
-    described = {t["rule"]: t["description"] for t in trace}
-    reasons = " ".join(described[p] for p in passed) or "No preference passed."
+    reasons = " ".join(line["text"] for line in explained) or "No preference passed."
     out.token(
         "title",
         f"Outfit {rec.rank:02d}" if rec else "Your choice",
@@ -1148,7 +1149,7 @@ def _resolve_outfit(session: Session, b: dict[str, Any], out: Resolved) -> None:
     )
     out.token("rank", f"{rec.rank:02d}" if rec else "—", "opinion", src)
     out.token("score", f"{score:.2f}", "opinion", f"{src} · share of preference weight")
-    out.token("reasons", reasons, "opinion", f"{src} · passed preferences")
+    out.token("reasons", reasons, "opinion", f"{src} · written from the rules it passed")
     out.token("rules", str(len(passed)), "opinion", src)
     out.token("n", str(len(ids)), "recorded", "pieces in the outfit")
     for k, item in enumerate(items, start=1):

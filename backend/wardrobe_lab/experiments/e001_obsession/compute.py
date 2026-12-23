@@ -263,9 +263,10 @@ def compute(c: Collected) -> dict[str, Any]:
                 "type": "share",
                 "unit": "pieces",
                 "rows": [
-                    _row("Print", len(prints), hex="#6B1E24"),
-                    _row("Partner", len(partners), hex="#3A2A21"),
-                    _row("Not recorded", len(unrecorded), hex="#D8CCB8"),
+                    # Counts, not colours: the chart picks its own display colours.
+                    _row("Print", len(prints)),
+                    _row("Partner", len(partners)),
+                    _row("Not recorded", len(unrecorded)),
                 ],
                 "reference": None,
             },

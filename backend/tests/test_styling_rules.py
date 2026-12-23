@@ -15,20 +15,22 @@ def errors(text: str) -> list[tuple[int | None, str, str]]:
 def test_default_rules_validate() -> None:
     rs = parse(default_yaml())
     assert [r.id for r in rs.rules] == [
+        "a-complete-outfit",
+        "layers-that-work",
+        "one-bottom",
+        "one-outer-layer",
+        "one-of-each-accessory",
+        "no-shorts-with-sneakers",
         "features-a-print",
         "one-statement-print",
-        "one-of-each-accessory",
-        "a-garment-to-build-on",
-        "one-jacket",
-        "one-pair-of-trousers",
-        "one-pair-of-shorts",
-        "no-shorts-with-sneakers",
+        "at-most-two-prints",
+        "print-accents-share-a-colour",
         "tonal-print-pairing",
+        "a-plain-break",
         "echo-the-ground",
-        "oxblood-accent",
     ]
     assert (rs.size.min, rs.size.max, rs.show) == (2, 4, 12)
-    assert sum(r.weight or 0 for r in rs.preferences) == pytest.approx(2.2)
+    assert sum(r.weight or 0 for r in rs.preferences) == pytest.approx(2.4)
     # Plain words where people read them; measurement terms only under Technical details.
     for r in rs.rules:
         assert "ΔE" not in r.description and " SD " not in f" {r.description} ", r.id
@@ -87,7 +89,7 @@ def test_references_and_check_shapes() -> None:
     colour = BASE.replace(
         "count: {where: {type: shoe}, min: 1}", "colour_distance: {to: red, max: 1}"
     )
-    assert any("#6B1E24" in m for _, _, m in errors(colour))
+    assert any("#000000" in m for _, _, m in errors(colour))
     both = BASE.replace(
         "count: {where: {type: shoe}, min: 1}",
         "colour_distance: {to: '#000000', between: [{}, {}], max: 1}",

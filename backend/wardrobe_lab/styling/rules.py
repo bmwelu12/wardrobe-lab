@@ -15,6 +15,13 @@ Check types:
   pieces (the Print Intensity Index or one of the texture scalars).
 - ``combination``: filters that must each be matched (``require``) and pairs of
   filters that must not appear together (``forbid``).
+- ``complete_outfit``: a dress or jumpsuit, or a top and a bottom (a jacket or coat is
+  never the top). From recorded categories (``styling.garments``); it does not apply when
+  a garment's category names no role.
+
+A rule may have ``when``: a count that must hold for the rule to apply at all. A
+preference whose ``when`` does not hold neither adds to an outfit's score nor counts
+against it.
 
 Pair checks pass when ``any`` pair meets the bound (default) or ``all`` pairs do; with no
 pair to compare they do not apply.
@@ -29,6 +36,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from wardrobe_lab.styling.garments import Role
 from wardrobe_lab.vocab import ItemType, PrintFamily
 
 SCHEMA_VERSION = 1
@@ -66,11 +74,13 @@ class Filter(_Strict):
     category: list[str] | None = None
     # Whole words of the category: "shorts" matches "shorts" and "denim shorts".
     category_word: list[str] | None = None
+    # Where a garment sits on the body, from its category (styling.garments).
+    garment: list[Role] | None = None
     print_family: list[PrintFamily] | None = None
 
-    _lists = field_validator("type", "category", "category_word", "print_family", mode="before")(
-        _listify
-    )
+    _lists = field_validator(
+        "type", "category", "category_word", "garment", "print_family", mode="before"
+    )(_listify)
 
     @field_validator("category", "category_word")
     @classmethod
@@ -87,6 +97,8 @@ class Filter(_Strict):
             parts.append(" or ".join(self.category))
         if self.category_word:
             parts.append(" or ".join(f"any {w}" for w in self.category_word))
+        if self.garment:
+            parts.append(" or ".join(self.garment))
         if self.print_family:
             parts.append(" or ".join(f.value for f in self.print_family))
         return ", ".join(parts) or "any piece"
@@ -132,7 +144,7 @@ class ColourDistance(_Bounded):
     @classmethod
     def _hex(cls, v: str | None) -> str | None:
         if v is not None and not HEX.match(v):
-            raise ValueError("to must be a colour like #6B1E24")
+            raise ValueError("to must be a colour like #000000")
         return None if v is None else v.upper()
 
     @model_validator(mode="after")
@@ -166,6 +178,10 @@ class Combination(_Strict):
         return self
 
 
+class CompleteOutfit(_Strict):
+    """A dress or jumpsuit, or a top and a bottom. No parameters."""
+
+
 class Check(_Strict):
     """Exactly one check type."""
 
@@ -173,6 +189,7 @@ class Check(_Strict):
     colour_distance: ColourDistance | None = None
     metric_difference: MetricDifference | None = None
     combination: Combination | None = None
+    complete_outfit: CompleteOutfit | None = None
 
     @model_validator(mode="after")
     def _exactly_one(self) -> Check:
@@ -180,7 +197,7 @@ class Check(_Strict):
         if len(given) != 1:
             raise ValueError(
                 "each check is exactly one of count, colour_distance, metric_difference, "
-                "combination"
+                "combination, complete_outfit"
             )
         return self
 
@@ -189,7 +206,7 @@ class Check(_Strict):
         return next(k for k in type(self).model_fields if getattr(self, k) is not None)
 
     @property
-    def body(self) -> Count | ColourDistance | MetricDifference | Combination:
+    def body(self) -> Count | ColourDistance | MetricDifference | Combination | CompleteOutfit:
         b = getattr(self, self.type)
         assert b is not None
         return b  # type: ignore[no-any-return]
@@ -205,6 +222,7 @@ class Rule(_Strict):
     checks: list[Check] = Field(min_length=1)
     weight: float | None = Field(None, gt=0, le=10)
     unless: str | None = None
+    when: Count | None = None  # the rule applies only to outfits where this count holds
 
     @model_validator(mode="after")
     def _kind_fields(self) -> Rule:

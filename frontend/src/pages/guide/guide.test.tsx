@@ -17,7 +17,7 @@ import { headline, OUTFIT_TEXT } from "./copy";
 import { DiscoverStep, imageOf } from "./DiscoverStep";
 import { clampRect, defaultRect, fromCorners } from "./PrintSectionTool";
 import { analyseStage, stage } from "./stage";
-import { StyleStep } from "./StyleStep";
+import { mixOfPrints, StyleStep } from "./StyleStep";
 import { UploadStep } from "./UploadStep";
 
 vi.mock("../../studio/export", () => ({
@@ -397,6 +397,12 @@ describe("Style step", () => {
         .map((r) => r.textContent),
     ).toEqual(["No. 001 piece 1", "No. 004 piece 4", "No. 002 piece 2"]);
     expect(screen.getByTestId("style-technical")).not.toHaveAttribute("open");
+    // Each suggestion explains itself from its own pieces; the numbers stay in Technical details.
+    expect(screen.getByTestId("suggestion-1")).toHaveTextContent(
+      "the leopard skirt share a close tan",
+    );
+    expect(screen.getByTestId("suggestion-2")).not.toHaveTextContent("leopard skirt");
+    expect(screen.getByTestId("suggestion-1")).not.toHaveTextContent("ΔE");
     fireEvent.click(screen.getByTestId("suggestion-1").querySelector("button")!);
     expect(screen.getByText("Save and export")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save outfit and download images" }));
@@ -412,6 +418,19 @@ describe("Style step", () => {
       text: OUTFIT_TEXT,
     });
     expect(document.body.textContent).not.toMatch(/tiktok/i);
+  });
+});
+
+describe("mixOfPrints", () => {
+  const prints = (x: number) => x; // each outfit here is just its number of prints
+  it("keeps a single-print and a mixed-print outfit when the ranked list has both", () => {
+    expect(mixOfPrints([1, 1, 1, 1, 1, 2], prints)).toEqual([1, 1, 1, 2]);
+    expect(mixOfPrints([2, 2, 2, 2, 1], prints)).toEqual([2, 2, 2, 1]);
+    expect(mixOfPrints([2, 1, 1, 1, 1], prints)).toEqual([2, 1, 1, 1]);
+  });
+  it("adds nothing that is not there", () => {
+    expect(mixOfPrints([1, 1, 1, 1, 1], prints)).toEqual([1, 1, 1, 1]);
+    expect(mixOfPrints([2], prints)).toEqual([2]);
   });
 });
 

@@ -8,8 +8,10 @@ and metrics). Nothing here reads the database, so a run can be repeated exactly.
    (a `count` with only a `max`, a `combination` `forbid` pair) prunes every larger
    candidate containing the violating pieces, unless the constraint has an `unless`.
    Pruned candidates are counted, not evaluated.
-3. Preferences score: score = Σ weight of passed preferences ÷ Σ weight of all
-   preferences, so 0 ≤ score ≤ 1.
+3. Preferences score: score = Σ weight of passed preferences ÷ Σ weight of the
+   preferences that apply to the outfit, so 0 ≤ score ≤ 1. A preference whose `when`
+   does not hold neither adds nor subtracts; one that only has no pair to compare
+   still counts in the total, as before.
 4. Outfits are ranked by score, then fewer pieces, then catalogue numbers.
 
 The output is a styling opinion. Every value a rule used is in the trace, marked
@@ -28,11 +30,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from wardrobe_lab.analysis.colour_space import delta_e00, lab_from_srgb, srgb_from_hex
+from wardrobe_lab.styling.garments import category_words, role
 from wardrobe_lab.styling.rules import (
     METRICS,
     Check,
     ColourDistance,
     Combination,
+    CompleteOutfit,
     Count,
     Filter,
     MetricDifference,
@@ -40,7 +44,8 @@ from wardrobe_lab.styling.rules import (
     RuleSet,
 )
 
-ENGINE_VERSION = "1.0.0"
+# 1.1.0: garment roles, complete_outfit, `when`, and scores over the preferences that apply.
+ENGINE_VERSION = "1.1.0"
 Status = Literal["pass", "fail", "n/a", "unknown"]
 MEASURED = "measured"
 RECORDED = "recorded"
@@ -65,6 +70,13 @@ class Piece:
     def label(self) -> str:
         return f"No. {self.item_id:03d}"
 
+    @property
+    def role(self) -> str | None:
+        return role(self.type, self.category)
+
+
+Body = Count | ColourDistance | MetricDifference | Combination | CompleteOutfit
+
 
 def _r(x: float, nd: int = 4) -> float:
     return round(float(x), nd)
@@ -77,7 +89,7 @@ class Context:
         self.pieces = list(pieces)
         self.n = len(self.pieces)
         self._filters: dict[int, list[bool]] = {}
-        self._bodies: dict[int, Count | ColourDistance | MetricDifference | Combination] = {}
+        self._bodies: dict[int, Body] = {}
         self._keep: list[object] = []
         self._any: dict[float, NDArray[np.float64]] = {}
         self._targets: dict[tuple[str, str, float], NDArray[np.float64]] = {}
@@ -91,7 +103,7 @@ class Context:
             self._keep.append(f)
         return got
 
-    def body(self, check: Check) -> Count | ColourDistance | MetricDifference | Combination:
+    def body(self, check: Check) -> Body:
         got = self._bodies.get(id(check))
         if got is None:
             got = self._bodies[id(check)] = check.body
@@ -139,11 +151,6 @@ def _colours(p: Piece, min_share: float) -> NDArray[np.float64]:
     return np.array(cols, dtype=np.float64).reshape(-1, 3)
 
 
-def category_words(category: str | None) -> list[str]:
-    """The words of a recorded category, lowercased, with hyphens read as spaces."""
-    return (category or "").lower().replace("-", " ").split()
-
-
 def _match(f: Filter, p: Piece) -> bool:
     if f.print is not None and p.is_print != f.print:
         return False
@@ -152,6 +159,8 @@ def _match(f: Filter, p: Piece) -> bool:
     if f.category is not None and (p.category or "").strip().lower() not in f.category:
         return False
     if f.category_word is not None and not set(category_words(p.category)) & set(f.category_word):
+        return False
+    if f.garment is not None and p.role not in f.garment:
         return False
     return f.print_family is None or p.print_family in {x.value for x in f.print_family}
 
@@ -349,12 +358,44 @@ def check_combination(ctx: Context, c: Combination, idx: Sequence[int]) -> Check
     return CheckResult("combination", "pass" if ok else "fail", summary, values)
 
 
+def _complete(ctx: Context, idx: Sequence[int]) -> Status:
+    roles = [ctx.pieces[i].role for i in idx if ctx.pieces[i].type == "garment"]
+    if "one-piece" in roles or ("bottom" in roles and ({"top", "knit"} & set(roles))):
+        return "pass"
+    # A garment whose category names no role might be the missing top or bottom.
+    return "n/a" if None in roles else "fail"
+
+
+def check_complete(ctx: Context, idx: Sequence[int]) -> CheckResult:
+    garments = [i for i in idx if ctx.pieces[i].type == "garment"]
+    status = _complete(ctx, idx)
+    return CheckResult(
+        "complete_outfit",
+        status,
+        "a dress or jumpsuit, or a top and a bottom (a jacket or coat is not a top)"
+        + (" · a garment's category names no role" if status == "n/a" else ""),
+        [
+            {
+                "label": f"{ctx.pieces[i].label}: {ctx.pieces[i].role or 'no role recorded'}",
+                "items": [ctx.pieces[i].item_id],
+                "value": None,
+                "unit": "role",
+                "kind": RECORDED,
+                "meets": None if status == "n/a" else status == "pass",
+            }
+            for i in garments
+        ],
+    )
+
+
 def fast_status(ctx: Context, check: Check, idx: Sequence[int]) -> Status:
     """The same decision as `run_check`, without building the trace (used while ranking)."""
     body = ctx.body(check)
     if isinstance(body, Count):
         m = ctx.matches(body.where)
         return "pass" if body.meets(sum(1 for i in idx if m[i])) else "fail"
+    if isinstance(body, CompleteOutfit):
+        return _complete(ctx, idx)
     if isinstance(body, Combination):
         for f in body.require:
             m = ctx.matches(f)
@@ -389,6 +430,8 @@ def run_check(ctx: Context, check: Check, idx: Sequence[int]) -> CheckResult:
         return check_colour(ctx, body, idx)
     if isinstance(body, MetricDifference):
         return check_metric(ctx, body, idx)
+    if isinstance(body, CompleteOutfit):
+        return check_complete(ctx, idx)
     return check_combination(ctx, body, idx)
 
 
@@ -415,6 +458,8 @@ class Evaluation:
 
 def _monotone_violation(ctx: Context, rule: Rule, idx: Sequence[int]) -> bool:
     """True if a check of `rule` already fails in a way more pieces cannot fix."""
+    if rule.when is not None:
+        return False  # more pieces can change whether the rule applies at all
     for check in rule.checks:
         body = ctx.body(check)
         if isinstance(body, Count) and body.min is None:
@@ -429,23 +474,37 @@ def _monotone_violation(ctx: Context, rule: Rule, idx: Sequence[int]) -> bool:
 def _quick_reject(rs: RuleSet, ctx: Context, idx: Sequence[int]) -> str | None:
     """The first constraint without `unless` that rejects `idx`, checked cheaply."""
     for r in rs.constraints:
-        if r.unless is None and rule_status([fast_status(ctx, c, idx) for c in r.checks]) in (
-            "fail",
-            "unknown",
-        ):
+        if r.unless is None and _status(ctx, r, idx) in ("fail", "unknown"):
             return r.id
     return None
 
 
+def applies(ctx: Context, rule: Rule, idx: Sequence[int]) -> bool:
+    if rule.when is None:
+        return True
+    m = ctx.matches(rule.when.where)
+    return rule.when.meets(sum(1 for i in idx if m[i]))
+
+
+def _status(ctx: Context, rule: Rule, idx: Sequence[int]) -> Status:
+    if not applies(ctx, rule, idx):
+        return "n/a"
+    return rule_status([fast_status(ctx, c, idx) for c in rule.checks])
+
+
+def _applicable_weight(rs: RuleSet, ctx: Context, idx: Sequence[int]) -> float:
+    return sum(r.weight or 0.0 for r in rs.preferences if applies(ctx, r, idx))
+
+
 def _fast_score(rs: RuleSet, ctx: Context, idx: Sequence[int]) -> Evaluation:
-    status = {r.id: rule_status([fast_status(ctx, c, idx) for c in r.checks]) for r in rs.rules}
+    status = {r.id: _status(ctx, r, idx) for r in rs.rules}
     rejected = [
         r.id
         for r in rs.constraints
         if status[r.id] in ("fail", "unknown")
         and not (r.unless is not None and status[r.unless] == "pass")
     ]
-    total = sum(r.weight or 0.0 for r in rs.preferences)
+    total = _applicable_weight(rs, ctx, idx)
     passed = [r.id for r in rs.preferences if status[r.id] == "pass"]
     score = sum(r.weight or 0.0 for r in rs.preferences if r.id in passed) / total if total else 0.0
     return Evaluation(tuple(idx), _r(score, 6), not rejected, rejected, [], passed)
@@ -457,9 +516,14 @@ def evaluate(rs: RuleSet, ctx: Context, idx: Sequence[int], detail: bool = True)
         if culprit is not None:
             return Evaluation(tuple(idx), 0.0, False, [culprit], [], [])
         return _fast_score(rs, ctx, idx)
-    checks = {r.id: [run_check(ctx, c, idx) for c in r.checks] for r in rs.rules}
-    status = {rid: rule_status(res) for rid, res in checks.items()}
-    total = sum(r.weight or 0.0 for r in rs.preferences)
+    on = {r.id: applies(ctx, r, idx) for r in rs.rules}
+    checks = {
+        r.id: [run_check(ctx, c, idx) for c in r.checks] if on[r.id] else [] for r in rs.rules
+    }
+    status: dict[str, Status] = {
+        rid: rule_status(res) if on[rid] else "n/a" for rid, res in checks.items()
+    }
+    total = _applicable_weight(rs, ctx, idx)
     rejected: list[str] = []
     trace: list[dict[str, Any]] = []
     score = 0.0

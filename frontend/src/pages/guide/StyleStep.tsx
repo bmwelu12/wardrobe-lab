@@ -34,11 +34,26 @@ export function findingItems(d: Discover, key: FindingKey): number[] {
   return [...new Set(rows.flat())];
 }
 
-/** The rules an outfit earns its score from, in their own words (styling opinion). */
-export function reasons(trace: Outfit["trace"]): string[] {
-  return trace
-    .filter((t) => t.kind === "preference" && t.outcome === "passed")
-    .map((t) => t.description);
+/** Why an outfit works, written from its own pieces and the rules it passed (opinion). */
+export function reasons(outfit: Pick<Outfit, "explanation">): string[] {
+  return (outfit.explanation ?? []).map((l) => l.text);
+}
+
+/** Up to `n` outfits in rank order, keeping at least one single-print and one mixed-print
+ * outfit when the ranked list has them. */
+export function mixOfPrints<T>(ranked: T[], prints: (x: T) => number, n = 4): T[] {
+  const top = ranked.slice(0, n);
+  for (const want of [(k: number) => k === 1, (k: number) => k >= 2]) {
+    if (top.some((x) => want(prints(x)))) continue;
+    const extra = ranked.slice(n).find((x) => want(prints(x)));
+    if (!extra) continue;
+    const others = top.filter((x) => !want(prints(x)));
+    // Replace the lowest-ranked outfit of the kind there is most of.
+    const drop = others[others.length - 1];
+    if (drop !== undefined && top.length >= n) top.splice(top.indexOf(drop), 1);
+    top.push(extra);
+  }
+  return top;
 }
 
 /** The rules an outfit breaks (constraints that rejected it). */
@@ -119,11 +134,14 @@ export function StyleStep() {
     if (hero === null || !candidates.includes(hero)) setHero(candidates[0] ?? null);
   }, [candidates, hero]);
 
-  const suggestions = useMemo(
-    () =>
-      o && hero !== null ? o.outfits.filter((x) => x.item_ids.includes(hero)).slice(0, 4) : [],
-    [o, hero],
-  );
+  const suggestions = useMemo(() => {
+    if (!o || hero === null) return [];
+    const printed = new Set(o.pieces.filter((p) => p.print_family !== "none").map((p) => p.id));
+    return mixOfPrints(
+      o.outfits.filter((x) => x.item_ids.includes(hero)),
+      (x) => x.item_ids.filter((id) => printed.has(id)).length,
+    );
+  }, [o, hero]);
   const [picked, setChosen] = useState<{ ids: number[]; recommendation: number | null } | null>(
     null,
   );
@@ -323,9 +341,9 @@ export function StyleStep() {
                             .map((id) => (byId(id) ? pieceName(byId(id)!) : `No. ${id}`))
                             .join(" + ")}
                         </span>
-                        {reasons(x.trace).length > 0 && (
+                        {reasons(x).length > 0 && (
                           <ul className="list-inside list-disc font-serif text-caption text-espresso">
-                            {reasons(x.trace).map((r) => (
+                            {reasons(x).map((r) => (
                               <li key={r}>{r}</li>
                             ))}
                           </ul>
@@ -398,9 +416,9 @@ export function StyleStep() {
                         ? "This combination follows your styling rules."
                         : `This combination breaks ${breaks(evaln.trace).length === 1 ? "a rule" : "some rules"}: ${breaks(evaln.trace).join(" ")}`}
                     </p>
-                    {reasons(evaln.trace).length > 0 && (
+                    {reasons(evaln).length > 0 && (
                       <ul className="list-inside list-disc font-serif text-caption text-espresso">
-                        {reasons(evaln.trace).map((r) => (
+                        {reasons(evaln).map((r) => (
                           <li key={r}>{r}</li>
                         ))}
                       </ul>
