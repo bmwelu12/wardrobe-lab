@@ -162,3 +162,12 @@ def test_a_colour_role_can_be_corrected_and_reset(lab: tuple[TestClient, list[in
     assert reset["corrections"] == 0 and reset["base_share"] == pytest.approx(
         d["roles"]["base_share"]
     )
+
+
+def test_colours_are_named_with_the_nearest_css_colour_in_words() -> None:
+    from wardrobe_lab.api.guide import ColourSwatch, colour_name
+
+    assert colour_name("#4C382B") == "Saddle brown"
+    assert colour_name("#141414") == "Black"
+    assert colour_name("#556B2F") == "Dark olive green"  # exactly the CSS colour
+    assert ColourSwatch(hex="#C49A6C", share=1.0, items=[1]).name == "Tan"

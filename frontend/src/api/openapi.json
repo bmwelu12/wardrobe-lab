@@ -962,6 +962,11 @@
             "title": "Items",
             "type": "array"
           },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
           "share": {
             "title": "Share",
             "type": "number"
@@ -4811,6 +4816,11 @@
           },
           "hex": {
             "title": "Hex",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
             "type": "string"
           },
           "role": {
@@ -9616,6 +9626,17 @@
             "title": "Status",
             "type": "string"
           },
+          "technical": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technical"
+          },
           "weight": {
             "anyOf": [
               {
@@ -9854,7 +9875,7 @@
   "info": {
     "description": "Local API for computational experiments on a personal wardrobe.",
     "title": "The Wardrobe Lab",
-    "version": "0.16.0"
+    "version": "0.16.1"
   },
   "openapi": "3.1.0",
   "paths": {

@@ -38,7 +38,7 @@ rules:
 
   - id: a-garment-to-build-on
     kind: constraint
-    description: "At least one garment, and no garments that compete for the same place. Shorts and skirts go with anything."
+    description: "At least one garment, and no garments that compete for the same place. Skirts go with anything; shorts too, except other shorts and sneakers."
     checks:
       - combination:
           require:
@@ -51,11 +51,32 @@ rules:
     kind: constraint
     description: "Never two jackets in one outfit."
     checks:
-      - count: { where: { category: jacket }, max: 1 }
+      - count: { where: { category_word: [jacket, jackets] }, max: 1 }
+
+  - id: one-pair-of-trousers
+    kind: constraint
+    description: "Never two pairs of trousers in one outfit."
+    checks:
+      - count: { where: { category_word: [trousers, pants, jeans] }, max: 1 }
+
+  - id: one-pair-of-shorts
+    kind: constraint
+    description: "Never two pairs of shorts in one outfit."
+    checks:
+      - count: { where: { category_word: shorts }, max: 1 }
+
+  - id: no-shorts-with-sneakers
+    kind: constraint
+    description: "Never shorts with sneakers."
+    checks:
+      - combination:
+          forbid:
+            - [{ category_word: shorts }, { category_word: [sneakers, sneaker, trainers] }]
 
   - id: tonal-print-pairing
     kind: preference
-    description: "Prints may pair if every pair of them has ground colours within ΔE 12 and print intensities at least 1 SD apart."
+    description: "Two prints can go together when their background colours are close and one print is clearly bolder than the other."
+    technical: "Every pair of prints: ground colours within ΔE00 12, and Print Intensity Index at least 1 SD apart."
     weight: 0.8
     checks:
       - colour_distance: { between: [{ print: true }, { print: true }], colour: ground, max: 12, require: all }
@@ -63,14 +84,16 @@ rules:
 
   - id: echo-the-ground
     kind: preference
-    description: "A plain piece close to the print's ground colour (ΔE under 15)."
+    description: "A plain piece in a colour close to the print's background."
+    technical: "A plain piece's ground colour within ΔE00 15 of a print's ground colour."
     weight: 1.0
     checks:
       - colour_distance: { between: [{ print: true }, { print: false }], colour: ground, max: 15 }
 
   - id: oxblood-accent
     kind: preference
-    description: "One accent in the oxblood family: a colour within ΔE 20 of #6B1E24 covering at least a tenth of a piece."
+    description: "An accent in the oxblood family, the deep red of the lab's palette."
+    technical: "A colour within ΔE00 20 of #6B1E24 covering at least a tenth of a piece."
     weight: 0.4
     checks:
       - colour_distance: { to: "#6B1E24", colour: any, min_share: 0.1, max: 20 }

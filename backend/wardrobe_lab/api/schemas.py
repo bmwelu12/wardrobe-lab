@@ -1372,6 +1372,7 @@ class TraceRule(BaseModel):
     rule: str
     kind: Literal["constraint", "preference"]
     description: str
+    technical: str | None = None  # the thresholds in measurement terms (Technical details)
     status: Literal["pass", "fail", "n/a", "unknown"]
     outcome: Literal["passed", "failed", "excused", "rejected", "does not apply", "unknown"]
     excused_by: str | None

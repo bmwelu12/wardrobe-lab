@@ -57,10 +57,11 @@ function ColourTile({ c, d }: { c: Swatch; d: Discover }) {
       <span
         className="aspect-square w-full border border-black"
         style={{ background: c.hex }}
+        title={c.hex}
         aria-hidden="true"
       />
       <span className="font-display text-h3 leading-none text-black">{pct(c.share)}</span>
-      <span className="font-mono text-label text-taupe">{c.hex}</span>
+      <span className="font-serif text-body text-espresso">{c.name}</span>
       <Thumbs ids={c.items} d={d} />
     </li>
   );
@@ -179,12 +180,16 @@ function Corrections({ d, onChanged }: { d: Discover; onChanged: () => void }) {
                       type="button"
                       disabled={busy}
                       onClick={() => void set(pc.item_id, c.hex, next)}
-                      aria-label={`${c.hex}, ${pct(c.share)} of the piece, ${c.role}${c.corrected ? " (your choice)" : ""}: make it ${next}`}
+                      aria-label={`${c.name}, ${pct(c.share)} of the piece, ${c.role}${c.corrected ? " (your choice)" : ""}: make it ${next}`}
                       className={`flex items-center gap-2 border px-2 py-1 ${c.role === "base" ? "border-black" : "border-bone"}`}
                     >
-                      <span className="h-5 w-5 border border-black" style={{ background: c.hex }} />
+                      <span
+                        className="h-5 w-5 border border-black"
+                        style={{ background: c.hex }}
+                        title={c.hex}
+                      />
                       <span className="font-mono text-label text-espresso">
-                        {pct(c.share)} · {c.role === "base" ? "Base" : "Accent"}
+                        {c.name} · {pct(c.share)} · {c.role === "base" ? "Base" : "Accent"}
                         {c.corrected ? " *" : ""}
                       </span>
                     </button>
@@ -211,7 +216,7 @@ function Corrections({ d, onChanged }: { d: Discover; onChanged: () => void }) {
 }
 
 const colourTiles = (cs: Swatch[]): Tile[] =>
-  cs.map((c) => ({ hex: c.hex, big: pct(c.share), small: c.hex }));
+  cs.map((c) => ({ hex: c.hex, big: pct(c.share), small: c.name }));
 
 export function imageOf(d: Discover, key: FindingKey): SectionImage {
   const base = {
@@ -396,7 +401,7 @@ function Shorts({ d }: { d: Discover }) {
                       className="flex items-center gap-2 font-mono text-label text-espresso"
                     >
                       <span className="h-4 w-4 border border-black" style={{ background: c.hex }} />
-                      {pct(c.share)} <span className="text-taupe">{c.hex}</span>
+                      {pct(c.share)} <span className="text-taupe">{c.name}</span>
                     </li>
                   ))}
                 </ul>
@@ -530,7 +535,9 @@ export function DiscoverStep() {
               {d.technical.seed}, k from 2 to {d.technical.k_max} chosen by silhouette score; k ={" "}
               {d.technical.k} here). Each colour weighs its share of its piece ÷ the number of
               pieces, so every piece counts equally however large it is in the photograph. A swatch
-              is the heaviest colour of its group as it was extracted, not an average.
+              is the heaviest colour of its group as it was extracted, not an average. Its name is
+              the nearest of the CSS named colours (CIEDE2000), so it is approximate; hover over a
+              swatch to see its HEX code.
             </p>
             <p>
               Base and accent: a piece’s largest colour is its base; every other colour is an

@@ -20,12 +20,18 @@ def test_default_rules_validate() -> None:
         "one-of-each-accessory",
         "a-garment-to-build-on",
         "one-jacket",
+        "one-pair-of-trousers",
+        "one-pair-of-shorts",
+        "no-shorts-with-sneakers",
         "tonal-print-pairing",
         "echo-the-ground",
         "oxblood-accent",
     ]
     assert (rs.size.min, rs.size.max, rs.show) == (2, 4, 12)
     assert sum(r.weight or 0 for r in rs.preferences) == pytest.approx(2.2)
+    # Plain words where people read them; measurement terms only under Technical details.
+    for r in rs.rules:
+        assert "ΔE" not in r.description and " SD " not in f" {r.description} ", r.id
 
 
 BASE = """version: 1

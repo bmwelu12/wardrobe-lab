@@ -139,12 +139,19 @@ def _colours(p: Piece, min_share: float) -> NDArray[np.float64]:
     return np.array(cols, dtype=np.float64).reshape(-1, 3)
 
 
+def category_words(category: str | None) -> list[str]:
+    """The words of a recorded category, lowercased, with hyphens read as spaces."""
+    return (category or "").lower().replace("-", " ").split()
+
+
 def _match(f: Filter, p: Piece) -> bool:
     if f.print is not None and p.is_print != f.print:
         return False
     if f.type is not None and p.type not in {t.value for t in f.type}:
         return False
     if f.category is not None and (p.category or "").strip().lower() not in f.category:
+        return False
+    if f.category_word is not None and not set(category_words(p.category)) & set(f.category_word):
         return False
     return f.print_family is None or p.print_family in {x.value for x in f.print_family}
 
@@ -484,6 +491,7 @@ def evaluate(rs: RuleSet, ctx: Context, idx: Sequence[int], detail: bool = True)
                     "rule": r.id,
                     "kind": r.kind,
                     "description": r.description,
+                    "technical": r.technical,
                     "status": s,
                     "outcome": outcome,
                     "excused_by": excused_by,
