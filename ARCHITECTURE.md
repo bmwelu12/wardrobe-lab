@@ -54,6 +54,7 @@ wardrobe-lab/
 │   │   │   ├── engine.py
 │   │   │   ├── rules.py            # rule types
 │   │   │   └── styling_rules.yaml  # default rules (owner-editable copy lives in data/)
+│   │   ├── browser/                # the engine in the page: codecs, bridge, rpc, parity (0.17)
 │   │   ├── experiments/
 │   │   │   ├── base.py             # Experiment protocol, registry
 │   │   │   └── e001_obsession/
@@ -69,6 +70,7 @@ wardrobe-lab/
 │   ├── package.json, vite.config.ts, tailwind.config.ts
 │   └── src/
 │       ├── api/                    # generated client + types
+│       ├── engine/                 # the browser engine: worker, client, codecs (0.17)
 │       ├── design/                 # tokens, typography, primitives (Rule, Figure, Annotation…)
 │       ├── figures/                # D3 components, one per figure type
 │       ├── pages/
@@ -467,6 +469,27 @@ The MP4's frames are deterministic, but encoder bytes can differ between machine
 
 **Storage.** Your clips, photos and voiceover go in `data/studio/media/<sha256>/`: `original.*`, `proxy.mp4`, `poster.jpg`, `audio.m4a`, `photo.jpg`. Renders go in `data/studio/exports/<export_id>/`, and bundles are zips of an export folder. Everything is git-ignored, nothing is served except proxies, posters and exports, and no file leaves the machine.
 
+## Browser engine (0.17)
+
+The public web app (ROADMAP, "Public web app") runs the analysis in each visitor's own browser, so no photograph is uploaded anywhere. It does not reimplement anything: the server's own Python code (`backend/wardrobe_lab/analysis`, `styling` and `browser`) runs in the page on Pyodide, Python compiled to WebAssembly, with the same NumPy, OpenCV, scikit-learn, SciPy, Pillow, pydantic and PyYAML.
+
+**Why the pixels match.** Measured from the same pixels, the browser and the server give the same masks and the same values: the libraries compute the same thing in WebAssembly as natively. Two differences in Pyodide's Pillow would change the pixels themselves, so `wardrobe_lab/browser/codecs.py` replaces them:
+
+| Step | Server (Pillow) | Pyodide's Pillow | The browser engine uses |
+|---|---|---|---|
+| JPEG decoding | libjpeg-turbo | IJG libjpeg 9 (differs by one or two levels in places, which moves masks) | libjpeg-turbo's decoder compiled to WebAssembly (`@jsquash/jpeg`), as a Pillow decoder; Pillow still parses the file, EXIF orientation and ICC profile |
+| Colour profiles | LittleCMS | none | LittleCMS compiled to WebAssembly (`lcms-wasm`), with `ImageCms.profileToProfile`'s settings (perceptual intent, 8-bit RGBA, no flags) through `normalise.ICC_TO_SRGB` |
+
+On the server nothing changes: `normalise` uses Pillow's LittleCMS when it is there (`PIL.features`), and the hook only when it is not.
+
+**Pieces.** `browser/bridge.py` mirrors the server's steps without a database: `prepare` (ingest: normalise, working PNG, thumbnail), `isolate` and `refine` (automatic and corrected masks and their files), `analyse` (every registered analyzer in order, with the owner's parameters), `piece`, `recommend` and `evaluate` (the rule engine and the explanations). Working images and masks travel as PNG files, as the server stores them. `browser/rpc.py` is the worker's one entry point: a function by name, JSON arguments, files beside the JSON. The per-specimen feature functions (`palette_of`, `aggregate_palette`, `texture_features`) moved from `services/similarity.py` to `analysis/features.py` for this, unchanged and still re-exported there. A test checks that the engine imports nothing from the API, services, storage or SQLAlchemy.
+
+In the frontend, `src/engine/` holds the worker (`worker.ts`: Python runs off the page's thread), its client (`client.ts`: typed calls, start-up stages, refusals apart from crashes), the codecs (`codecs.ts`) and the start-up shared with the Node check (`core.ts`). `npm run engine` (`make engine`) puts the runtime in `frontend/public/engine/`, not committed: `scripts/fetch-pyodide.mjs` downloads the official Pyodide 314.0.8 release from GitHub once, checks its SHA-256 and extracts the runtime and the 13 packages the engine needs (about 47 MB, resolved from Pyodide's lock file); `scripts/build-engine.mjs` packages the engine's Python files (deterministic zip, its SHA-256 in `manifest.json`, checked by the worker before use). Everything is served by the site itself: no CDN, no request to anyone else.
+
+**Parity check** (`make engine-parity`, in CI). `backend/scripts/engine_parity.py` writes 14 cases, all synthetic: the five fixture scenes as PNG (one with the owner's frame, one with the owner's *k*), baseline and progressive JPEG, greyscale JPEG, JPEG with a Display P3 profile and an EXIF rotation, PNG with transparency, PNG with a Display P3 profile, WebP, a 4:4:4 JPEG detail and a file that is no image; and the server's results for them (`browser/parity.py`: every step, images as hashes of their decoded pixels, timings left out, then the rule engine over the five pieces). The engine runs the same cases in Node (`npm run engine:parity`) and in Chromium through the app's worker (`scripts/engine-parity-browser.mjs`, which also blocks and lists any request leaving the machine). `src/engine/compare.ts` requires every value to be equal, except that floats count as equal when they agree to 12 significant digits: NumPy's FFT adds in a different order with native SIMD than in WebAssembly, which changes the texture analyzer's power profile by about 1e-15 (and its last decimal after rounding). 1e-12 is a stated choice, not a measured threshold, and the check reports how many floats needed it. At 0.17.0: 52,825 values, 52,801 identical, 24 within rounding (largest relative difference 1.0e-14), none different; the same on the owner's eleven real crops, run locally and never committed.
+
+**Limits.** The first visit downloads about 48 MB (cached by the browser afterwards). A photograph takes about 5 s in Chromium on a laptop (most of it the colour clustering), longer on a phone. CMYK JPEGs are refused with a reason. HEIC is not decoded (as on the server without the optional plug-in); phones send JPEG to the browser's file picker. Storage, the guided steps and the rules form come in W2–W3.
+
 ## Testing
 
 | Layer | Approach |
@@ -475,6 +498,7 @@ The MP4's frames are deterministic, but encoder bytes can differ between machine
 | Colour science | sRGB↔Lab against reference values; CIEDE2000 against the Sharma et al. 34 test pairs. |
 | Determinism | Run each analyzer twice and assert identical JSON; `make reproduce-fixtures` in CI (see "Reproducibility"). |
 | Accessibility | `make a11y`: axe-core (WCAG 2.1 A and AA rules) and a keyboard pass (everything reachable by Tab, no trap, a visible focus ring) on every page, in Chromium, on the synthetic collection. |
+| Browser engine | `make engine-parity`: the server's results on 14 synthetic cases against the engine in Node and in Chromium (see "Browser engine"); `tests/test_browser_engine.py` checks the bridge against the API's stored results and that the codecs change no pixel. |
 | Speed | `make bench`: a 12 MP JPEG through normalise, isolation and the three analyzers; fails at 10 s or more per photo. |
 | API | FastAPI `TestClient` against a temporary data directory; assert bind host is `127.0.0.1`. |
 | Rules engine | One test per rule type; golden tests for full rule sets on a fixture collection. |
@@ -514,7 +538,7 @@ Comparison is exact by default (`--rtol`/`--atol` allow a float tolerance, and t
 
 ## Continuous integration
 
-`.github/workflows/ci.yml`, on pushes to `main` and on pull requests: backend lint, types and tests on Python 3.11 and 3.13; frontend lint, types, tests and build on the Node version in `frontend/.nvmrc`; `make reproduce-fixtures`, the method export, a check that the generated API types match the backend, and `make bench`; and `make a11y`. Only synthetic fixtures are used.
+`.github/workflows/ci.yml`, on pushes to `main` and on pull requests: backend lint, types and tests on Python 3.11 and 3.13; frontend lint, types, tests and build on the Node version in `frontend/.nvmrc`; `make reproduce-fixtures`, the method export, a check that the generated API types match the backend, and `make bench`; `make a11y`; and the browser engine's parity check in Node and Chromium (`make engine-parity`, with the Pyodide release cached between runs). Only synthetic fixtures are used.
 
 ## Extension points
 

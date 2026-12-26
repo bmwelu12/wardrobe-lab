@@ -18,12 +18,20 @@ needs a new NORMALISE_VERSION (AGENTS.md, rule 5).
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import cv2
 import numpy as np
 from numpy.typing import NDArray
-from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError, features
+
+# Pillow imports ImageCms even when built without LittleCMS (the browser build) and fails
+# only on first use, so ask Pillow whether LittleCMS is there.
+if features.check_module("littlecms2"):
+    from PIL import ImageCms
+else:  # pragma: no cover - the browser build
+    ImageCms = None  # type: ignore[assignment]
 
 NORMALISE_VERSION = "1.0.0"
 
@@ -69,7 +77,14 @@ class Normalised:
         return int(self.pixels.shape[0])
 
 
-_SRGB = ImageCms.createProfile("sRGB")
+_SRGB = None if ImageCms is None else ImageCms.createProfile("sRGB")
+
+#: Colour-profile conversion where Pillow has no LittleCMS (the browser build, whose Pillow
+#: lacks it): `(image, icc_bytes, output_mode) -> image in sRGB`, raising ValueError when the
+#: profile cannot be read. wardrobe_lab.browser.codecs installs one that runs LittleCMS
+#: compiled to WebAssembly with the same settings as ImageCms.profileToProfile below
+#: (perceptual intent, 8-bit RGBA, no flags), so the pixels are the same.
+ICC_TO_SRGB: Callable[[Image.Image, bytes, str], Image.Image] | None = None
 
 
 def resize_area(pixels: NDArray[np.uint8], width: int, height: int) -> NDArray[np.uint8]:
@@ -82,19 +97,36 @@ def _to_srgb(img: Image.Image) -> tuple[Image.Image, bool]:
     icc = img.info.get("icc_profile")
     if not icc:
         return img, False
+    if ImageCms is None:
+        return _to_srgb_external(img, icc), True
     try:
         src = ImageCms.ImageCmsProfile(io.BytesIO(icc))
     except (OSError, ImageCms.PyCMSError) as exc:
         raise ImageRejected(f"embedded colour profile could not be read ({exc})") from exc
+    img, mode = _prepare_mode(img)
+    converted = ImageCms.profileToProfile(img, src, _SRGB, outputMode=mode)
+    assert converted is not None  # profileToProfile returns an image when inPlace is False
+    return converted, True
+
+
+def _prepare_mode(img: Image.Image) -> tuple[Image.Image, str]:
     mode = "RGBA" if "A" in img.getbands() else "RGB"
     if img.mode not in ("RGB", "RGBA"):
         if img.mode == "CMYK":
             mode = "RGB"
         else:
             img = img.convert(mode)
-    converted = ImageCms.profileToProfile(img, src, _SRGB, outputMode=mode)
-    assert converted is not None  # profileToProfile returns an image when inPlace is False
-    return converted, True
+    return img, mode
+
+
+def _to_srgb_external(img: Image.Image, icc: bytes) -> Image.Image:
+    if ICC_TO_SRGB is None:
+        raise ImageRejected("embedded colour profile cannot be converted in this build")
+    img, mode = _prepare_mode(img)
+    try:
+        return ICC_TO_SRGB(img, icc, mode)
+    except ValueError as exc:
+        raise ImageRejected(f"embedded colour profile could not be read ({exc})") from exc
 
 
 def normalise(data: bytes, long_side: int = 1024) -> Normalised:
