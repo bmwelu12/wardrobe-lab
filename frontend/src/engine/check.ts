@@ -40,6 +40,7 @@ run().catch((err: unknown) => {
     differences: [],
     rounding: 0,
     largestRelative: 0,
+    lastDigit: 0,
     compared: 0,
     error: String(err),
   };

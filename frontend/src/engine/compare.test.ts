@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compare, relative } from "./compare";
+import { compare, oneLastDigitApart, relative } from "./compare";
 
 describe("comparing the browser engine's results with the server's", () => {
   it("accepts identical results and floats that differ only in their last digits", () => {
@@ -7,6 +7,15 @@ describe("comparing the browser engine's results with the server's", () => {
     expect(c.differences).toEqual([]);
     expect(c.rounding).toBe(1);
     expect(c.largestRelative).toBeLessThan(1e-14);
+  });
+
+  it("accepts a value rounded to 6 decimals that fell on the other side of a boundary", () => {
+    const c = compare({ p: [200488.6248, 0.5] }, { p: [200488.624799, 0.500001] });
+    expect(c.differences).toEqual([]);
+    expect(c.lastDigit).toBe(2);
+    expect(oneLastDigitApart(0.1234, 0.1235)).toBe(false); // a 4-decimal measurement
+    expect(oneLastDigitApart(0.500001, 0.500003)).toBe(false); // two steps
+    expect(oneLastDigitApart(1e-7, 2e-7)).toBe(false);
   });
 
   it("reports any other difference with its path", () => {

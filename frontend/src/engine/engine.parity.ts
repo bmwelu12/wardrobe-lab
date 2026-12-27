@@ -26,8 +26,9 @@ test.skipIf(!dir)("the browser engine measures and styles exactly as the server"
   writeFileSync(join(dir!, "got.json"), JSON.stringify(got.ok, null, 1));
   const c = compare(expected, got.ok);
   console.log(
-    `${c.compared} values compared: ${c.compared - c.rounding - c.differences.length} identical, ` +
+    `${c.compared} values compared: ${c.compared - c.rounding - c.lastDigit - c.differences.length} identical, ` +
       `${c.rounding} floats within rounding (largest relative difference ${c.largestRelative.toExponential(1)}), ` +
+      `${c.lastDigit} one step apart in the 6th decimal, ` +
       `${c.differences.length} different`,
   );
   expect(c.differences).toEqual([]);

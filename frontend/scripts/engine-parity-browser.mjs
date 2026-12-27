@@ -49,8 +49,9 @@ try {
   const r = await page.evaluate(() => window.parity);
   if (r.error) throw new Error(r.error);
   console.log(
-    `Chromium: ${r.compared} values compared: ${r.compared - r.rounding - r.differences.length} identical, ` +
+    `Chromium: ${r.compared} values compared: ${r.compared - r.rounding - r.lastDigit - r.differences.length} identical, ` +
       `${r.rounding} floats within rounding (largest relative difference ${r.largestRelative.toExponential(1)}), ` +
+      `${r.lastDigit} one step apart in the 6th decimal, ` +
       `${r.differences.length} different. Engine start ${r.startSeconds.toFixed(1)} s, total ${r.seconds.toFixed(1)} s.`,
   );
   for (const d of r.differences.slice(0, 40)) console.log("  " + d);
