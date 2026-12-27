@@ -154,6 +154,25 @@ Goal: measurements you can trust on real photographs, and the fixes Phase 1 foun
 2. M13: which card you have or will buy (an 18 % grey card, or a white-balance card), and whether capture dates may be stored to suggest sessions. **An 18 % grey card; capture dates (day only) may be stored (2026-12-21).**
 3. M15: small and fast (MobileSAM) or larger and more accurate (SAM 2.1 small) model, once licences and speed on your Mac are checked.
 
+## Public web app (W1–W4)
+
+A public website where anyone can photograph their own wardrobe, analyse it and add their own styling rules. Decided 2026-12-26: each visitor's photographs, measurements and rules stay in their own browser (no accounts, no server holding anyone's photographs); the first version is the guided four steps plus a rules editor (Studio video, sessions, similarity maps and the advanced lab stay in the local app); rules are written in a simple form, with the YAML editor under *Advanced*. The local app and its data are unchanged.
+
+### W1 — The engine in the browser (0.17.0) ✔
+- The server's own analysis and styling code runs in the page (Pyodide), with libjpeg-turbo and LittleCMS compiled to WebAssembly so that the pixels measured are the server's. A worker keeps the page responsive.
+- Parity check in CI, in Node and Chromium: 14 synthetic cases (every way a phone or browser encodes a photograph, an owner frame, an owner *k*, a failed isolation, a refused file, outfits and their explanations) give the server's results. No request leaves the machine.
+
+### W2 — Storage and the guided steps
+- Photographs, masks, results, records and outfits in the browser's own storage (IndexedDB), with a backup file to download and restore (browsers may clear storage).
+- Upload → Analyse → Discover → Style running on the engine; the Discover findings and the multi-photo palette from the same functions the server uses.
+- The app talks to one data interface with two implementations: the local API (unchanged) and the browser.
+
+### W3 — Rules in plain words
+- A form for the common rules ("never shorts with sneakers", "one jacket", "a colour I like" with a colour picker), saved as the same YAML rules; the YAML editor under *Advanced*. Everyone starts from the default rules; a visitor's rules stay in their browser.
+
+### W4 — Public build
+- A static site (no server code), the runtime served from the site itself, a short privacy page, and a check that blocks the network once the page has loaded and runs the four steps (nothing is uploaded). Phone check. Hosting chosen with you before anything is deployed (the repository is private: GitHub Pages needs a paid plan or a separate public repository; Netlify and Cloudflare Pages are alternatives).
+
 ## Phase 3 — More experiments
 Experiments 002–006 in `EXPERIMENTS.md`; whole-wardrobe catalogue; wear log; outfit graph.
 

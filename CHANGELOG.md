@@ -2,6 +2,16 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.17.0 — The engine in the browser (W1)
+
+No method version changed: the server measures exactly as before. Nothing in the interface changes yet; this is the first step of the public web app (ROADMAP, "Public web app").
+
+- **The analysis runs in a browser.** The server's own Python code for isolation, colour, print and texture measurement, the styling rules and the outfit explanations runs in the page on Pyodide (Python in WebAssembly), in a worker. Photographs are read and measured in the browser; nothing is uploaded.
+- **Same pixels, same results.** Pyodide's image library decodes JPEG differently from the server's and cannot convert colour profiles, which changed masks and colours slightly. The browser engine decodes JPEG with libjpeg-turbo and converts profiles with LittleCMS, both compiled to WebAssembly, so it measures the server's pixels.
+- **Parity check** (`make engine-parity`, in CI): 14 synthetic cases through every step, in Node and in Chromium, against the server: 52,825 values, 52,801 identical, 24 floats equal to 12 significant digits (NumPy's FFT adds in a different order on different processors; largest relative difference 1.0e-14), none different. Raw chart data rounded to 6 decimals may also differ by one step in the 6th decimal when a value lies on a rounding boundary (seen on CI's runner); reported measurements get no such allowance. No request leaves the machine during the check.
+- `make engine` puts the runtime in `frontend/public/engine/` (the official Pyodide 314.0.8 release, downloaded once from GitHub and checked by SHA-256; about 47 MB; not committed).
+- Internal: the per-specimen feature functions moved from `services/similarity.py` to `analysis/features.py` (unchanged, still importable from the old place). `normalise` converts colour profiles through a hook when Pillow has no LittleCMS; on the server it still uses Pillow's.
+
 ## 0.16.2 — Outfit explanations, wearable outfits, styling separate from the design
 
 Method versions: outfit engine 1.0.0 → 1.1.0 (garment roles, `complete_outfit`, `when`, and scores over the preferences that apply). No analyzer, `features`, `similarity` or `e001` version changed; the Experiment 001 print-share chart's rows no longer carry colours (its counts are unchanged). The default styling rules change (see below).

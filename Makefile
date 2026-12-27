@@ -5,7 +5,7 @@ PY      := backend/.venv/bin/python
 VENV    := backend/.venv
 NPM     := npm --prefix frontend
 
-.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures remeasure export-methods bench a11y clean
+.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures remeasure export-methods bench a11y engine engine-parity clean
 
 setup: $(VENV)/.installed frontend/node_modules/.installed
 
@@ -80,5 +80,18 @@ bench:
 a11y:
 	$(NPM) run a11y
 
+# The browser engine: the Python runtime (Pyodide, downloaded once and checked) and the
+# engine's code, in frontend/public/engine. Not committed.
+engine: setup
+	$(NPM) run engine
+
+# The browser engine gives the server's results: synthetic cases measured here, then in
+# the engine in Node and in Chromium; fails on any difference (what CI runs).
+engine-parity: engine
+	rm -rf .engine-parity
+	$(PY) backend/scripts/engine_parity.py .engine-parity
+	ENGINE_PARITY_DIR=$(CURDIR)/.engine-parity $(NPM) run engine:parity
+	cd frontend && ENGINE_PARITY_DIR=$(CURDIR)/.engine-parity node scripts/engine-parity-browser.mjs
+
 clean:
-	rm -rf frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache .fixtures-data .fixtures-data-a11y
+	rm -rf .engine-parity frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache .fixtures-data .fixtures-data-a11y

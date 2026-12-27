@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vitest/globals"]
+  },
+  "include": [
+    "src/engine/node.ts",
+    "src/engine/*.parity.ts",
+    "src/engine/wasm-modules.d.ts",
+    "vitest.engine.config.ts"
+  ],
+  "exclude": []
+}
