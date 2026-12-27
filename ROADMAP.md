@@ -162,10 +162,10 @@ A public website where anyone can photograph their own wardrobe, analyse it and 
 - The server's own analysis and styling code runs in the page (Pyodide), with libjpeg-turbo and LittleCMS compiled to WebAssembly so that the pixels measured are the server's. A worker keeps the page responsive.
 - Parity check in CI, in Node and Chromium: 14 synthetic cases (every way a phone or browser encodes a photograph, an owner frame, an owner *k*, a failed isolation, a refused file, outfits and their explanations) give the server's results. No request leaves the machine.
 
-### W2 — Storage and the guided steps
-- Photographs, masks, results, records and outfits in the browser's own storage (IndexedDB), with a backup file to download and restore (browsers may clear storage).
-- Upload → Analyse → Discover → Style running on the engine; the Discover findings and the multi-photo palette from the same functions the server uses.
-- The app talks to one data interface with two implementations: the local API (unchanged) and the browser.
+### W2 — Storage and the guided steps (0.18.0) ✔
+- The local API itself (`create_app`, its SQLite database and files) runs in the visitor's browser on the W1 engine; a service worker answers the interface's `/api/…` requests, so the four steps work unchanged and every response comes from the same code. (Planned as a second data interface; running the API itself gave the same results with far less new code.)
+- The wardrobe is kept in the browser's own storage (IndexedDB), saved after every change; *Your data* downloads a backup, restores one and deletes everything. One tab at a time.
+- Checks in CI: the guided steps' 87 requests answered as by the server (Node), and the built web app end to end in Chromium, offline from start-up to Style, keeping the wardrobe across a reload and through a backup.
 
 ### W3 — Rules in plain words
 - A form for the common rules ("never shorts with sneakers", "one jacket", "a colour I like" with a colour picker), saved as the same YAML rules; the YAML editor under *Advanced*. Everyone starts from the default rules; a visitor's rules stay in their browser.

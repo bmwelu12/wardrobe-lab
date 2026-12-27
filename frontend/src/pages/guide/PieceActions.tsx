@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { PLACE } from "../../web/mode";
 import { api, type Item } from "../../api/client";
 import { Button } from "../../design";
 import { DeleteSpecimen } from "../specimen/DeleteSpecimen";
@@ -66,7 +67,7 @@ export function PieceActions({
         <div role="alertdialog" aria-label="Confirm replacement" className="flex flex-col gap-3">
           <p className="max-w-measure text-caption text-espresso">
             Replace the photograph with {file.name}? The old photograph and everything measured on
-            it are removed from this machine; the name, type and print stay. You will check the new
+            it are removed from {PLACE}; the name, type and print stay. You will check the new
             cut-out on the Analyse step.
           </p>
           <div className="flex gap-6">

@@ -5,11 +5,14 @@
 // Downloads the official Pyodide release from GitHub once (cached in
 // ~/.cache/wardrobe-lab, about 340 MB), checks its SHA-256, and extracts only the
 // runtime and the packages the engine imports (with their dependencies, read from
-// Pyodide's own lock file): about 47 MB. The version must equal the pyodide npm
-// package's, whose loader the worker imports. Nothing here is committed (.gitignore).
+// Pyodide's own lock file), and the pinned PyPI wheels the local API needs that Pyodide
+// does not ship (public/engine/wheels/, each checked against its SHA-256). The version
+// must equal the pyodide npm package's, whose loader the worker imports. Nothing here is
+// committed (.gitignore).
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
+  copyFileSync,
   createReadStream,
   createWriteStream,
   existsSync,
@@ -19,10 +22,10 @@ import {
   rmSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
-import { PACKAGES } from "./engine-packages.mjs";
+import { PACKAGES, WHEELS } from "./engine-packages.mjs";
 
 const VERSION = "314.0.8";
 const SHA256 = "ce4ac9b450c22b1cee278ddda7c12ee5b83acb1f967d0675fff189be6739e574";
@@ -88,3 +91,22 @@ mkdirSync(dirname(out), { recursive: true });
 renameSync(join(tmp, "pyodide"), out);
 rmSync(tmp, { recursive: true, force: true });
 console.log(`Pyodide ${VERSION}: runtime and ${wheels.length} packages in public/engine/pyodide`);
+
+// The PyPI wheels: downloaded once into the cache, checked, copied beside the runtime.
+const wheelsOut = join(dirname(out), "wheels");
+rmSync(wheelsOut, { recursive: true, force: true });
+mkdirSync(wheelsOut, { recursive: true });
+for (const w of WHEELS) {
+  if (basename(new URL(w.url).pathname) !== w.file) throw new Error(`${w.file}: URL mismatch`);
+  const cached = join(cacheDir, w.file);
+  if (!existsSync(cached) || (await sha256(cached)) !== w.sha256) {
+    const res = await fetch(w.url);
+    if (!res.ok) throw new Error(`${w.url}: HTTP ${res.status}`);
+    await pipeline(res.body, createWriteStream(`${cached}.part`));
+    const got = await sha256(`${cached}.part`);
+    if (got !== w.sha256) throw new Error(`${w.file}: SHA-256 ${got}, expected ${w.sha256}`);
+    renameSync(`${cached}.part`, cached);
+  }
+  copyFileSync(cached, join(wheelsOut, w.file));
+}
+console.log(`PyPI: ${WHEELS.length} wheels in public/engine/wheels`);

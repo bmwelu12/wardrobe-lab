@@ -18,6 +18,9 @@ import { RulesPage } from "./pages/outfits/RulesPage";
 import { SessionsPage } from "./pages/sessions/SessionsPage";
 import { Placeholder } from "./pages/Placeholder";
 import { experimentRoutes } from "./experiments";
+import { useWebEngine } from "./web/boot";
+import { DataPage, storageText } from "./web/DataPage";
+import { WEB } from "./web/mode";
 
 /** Sections with a real page; the rest show their milestone. */
 const BUILT = new Set([
@@ -61,6 +64,45 @@ function useLabChanges(): number {
     return () => window.removeEventListener(LAB_CHANGED, bump);
   }, []);
   return tick;
+}
+
+/** The web app's own links: the rules, the visitor's data, the methods. */
+function WebNav() {
+  const links = [
+    { to: "/", label: "Overview", end: true },
+    { to: "/outfits/rules", label: "Your rules" },
+    { to: "/data", label: "Your data" },
+    { to: "/methods", label: "Methods" },
+  ];
+  return (
+    <nav aria-label="The Lab" className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1">
+      {links.map((l) => (
+        <NavLink
+          key={l.to}
+          to={l.to}
+          end={l.end}
+          className={({ isActive }) =>
+            `font-mono text-label transition-colors hover:text-oxblood ${
+              isActive
+                ? "text-black underline decoration-oxblood underline-offset-4"
+                : "text-espresso"
+            }`
+          }
+        >
+          {l.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+function StorageStatusLine() {
+  const engine = useWebEngine();
+  return (
+    <p className="label text-taupe" role="status">
+      {`Engine ${engine?.version ?? ""} · in this browser · ${storageText(engine?.storage?.state)}`}
+    </p>
+  );
 }
 
 /** The full laboratory, for when the guided steps are not enough. */
@@ -113,20 +155,45 @@ function Layout() {
         findings={st && { state: st.state, version: st.snapshot_version }}
       />
       <StepNav />
-      <LabNav />
+      {WEB ? <WebNav /> : <LabNav />}
       <Rule className="mt-4" />
       <main>
         <Outlet />
       </main>
       <footer className="flex flex-wrap justify-between gap-4 border-t border-black py-6">
-        <p className="label text-taupe">The Wardrobe Lab · photographs stay on this machine</p>
-        <ApiStatusLine />
+        <p className="label text-taupe">
+          {WEB
+            ? "The Wardrobe Lab · photographs stay in this browser, never uploaded"
+            : "The Wardrobe Lab · photographs stay on this machine"}
+        </p>
+        {WEB ? <StorageStatusLine /> : <ApiStatusLine />}
       </footer>
     </div>
   );
 }
 
+/** The web app: the four steps, a piece's page, the rules, the visitor's data, methods. */
+function WebApp() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<GuideHome />} />
+        <Route path="/upload" element={<UploadStep />} />
+        <Route path="/analyse" element={<AnalyseStep />} />
+        <Route path="/discover" element={<DiscoverStep />} />
+        <Route path="/style" element={<StyleStep />} />
+        <Route path="/specimens/:id" element={<SpecimenPage />} />
+        <Route path="/outfits/rules" element={<RulesPage />} />
+        <Route path="/methods" element={<MethodsPage />} />
+        <Route path="/data" element={<DataPage />} />
+        <Route path="*" element={<GuideHome />} />
+      </Route>
+    </Routes>
+  );
+}
+
 export function App() {
+  if (WEB) return <WebApp />;
   return (
     <Routes>
       <Route element={<Layout />}>

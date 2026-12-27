@@ -2,6 +2,16 @@
 
 Analyzer versions are recorded here whenever an analyzer's output changes for the same input (AGENTS.md, rule 5).
 
+## 0.18.0 — The web app runs in the browser (W2)
+
+No method version changed. The local app is unchanged; this adds the public web app's build (ROADMAP, "Public web app", W2). Not deployed anywhere yet.
+
+- **The whole local API in the browser.** The web app (`make dev-web`, `make build-web`) runs the Lab's own API, database and files in the visitor's browser on the 0.17 engine. A service worker answers the interface's requests, so Upload, Analyse, Discover and Style, a piece's page, the rules editor and the methods work exactly as in the local app, from the same code. Photographs are measured in the browser and never uploaded: the site has no server that could receive them.
+- **Each visitor's wardrobe stays in their browser,** saved to its own storage after every change. *Your data* explains where it is, downloads a backup (one zip with every photograph, measurement, record and rule), restores one and deletes everything. The Lab opens in one tab at a time.
+- **Web pages:** start-up shows each stage (about 48 MB the first time, then from the cache); navigation is the four steps plus *Your rules*, *Your data* and *Methods*; the Studio, Findings and similarity links are left out; the interface says "this browser" where the local app says "this machine".
+- **Checks** (`make web-parity`, in CI): 87 requests of the guided steps answered by the web app's API as by the server (38,302 values; 38,295 identical, 7 floats equal to 12 significant digits, none different); and the built web app in Chromium, through its interface, offline from start-up to Style (five pieces uploaded, described, confirmed and measured; Discover and Style with every image loaded), then a reload that keeps the wardrobe and a backup restored after deleting everything, with no request to anywhere but the site; axe on the web app's own pages.
+- Internal: `wardrobe_lab.browser.server`; the engine loads FastAPI, SQLAlchemy and five pinned PyPI wheels (SHA-256 checked) and packages the whole `wardrobe_lab`; `browser.parity.canon_response` makes API responses comparable.
+
 ## 0.17.0 — The engine in the browser (W1)
 
 No method version changed: the server measures exactly as before. Nothing in the interface changes yet; this is the first step of the public web app (ROADMAP, "Public web app").

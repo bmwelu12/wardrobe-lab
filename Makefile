@@ -5,7 +5,7 @@ PY      := backend/.venv/bin/python
 VENV    := backend/.venv
 NPM     := npm --prefix frontend
 
-.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures remeasure export-methods bench a11y engine engine-parity clean
+.PHONY: setup dev dev-api dev-app test test-api test-app lint gen-api build reproduce reproduce-fixtures remeasure export-methods bench a11y engine engine-parity dev-web build-web web-parity clean
 
 setup: $(VENV)/.installed frontend/node_modules/.installed
 
@@ -93,5 +93,23 @@ engine-parity: engine
 	ENGINE_PARITY_DIR=$(CURDIR)/.engine-parity $(NPM) run engine:parity
 	cd frontend && ENGINE_PARITY_DIR=$(CURDIR)/.engine-parity node scripts/engine-parity-browser.mjs
 
+# The public web app (ROADMAP, "Public web app"): the four steps and the rules, with the
+# local API running in the browser and each visitor's wardrobe in their own browser.
+dev-web: engine
+	$(NPM) run dev:web
+
+build-web: engine
+	$(NPM) run build:web
+
+# The web app answers as the server does (the guided steps, request by request, in Node),
+# and works end to end in Chromium, offline, keeping the wardrobe across a reload and
+# through a backup (what CI runs).
+web-parity: engine
+	rm -rf .api-parity
+	$(PY) backend/scripts/api_parity.py .api-parity
+	API_PARITY_DIR=$(CURDIR)/.api-parity $(NPM) run api:parity
+	$(NPM) run build:web
+	cd frontend && WEB_E2E_DIR=$(CURDIR)/.api-parity node scripts/web-e2e.mjs
+
 clean:
-	rm -rf .engine-parity frontend/dist backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache .fixtures-data .fixtures-data-a11y
+	rm -rf .engine-parity .api-parity frontend/dist frontend/dist-web backend/.pytest_cache backend/.mypy_cache backend/.ruff_cache .fixtures-data .fixtures-data-a11y

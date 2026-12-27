@@ -13,7 +13,9 @@ const status = document.getElementById("status")!;
 
 async function run(): Promise<void> {
   const t0 = performance.now();
-  const engine = new EngineClient((s: StartStage) => (status.textContent = `starting: ${s}`), "/");
+  const engine = new EngineClient((s: StartStage) => (status.textContent = `starting: ${s}`), {
+    base: "/",
+  });
   await engine.ready;
   const startSeconds = (performance.now() - t0) / 1000;
   status.textContent = "running";

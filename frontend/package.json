@@ -1,12 +1,15 @@
 {
   "name": "wardrobe-lab-frontend",
   "private": true,
-  "version": "0.17.0",
+  "version": "0.18.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "dev:web": "vite --mode web",
+    "build:web": "tsc -b && vite build --mode web",
+    "preview:web": "vite preview --mode web",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint . && tsc -b --noEmit && tsc --noEmit -p tsconfig.engine-node.json && prettier --check src",
@@ -14,7 +17,8 @@
     "format": "prettier --write src",
     "a11y": "node scripts/a11y.mjs",
     "engine": "node scripts/fetch-pyodide.mjs && node scripts/build-engine.mjs",
-    "engine:parity": "vitest run --config vitest.engine.config.ts --reporter verbose --silent=false"
+    "engine:parity": "vitest run --config vitest.engine.config.ts --reporter verbose --silent=false src/engine/engine.parity.ts",
+    "api:parity": "vitest run --config vitest.engine.config.ts --reporter verbose --silent=false src/engine/api.parity.ts"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",

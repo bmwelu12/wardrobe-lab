@@ -109,7 +109,7 @@ jobs:
         run: make a11y
 
   engine:
-    name: Browser engine parity
+    name: Browser engine and web app
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -139,3 +139,11 @@ jobs:
         run: cd frontend && npx playwright install --with-deps chromium
       - name: The engine in Chromium gives the same results, with no request off the machine
         run: cd frontend && ENGINE_PARITY_DIR="$RUNNER_TEMP/parity" node scripts/engine-parity-browser.mjs
+      - name: The server's responses to the guided steps (synthetic photographs)
+        run: backend/.venv/bin/python backend/scripts/api_parity.py "$RUNNER_TEMP/api-parity"
+      - name: The web app's local API answers the same, in Node
+        run: API_PARITY_DIR="$RUNNER_TEMP/api-parity" npm --prefix frontend run api:parity
+      - name: The web app end to end in Chromium (offline; reload; backup and restore)
+        run: |
+          npm --prefix frontend run build:web
+          cd frontend && WEB_E2E_DIR="$RUNNER_TEMP/api-parity" node scripts/web-e2e.mjs

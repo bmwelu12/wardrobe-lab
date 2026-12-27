@@ -21,6 +21,7 @@ htmlcov/
 # Node
 node_modules/
 dist/
+dist-web/
 coverage/
 
 # OS / editors
@@ -34,3 +35,4 @@ coverage/
 # `npm run engine` (frontend/scripts/fetch-pyodide.mjs, build-engine.mjs).
 /frontend/public/engine/
 /.engine-parity/
+/.api-parity/

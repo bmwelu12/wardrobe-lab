@@ -2,25 +2,22 @@
 //
 //   node scripts/build-engine.mjs
 //
-// The same files the server runs (backend/wardrobe_lab: analysis, styling, browser,
-// vocab), byte for byte; nothing that needs a server or a database. The zip is
-// deterministic (sorted names, fixed dates), and manifest.json records its SHA-256 and the
-// Pyodide packages to load, so the worker loads exactly what was tested.
+// The same files the server runs (the whole backend/wardrobe_lab package: the analysis,
+// the styling rules, the local API with its database migrations, and the browser glue),
+// byte for byte. The zip is deterministic (sorted names, fixed dates), and manifest.json
+// records its SHA-256, the Pyodide packages to load and the PyPI wheels with their
+// SHA-256, so the worker loads exactly what was tested.
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zipSync } from "fflate";
-import { PACKAGES } from "./engine-packages.mjs";
+import { PACKAGES, WHEELS } from "./engine-packages.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const backend = join(here, "..", "..", "backend");
 const pkg = join(backend, "wardrobe_lab");
 const out = join(here, "..", "public", "engine");
-
-const INCLUDE = ["__init__.py", "vocab.py", "analysis", "styling", "browser"];
-// analysis/methods.py describes methods for the server's export and imports its services.
-const EXCLUDE = new Set(["analysis/methods.py"]);
 
 function walk(path) {
   if (statSync(path).isDirectory()) {
@@ -28,12 +25,11 @@ function walk(path) {
       .filter((n) => n !== "__pycache__")
       .flatMap((n) => walk(join(path, n)));
   }
-  return /\.(py|yaml)$/.test(path) ? [path] : [];
+  return /\.(py|yaml|mako)$/.test(path) ? [path] : [];
 }
 
-const files = INCLUDE.flatMap((n) => walk(join(pkg, n)))
+const files = walk(pkg)
   .map((p) => relative(pkg, p).split("\\").join("/"))
-  .filter((p) => !EXCLUDE.has(p))
   .sort();
 const entries = {};
 for (const f of files)
@@ -50,6 +46,7 @@ writeFileSync(
       version,
       engine: { file: "wardrobe_lab.zip", sha256, files: files.length },
       packages: PACKAGES,
+      wheels: WHEELS.map(({ file, sha256 }) => ({ file, sha256 })),
     },
     null,
     1,

@@ -1,3 +1,4 @@
+import { WEB } from "../../web/mode";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type Item } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
@@ -51,8 +52,8 @@ export function SpecimenPage() {
   return (
     <article className="flex flex-col gap-12 py-12">
       <header className="flex flex-col gap-2">
-        <Link to="/archive" className="label text-taupe hover:text-oxblood">
-          ← The archive
+        <Link to={HOME} className="label text-taupe hover:text-oxblood">
+          {WEB ? "← Analyse" : "← The archive"}
         </Link>
         <p className="label text-black">{catalogueLabel(data.catalogue_number)}</p>
         <h1 className="font-display text-h2 italic leading-none text-black md:text-h1">
@@ -110,14 +111,14 @@ export function SpecimenPage() {
           inCollection={photo.id === data.aggregate.print_photo_id}
         />
       </div>
-      <NeighboursSection item={data} />
+      {!WEB && <NeighboursSection item={data} />}
 
       <Rule />
       <div className="self-start">
         <DeleteSpecimen
           onDelete={async () => {
             await api.deleteItem(data.id);
-            navigate("/archive", { replace: true });
+            navigate(HOME, { replace: true });
           }}
         />
       </div>
@@ -125,12 +126,15 @@ export function SpecimenPage() {
   );
 }
 
+/** Where a piece's page leads back to: the archive, or Analyse in the web app. */
+const HOME = WEB ? "/analyse" : "/archive";
+
 function NotFound() {
   return (
     <section className="flex flex-col gap-4 py-16">
       <p className="font-display text-h3 italic text-black">No such specimen.</p>
-      <Link to="/archive" className="label text-oxblood underline">
-        Return to the archive
+      <Link to={HOME} className="label text-oxblood underline">
+        {WEB ? "Return to Analyse" : "Return to the archive"}
       </Link>
     </section>
   );

@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -87,3 +88,52 @@ def run(cases: Sequence[Mapping[str, Any]], rules_yaml: str | None = None) -> di
 
 def dumps(result: Mapping[str, Any]) -> str:
     return json.dumps(result, sort_keys=True, indent=1, allow_nan=False)
+
+
+# --- the web app's API parity check (scripts/api_parity.py) ----------------------------
+
+_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)?$")
+_SKIP_HEADERS = {"x-mask-duration-ms"}
+
+
+def _canon_json(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _canon_json(v) for k, v in value.items() if k not in _TIMING}
+    if isinstance(value, list):
+        return [_canon_json(v) for v in value]
+    if isinstance(value, str) and _TIME.match(value):
+        return "<time>"
+    return value
+
+
+def canon_response(status: int, headers: Mapping[str, str], body: bytes) -> dict[str, Any]:
+    """One API response made comparable: timestamps as "<time>", timings left out, PNG
+    images as hashes of their decoded pixels, JPEG images (thumbnails and working-image
+    previews for display, never measured) by size and mode only, since the server's
+    Pillow encodes JPEG with libjpeg-turbo and Pyodide's with IJG libjpeg, which round
+    differently. Other bodies by their SHA-256."""
+    h = {k.lower(): v for k, v in headers.items()}
+    ctype = h.get("content-type", "")
+    kept = {
+        k: v
+        for k, v in sorted(h.items())
+        if k not in _SKIP_HEADERS and (k.startswith("x-") or k == "content-type")
+    }
+    canon: Any
+    if ctype.startswith("application/json"):
+        canon = {"json": _canon_json(json.loads(body)) if body else None}
+    elif ctype == "image/jpeg":
+        img = Image.open(io.BytesIO(body))
+        canon = {"jpeg": [img.mode, img.width, img.height]}
+    elif ctype.startswith("image/"):
+        canon = {"image": _pixels(bytes(body))}
+    elif ctype.startswith("text/"):
+        canon = {"text": bytes(body).decode()}
+    else:
+        canon = {"sha256": hashlib.sha256(bytes(body)).hexdigest()}
+    return {"status": status, "headers": kept, "body": canon}
+
+
+def canon_response_json(status: int, headers: Sequence[Sequence[str]], body: bytes) -> str:
+    """canon_response for the engine in the page (headers as pairs, JSON out)."""
+    return json.dumps(canon_response(status, {k: v for k, v in headers}, bytes(body)))
