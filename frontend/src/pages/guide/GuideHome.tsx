@@ -1,3 +1,4 @@
+import { WEB } from "../../web/mode";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import { useAsync } from "../../api/useAsync";
@@ -47,8 +48,8 @@ export function GuideHome() {
       </h1>
       <p className="mt-6 max-w-measure font-serif text-lead text-espresso">
         Photograph your animal prints, let the lab measure them, and find out what your wardrobe
-        says about you, in numbers taken from your own photographs. Four steps, all on this
-        computer.
+        says about you, in numbers taken from your own photographs. Four steps, all{" "}
+        {WEB ? "in this browser, on this device" : "on this computer"}.
       </p>
       {next && (
         <Link

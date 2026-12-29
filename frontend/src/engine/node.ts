@@ -13,6 +13,7 @@ export async function startNodeEngine(): Promise<Engine> {
   const pub = join(here, "..", "..", "public", "engine");
   const manifest = JSON.parse(readFileSync(join(pub, "manifest.json"), "utf8")) as {
     packages: string[];
+    wheels: Array<{ file: string }>;
   };
   const wasm = (file: string) => WebAssembly.compile(readFileSync(file));
   const codecs = await createCodecs({
@@ -23,6 +24,7 @@ export async function startNodeEngine(): Promise<Engine> {
     indexURL: join(pub, "pyodide") + "/",
     engineZip: new Uint8Array(readFileSync(join(pub, "wardrobe_lab.zip"))),
     packages: manifest.packages,
+    wheels: manifest.wheels.map((w) => new Uint8Array(readFileSync(join(pub, "wheels", w.file)))),
     codecs,
   });
 }

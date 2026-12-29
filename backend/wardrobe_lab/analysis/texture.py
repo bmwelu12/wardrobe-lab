@@ -186,7 +186,7 @@ def spectrum(
 def spectrum_image(power: NDArray[np.float64], size: int) -> NDArray[np.uint8]:
     """Centred log-power image, scaled to 0–255, for figures."""
     lp = np.log1p(np.fft.fftshift(power))
-    lo, hi = float(lp.min()), float(lp.max())
+    lo, hi = float(np.min(lp)), float(np.max(lp))
     img = np.zeros_like(lp) if hi <= lo else (lp - lo) / (hi - lo) * 255.0
     out = cv2.resize(img.astype(np.float32), (size, size), interpolation=cv2.INTER_AREA)
     return np.asarray(np.clip(np.rint(out), 0, 255), dtype=np.uint8)

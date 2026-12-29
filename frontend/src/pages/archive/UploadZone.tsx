@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from "react";
+import { PLACE, WEB } from "../../web/mode";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
 
@@ -31,7 +32,8 @@ export function UploadZone({ onFiles, busy }: { onFiles: (files: File[]) => void
           {busy ? "Measuring the arrivals…" : "Drop photographs here"}
         </p>
         <p className="font-mono text-label text-taupe">
-          JPEG · PNG · WebP · HEIC · up to 50 MB each · stored on this machine only
+          {WEB ? "JPEG · PNG · WebP" : "JPEG · PNG · WebP · HEIC"} · up to 50 MB each · stored in{" "}
+          {PLACE} only
         </p>
       </div>
       <button

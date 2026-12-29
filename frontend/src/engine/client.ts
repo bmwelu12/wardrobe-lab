@@ -1,9 +1,21 @@
-// The page's handle on the browser engine: one worker, typed calls, start-up progress.
-// Photographs go to the worker as files and stay in this browser.
+// The page's handle on the browser engine: one worker, typed calls, start-up progress,
+// and in the web app the local API (requests the service worker forwards) and the
+// visitor's data. Photographs go to the worker as files and stay in this browser.
 import type { Stage } from "./core";
-import type { FromWorker, ToWorker } from "./protocol";
+import type { DataOp, FromWorker, HttpRequest, Saving, ToWorker } from "./protocol";
 
-export type StartStage = Stage | "download";
+export type StartStage = Stage | "download" | "storage";
+
+export interface EngineOptions {
+  /** Also run the local API on the browser's storage (the web app). */
+  api?: boolean;
+  /** The data folder is being saved, was saved, or could not be saved. */
+  onStorage?: (state: Saving, message?: string) => void;
+  base?: string;
+}
+
+/** A file the engine refused to restore: the message is meant for the person. */
+export class BackupRefused extends Error {}
 
 /** A request the engine refuses (rules that do not validate, a piece not in the pool):
  *  the message is meant for the person. */
@@ -51,7 +63,8 @@ export class EngineClient {
   private next = 1;
   readonly ready: Promise<string>;
 
-  constructor(onStage?: (stage: StartStage) => void, base: string = import.meta.env.BASE_URL) {
+  constructor(onStage?: (stage: StartStage) => void, options: EngineOptions = {}) {
+    const base = options.base ?? import.meta.env.BASE_URL;
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.ready = new Promise((resolve, reject) => {
       this.worker.onmessage = (e: MessageEvent<FromWorker>) => {
@@ -59,10 +72,15 @@ export class EngineClient {
         if (m.kind === "stage") onStage?.(m.stage);
         else if (m.kind === "ready") resolve(m.version);
         else if (m.kind === "failed") reject(new Error(m.message));
+        else if (m.kind === "storage") options.onStorage?.(m.state, m.message);
         else this.settle(m);
       };
     });
-    const start: ToWorker = { kind: "start", base: new URL(base, location.href).href };
+    const start: ToWorker = {
+      kind: "start",
+      base: new URL(base, location.href).href,
+      api: options.api ?? false,
+    };
     this.worker.postMessage(start);
   }
 
@@ -72,6 +90,12 @@ export class EngineClient {
     this.pending.delete(m.id);
     if (m.kind === "crashed") {
       p.reject(new Error(m.message));
+      return;
+    }
+    if (m.kind === "data-reply") {
+      if (m.error !== undefined)
+        p.reject(m.rejected ? new BackupRefused(m.error) : new Error(m.error));
+      else p.resolve(m.body);
       return;
     }
     const r = JSON.parse(m.json) as {
@@ -94,6 +118,23 @@ export class EngineClient {
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
       const msg: ToWorker = { kind: "call", id, name, argsJson, blobs };
       this.worker.postMessage(msg);
+    });
+  }
+
+  /** Hand one request to the local API; the reply goes back on `port`. */
+  forward(request: HttpRequest, port: MessagePort): void {
+    const msg: ToWorker = { kind: "http", request };
+    this.worker.postMessage(msg, [port, request.body.buffer as ArrayBuffer]);
+  }
+
+  /** The visitor's data: a backup zip, restoring one, or erasing everything. */
+  async data(op: DataOp, body?: Uint8Array): Promise<Uint8Array | undefined> {
+    await this.ready;
+    const id = this.next++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      const msg: ToWorker = { kind: "data", id, op, body };
+      this.worker.postMessage(msg, body ? [body.buffer as ArrayBuffer] : []);
     });
   }
 

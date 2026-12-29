@@ -1,3 +1,4 @@
+import { WEB } from "../../web/mode";
 import { useRef, useState } from "react";
 import {
   api,
@@ -223,7 +224,7 @@ export function UploadStep() {
       <StepHeader
         n={1}
         title="Upload your pieces"
-        lead="Add a photograph of every garment, pair of shoes and accessory. Then tell the lab what each one is and which animal print it carries. Photographs stay on this computer."
+        lead={`Add a photograph of every garment, pair of shoes and accessory. Then tell the lab what each one is and which animal print it carries. Photographs stay on ${WEB ? "this device, in this browser" : "this computer"}.`}
       />
       <div className="mt-10 flex flex-col gap-4">
         <UploadZone onFiles={(f) => void upload(f)} busy={busy} />

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PLACE } from "../../web/mode";
 import { Button } from "../../design";
 
 export function DeleteSpecimen({
@@ -20,7 +21,7 @@ export function DeleteSpecimen({
   return (
     <div role="alertdialog" aria-label="Confirm deletion" className="flex flex-col gap-3">
       <p className="max-w-measure text-caption text-espresso">
-        This removes the original photograph, its working copy and the record from this machine. It
+        This removes the original photograph, its working copy and the record from {PLACE}. It
         cannot be undone, and the catalogue number will not be reused.
       </p>
       <div className="flex gap-6">

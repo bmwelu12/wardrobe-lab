@@ -1,3 +1,4 @@
+import { WEB } from "../../web/mode";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -447,9 +448,10 @@ export function StyleStep() {
           {chosen && (
             <Section n={4} title="Save and export">
               <p className="max-w-measure font-serif text-body text-espresso">
-                Saves the outfit as a storyboard, then downloads a folder of portrait images (with
-                and without background), captions and a list of every value’s source. Each Discover
-                finding has its own download on the Discover page.
+                {WEB
+                  ? "Downloads a folder of portrait images (with and without background), captions and a list of every value’s source."
+                  : "Saves the outfit as a storyboard, then downloads a folder of portrait images (with and without background), captions and a list of every value’s source."}{" "}
+                Each Discover finding has its own download on the Discover page.
               </p>
               <label className="flex max-w-md flex-col gap-1">
                 <span className="label text-taupe">Title</span>
@@ -469,7 +471,7 @@ export function StyleStep() {
                 >
                   {saving ?? "Save outfit and download images"}
                 </button>
-                {saved && (
+                {saved && !WEB && (
                   <Link to={`/studio?board=${saved.id}`} className="label text-oxblood underline">
                     Open in the Studio to fine-tune
                   </Link>

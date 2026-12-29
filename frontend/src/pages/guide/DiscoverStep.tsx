@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WEB } from "../../web/mode";
 import { Link } from "react-router-dom";
 import {
   api,
@@ -589,9 +590,11 @@ export function DiscoverStep() {
               </div>
             )}
             <p className="flex flex-wrap gap-4">
-              <Link to="/findings" className="text-oxblood underline">
-                Experiment 001 findings, with formulas
-              </Link>
+              {!WEB && (
+                <Link to="/findings" className="text-oxblood underline">
+                  Experiment 001 findings, with formulas
+                </Link>
+              )}
               <Link to="/methods" className="text-oxblood underline">
                 Methods and versions
               </Link>

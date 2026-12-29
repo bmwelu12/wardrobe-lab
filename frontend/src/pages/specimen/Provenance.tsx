@@ -1,4 +1,5 @@
 import type { Item } from "../../api/client";
+import { PLACE } from "../../web/mode";
 
 /** Facts about the stored file and its normalisation. Not analysis results. */
 export function Provenance({ item }: { item: Item }) {
@@ -41,7 +42,7 @@ export function Provenance({ item }: { item: Item }) {
       )}
       <p className="font-mono text-label text-taupe">
         The working copy carries no metadata (location data removed). The original is kept unchanged
-        on this machine for reproducibility and is never displayed.
+        in {PLACE} for reproducibility and is never displayed.
       </p>
     </section>
   );
